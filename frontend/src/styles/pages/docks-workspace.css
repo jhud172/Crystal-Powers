@@ -1,0 +1,109 @@
+.docks-workspace-nav { margin-block: 1.7rem 1rem; }
+.docks-workspace-nav h2 { font-size: clamp(1.48rem,3vw,2.1rem); line-height: 1.25; margin: 0 0 .7rem; }
+.docks-workspace-nav nav {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: .3rem;
+  padding: .35rem;
+  border: 1px solid var(--studio-line);
+  border-radius: 13px;
+  background: var(--studio-bg);
+}
+.docks-workspace-nav nav a {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  padding: .38rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--studio-muted);
+  font-weight: 740;
+  transition: background-color 180ms, border-color 180ms, color 180ms;
+}
+.docks-workspace-nav nav a:hover { background: var(--studio-raised); color: var(--studio-text); }
+.docks-workspace-nav nav a[aria-current="page"] {
+  background: var(--studio-raised);
+  color: var(--studio-text);
+  border-color: var(--studio-control-line);
+  box-shadow: inset 0 -2px var(--studio-accent);
+}
+.docks-workspace-panel {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+  padding: clamp(1rem,3vw,2.2rem);
+  background: radial-gradient(ellipse at 2% 0%,color-mix(in srgb,var(--studio-accent) 7%,transparent),transparent 65%),var(--studio-bg);
+  border: 1px solid var(--studio-line);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.docks-workspace-panel :is(h2,h3,p,ul,dl) { margin: 0; }
+.docks-workspace-panel h2 { font-size: clamp(1.45rem,3vw,2.2rem); line-height: 1.22; }
+.docks-workspace-panel h3 { font-size: 1.07rem; line-height: 1.35; }
+.docks-workspace-panel p { color: var(--studio-muted); }
+.docks-workspace-panel p[role="alert"] { color: var(--studio-error); }
+.docks-workspace-heading, .docks-workspace-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.docks-workspace-heading { justify-content: space-between; gap: .85rem 1.35rem; }
+.docks-workspace-heading p { margin-top: .38rem; }
+.docks-workspace-panel :is(.admin-secondary,.studio-button) { justify-self: start; min-height: 44px; }
+.docks-workspace-panel .docks-workspace-list { list-style: none; padding: 0; border-top: 1px solid var(--studio-line); }
+.docks-workspace-list > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding-block: .95rem;
+  border-bottom: 1px solid var(--studio-line);
+}
+.docks-workspace-list p { margin-top: .24rem; }
+.docks-workspace-metrics { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+.docks-workspace-panel .docks-workspace-metrics { margin-top: .5rem; }
+.docks-workspace-metrics div { display: flex; align-items: baseline; gap: .4rem; }
+.docks-workspace-metrics dt { color: var(--studio-muted); }
+.docks-workspace-metrics dd { margin: 0; font-weight: 710; }
+.docks-workspace-state { border-inline-start: 2px solid var(--studio-control-line); padding: .65rem .9rem; background: var(--studio-raised); }
+.docks-workspace-copy, .docks-workspace-subpanel {
+  display: grid;
+  justify-items: start;
+  gap: .65rem;
+  min-width: 0;
+}
+.docks-workspace-copy { margin-top: .8rem; }
+.docks-workspace-subpanel { border-top: 1px solid var(--studio-line); padding-top: .9rem; }
+.docks-workspace-subpanel ul { padding-inline-start: 1.4rem; }
+.docks-workspace-subpanel li + li { margin-top: .45rem; }
+.docks-workspace-copy :is(label,input), .docks-workspace-subpanel :is(label,input,select) { max-width: 100%; min-width: 0; }
+.docks-workspace-disclosure { border-top: 1px solid var(--studio-line); }
+.docks-workspace-disclosure summary { min-height: 44px; font-weight: 720; cursor: pointer; align-content: center; }
+.docks-workspace-disclosure > p { margin-bottom: .65rem; }
+.docks-confirm {
+  width: min(calc(100% - 2rem), 28rem);
+  max-width: none;
+  margin: auto;
+  padding: 1.4rem;
+  border: 1px solid var(--studio-control-line);
+  border-radius: 16px;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+}
+.docks-confirm::backdrop { background: #090e198c; }
+.docks-confirm h2 { font-size: 1.35rem; line-height: 1.3; margin: 0; }
+.docks-confirm p { margin: .6rem 0 1rem; color: var(--studio-muted); }
+.docks-confirm .docks-workspace-actions { justify-content: flex-end; }
+.docks-confirm .docks-workspace-danger {
+  min-height: 44px;
+  padding: .43rem .75rem;
+  border: 1px solid var(--studio-error);
+  border-radius: 9px;
+  background: var(--studio-raised);
+  color: var(--studio-error);
+  font: inherit;
+  font-weight: 720;
+  cursor: pointer;
+}
+.docks-confirm .docks-workspace-danger:hover { background: var(--studio-bg); }
+@media (max-width: 480px) {
+  .docks-workspace-nav nav { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .docks-workspace-actions { align-items: stretch; }
+}
