@@ -20,7 +20,7 @@ final class EmailContent {
                 <h1>Your sign-in code</h1>
                 <p>Enter this code in the Crystal Docks app or website. It expires in 10 minutes and works once.</p>
                 <p class="cp-code"><strong>%s</strong></p>
-                <p class="cp-note">Keep this code private. If you did not request it, you can ignore this email.</p>
+                <p class="cp-note">Select the code to copy it if your inbox does not offer a copy shortcut. Keep it private. If you did not request it, you can ignore this email.</p>
                 """.formatted(escape(code));
     }
 

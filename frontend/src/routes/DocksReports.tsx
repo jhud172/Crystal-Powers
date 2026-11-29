@@ -1,3 +1,4 @@
+import { CopyButton } from "../components/CopyButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -346,6 +347,7 @@ export default function DocksReports() {
             <input readOnly autoComplete="off" value={desktopCode} aria-describedby="docks-code-help"
               onFocus={event => event.currentTarget.select()} />
           </label>
+          <CopyButton value={desktopCode} label="Copy Windows sign-in code" />
           <small id="docks-code-help">Paste this code into your own Crystal Docks app within two minutes. Keep it private.</small>
         </div>}
       </section>}

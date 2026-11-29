@@ -152,3 +152,9 @@ Add the message body as an HTML fragment and send it through EmailTransport. Giv
 Use native text and links with the existing heading, action, code, note and section styles. Check the light, dark, narrow, image-blocked and CSS fallback renders. The wordmark stays visible when remote images are blocked. Keep service messages focused on the transaction or support case.
 
 The universal footer uses the operator's published trading name and a route to help and the privacy notice. Set Product.DOCKS for Docks messages to add the Docks support and terms links. Keep the operator identity and contact routes aligned with approved public policies. Confirm any additional trading disclosures for the applicable legal entity, territory or transaction before changing that footer. Stripe billing communications have their own templates and legal review.
+
+### Reference files and copy controls
+
+Public Docks and Crystal Powers enquiry forms preview selected raster images and supported videos locally before submission. Client requests can preview raster images after a clean scan and the same access checks used for private downloads. Public upload notifications list saved filenames and their request reference near the end of the email. Original bytes stay in the private workspace so quarantine and download authorisation still apply.
+
+Website reference and Windows sign-in-code controls use the shared CopyButton and selection fallback. The email code uses selectable text. Email HTML does not request clipboard access or place a sign-in code in a link.

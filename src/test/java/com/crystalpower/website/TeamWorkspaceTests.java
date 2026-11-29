@@ -853,7 +853,7 @@ class TeamWorkspaceTests {
         var files=new org.springframework.web.multipart.MultipartFile[]{image("reference.png",png())};
         var receipt=intake.receive(form,files,"Synthetic services",key);
         assertThat(intake.receive(form,files,"Synthetic services",key)).isEqualTo(receipt);
-        org.mockito.Mockito.verify(notifications,org.mockito.Mockito.times(1)).sendInquiry(org.mockito.ArgumentMatchers.eq(form),org.mockito.ArgumentMatchers.isNull(),org.mockito.ArgumentMatchers.eq("Synthetic services"),org.mockito.ArgumentMatchers.eq("enquiry-"+receipt));
+        org.mockito.Mockito.verify(notifications,org.mockito.Mockito.times(1)).sendSavedInquiry(form, "Synthetic services", receipt, java.util.List.of("reference.png"));
         assertThat(supportRepository.attachments(receipt)).hasSize(1);
         assertThat(supportRepository.attachments(receipt).get(0).scanState()).isEqualTo("UNSCANNED");
         assertStatus(409,()->intake.receive(form,null,"Synthetic services",key));

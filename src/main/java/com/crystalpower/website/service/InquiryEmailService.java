@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class InquiryEmailService {
@@ -48,12 +49,17 @@ public class InquiryEmailService {
     }
 
     public void sendInquiry(ContactForm form, MultipartFile[] referenceFiles, String sourceLabel) {
-        deliver(form, referenceFiles, sourceLabel, null);
+        deliver(form, referenceFiles, sourceLabel, null, List.of(), null);
     }
     public void sendInquiry(ContactForm form, MultipartFile[] referenceFiles, String sourceLabel, String idempotencyKey) {
-        deliver(form, referenceFiles, sourceLabel, idempotencyKey);
+        deliver(form, referenceFiles, sourceLabel, idempotencyKey, List.of(), null);
     }
-    private void deliver(ContactForm form, MultipartFile[] referenceFiles, String sourceLabel, String idempotencyKey) {
+    public void sendSavedInquiry(ContactForm form, String sourceLabel, UUID request, List<String> savedFilenames) {
+        deliver(form, null, sourceLabel, "enquiry-" + request, savedFilenames, request);
+    }
+
+    private void deliver(ContactForm form, MultipartFile[] referenceFiles, String sourceLabel, String idempotencyKey,
+                         List<String> savedFilenames, UUID request) {
         try {
             List<EmailTransport.Attachment> attachments = new ArrayList<>();
             for (MultipartFile file : getPopulatedFiles(referenceFiles)) {
@@ -61,7 +67,7 @@ public class InquiryEmailService {
             }
             var product = isDocksEnquiry(form) ? EmailTransport.Product.DOCKS : EmailTransport.Product.CRYSTAL_POWERS;
             var message = new EmailTransport.Message(recipient(form), form.getEmail().trim(),
-                    subject(form), buildHtmlBody(form, sourceLabel, referenceFiles), attachments, product);
+                    subject(form), buildHtmlBody(form, sourceLabel, referenceFiles, savedFilenames, request), attachments, product);
             if (idempotencyKey == null) transport.send(message); else transport.send(message, idempotencyKey);
         } catch (EmailTransport.DeliveryException | IOException exception) {
             throw new InquiryEmailException("Your enquiry could not be delivered right now. Please try again later.", exception);
@@ -84,7 +90,8 @@ public class InquiryEmailService {
                 && "https://crystal-powers.com/docks".equalsIgnoreCase(valueOrEmpty(form.getWebsiteAddress()));
     }
 
-    private String buildHtmlBody(ContactForm form, String sourceLabel, MultipartFile[] referenceFiles) {
+    private String buildHtmlBody(ContactForm form, String sourceLabel, MultipartFile[] referenceFiles,
+                                 List<String> savedFilenames, UUID request) {
         List<String> additions = getSelectedAdditions(form);
         List<MultipartFile> attachments = getPopulatedFiles(referenceFiles);
 
@@ -115,10 +122,16 @@ public class InquiryEmailService {
 
         if (StringUtils.hasText(form.getExtraInformation())) html.append(textSection("Extra information", form.getExtraInformation()));
 
-        html.append(section("Uploads", rows(
-                row("Attached files", attachments.isEmpty() ? "No files attached to this email. Check the support workspace for any submitted files." : joinAttachmentNames(attachments))
-        )));
-
+        if (request != null) {
+            var files = new StringBuilder("<ul>");
+            for (String filename : savedFilenames) files.append("<li>").append(escape(filename)).append("</li>");
+            files.append("</ul><p>Preview or download these files in the private support workspace once cleared for access.</p>")
+                 .append("<p><a href=\"https://crystal-powers.com/team\">Open the team workspace</a><br>Request reference <strong>")
+                 .append(request).append("</strong></p>");
+            html.append(section("Reference files", files.toString()));
+        } else if (!attachments.isEmpty()) {
+            html.append(section("Attachments", row("Files", joinAttachmentNames(attachments))));
+        }
         return html.toString();
     }
 

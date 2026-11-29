@@ -145,6 +145,22 @@ class InquiryEmailServiceTests {
         var captured = ArgumentCaptor.forClass(EmailTransport.Message.class);
         verify(transport).send(captured.capture());
         assertThat(captured.getValue().subject()).doesNotContain("\r", "\n");
-        assertThat(captured.getValue().html()).contains("Future &lt;package&gt;", "Future &amp; support", "No files attached");
+        assertThat(captured.getValue().html()).contains("Future &lt;package&gt;", "Future &amp; support").doesNotContain("Reference files");
+    }
+    @Test
+    void savedUploadsUseOnlyEscapedNamesAndAnAuthenticatedWorkspaceLink() {
+        var transport = mock(EmailTransport.class);
+        var service = new InquiryEmailService(transport, "owner@example.invalid");
+        var form = new ContactForm();
+        form.setEmail("visitor@example.invalid");
+        form.setFirstName("Sample");
+        form.setMessage("An enquiry with files.");
+        var reference = java.util.UUID.randomUUID();
+        service.sendSavedInquiry(form, "Contact page", reference, java.util.List.of("example <one>.png", "clip.mp4"));
+        var captured = ArgumentCaptor.forClass(EmailTransport.Message.class);
+        verify(transport).send(captured.capture(), eq("enquiry-" + reference));
+        assertThat(captured.getValue().attachments()).isEmpty();
+        assertThat(captured.getValue().html()).contains("example &lt;one&gt;.png", "clip.mp4", reference.toString(),
+                "https://crystal-powers.com/team").doesNotContain("example <one>.png", "<img", "/attachments/");
     }
 }
