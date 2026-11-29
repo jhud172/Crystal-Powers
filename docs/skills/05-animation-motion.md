@@ -15,6 +15,7 @@ Use for scroll reveal, cursor aura, tilt, route transitions, CSS transitions, GS
 ## Rules
 
 - No animation without purpose.
+- Keep pill buttons stationary on hover. Use surface, outline, or contained icon feedback so the hit target stays under the pointer.
 - No long page-entry delay, scroll-jacking, inaccessible pinned sections, permanent large-area blur, or continuous animation on every page.
 - Reduced-motion fallback is required.
 - Simplify mobile timelines.

@@ -24,6 +24,21 @@ function readRelease(data: unknown): Release {
   return { state: "available", version, sha256 };
 }
 
+function DocksActionIcon({ action }: { action: "download" | "sign-in" }) {
+  return <span className="docks-action-icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+      {action === "download" ? <>
+        <path d="M12 3.2 16.1 6 12 11.8 7.9 6 12 3.2Z" />
+        <path d="M12 3.5v7.9M4.5 13.5l2.2-2h1.5m11.3 2-2.2-2h-1.5M4.5 13.5l2.2 4.1h10.6l2.2-4.1h-3.8l-1.3 1.5H9.6l-1.3-1.5H4.5Z" />
+      </> : <>
+        <path d="M11 5.7V4.3l7.2 2.4v12.4L11 21v-6.3M18.2 19.1h2.3V5.3h-6" />
+        <path d="M7.8 9.2 11 12l-3.2 2.8L4.6 12l3.2-2.8ZM11 12h3.6" />
+        <circle cx="15.7" cy="15.3" r=".65" fill="currentColor" stroke="none" />
+      </>}
+    </svg>
+  </span>;
+}
+
 export default function Docks() {
   const [release, setRelease] = useState<Release>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -62,8 +77,8 @@ export default function Docks() {
           <h1 id="docks-product-title">Know what’s happening on your PC.</h1>
           <p className="docks-lede">Check performance, storage and drive health in one place. See what Windows reports and decide what to do next.</p>
           <div className="docks-actions">
-            <a className="docks-primary" href="#get-docks">Get Crystal Docks <span aria-hidden="true">↓</span></a>
-            <Link className="docks-secondary" to="/account/dashboard/docks">Sign in <span aria-hidden="true">→</span></Link>
+            <a className="docks-primary" href="#get-docks">Get Crystal Docks <DocksActionIcon action="download" /></a>
+            <Link className="docks-secondary" to="/account/dashboard/docks">Sign in <DocksActionIcon action="sign-in" /></Link>
           </div>
         </header>
         <DocksPreview />
@@ -132,12 +147,12 @@ export default function Docks() {
             {release.state === "available" && ("Signed installer · Version " + release.version)}
           </p>
           <div className="docks-actions">
-            {release.state === "available" && <a className="docks-primary" href={releasePath + "/" + release.version + "/download"}>Download for Windows <span aria-hidden="true">↓</span></a>}
+            {release.state === "available" && <a className="docks-primary" href={releasePath + "/" + release.version + "/download"}>Download for Windows <DocksActionIcon action="download" /></a>}
             {release.state === "error" && <button className="docks-secondary" type="button" onClick={() => {
               setRelease({ state: "loading" });
               setAttempt(value => value + 1);
             }}>Check again</button>}
-            <Link className={release.state === "available" ? "docks-secondary" : "docks-primary"} to="/account/dashboard/docks">Sign in to Crystal Docks <span aria-hidden="true">→</span></Link>
+            <Link className={release.state === "available" ? "docks-secondary" : "docks-primary"} to="/account/dashboard/docks">Sign in to Crystal Docks <DocksActionIcon action="sign-in" /></Link>
           </div>
           {release.state === "available" && <details className="docks-integrity">
             <summary>Verify the installer</summary>

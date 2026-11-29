@@ -152,7 +152,6 @@
   }
   .owner-shell :is(.admin-studio, .team-conversation) .team-member-list > li:hover { border-color: var(--studio-control-line); }
   .owner-shell .admin-security-choices button:hover:not(:disabled) { background: var(--studio-highlight); border-color: var(--studio-accent); }
-  .owner-shell[data-motion="full"] :is(.admin-studio, .team-conversation) :is(.admin-primary,.admin-secondary,.studio-button):hover:not(:disabled) { transform: translateY(-2px); }
   .owner-shell[data-motion="full"] :is(.admin-studio, .team-conversation) button:active:not(:disabled) { transform: translateY(0); }
 }
 /* A short opacity arrival never moves sticky controls or fixed descendants. */

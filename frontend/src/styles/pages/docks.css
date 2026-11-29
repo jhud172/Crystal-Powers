@@ -30,14 +30,31 @@
 .docks-lede { margin:0; }
 .docks-actions { display:flex;align-items:stretch;flex-wrap:wrap;gap:.65rem;margin-top:1.55rem; }
 .docks-primary, .docks-secondary {
-  display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:48px;
-  max-width:100%;padding:.58rem 1.05rem;border:1px solid var(--studio-control-line);border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;gap:.58rem;min-height:48px;
+  max-width:100%;padding:.52rem 1.05rem;border:1px solid var(--studio-control-line);border-radius:999px;
   font:inherit;font-weight:750;text-decoration:none;text-align:center;cursor:pointer;color:var(--studio-text);
-  background:var(--studio-bg);transition:background-color .2s ease,border-color .2s ease,transform .2s ease;
+  background:var(--studio-bg);transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease;
 }
+.docks-actions > :has(> .docks-action-icon) { padding-inline-end:.7rem; }
 .docks-page .docks-primary { background:var(--studio-accent);color:var(--studio-button-text);border-color:transparent; }
-.docks-primary:hover { background:color-mix(in srgb,var(--studio-accent),var(--studio-text) 12%);transform:translateY(-2px); }
-.docks-secondary:hover { background:var(--studio-raised);border-color:var(--studio-accent);transform:translateY(-2px); }
+.docks-action-icon {
+  display:grid;place-items:center;flex:0 0 29px;width:29px;height:29px;border:1px solid transparent;border-radius:50%;
+  background:color-mix(in srgb,currentColor 10%,transparent);pointer-events:none;
+  transition:background-color .2s ease,border-color .2s ease;
+}
+.docks-action-icon svg { width:22px;height:22px;transition:transform .2s var(--studio-ease); }
+@media (hover: hover) and (pointer: fine) {
+  .docks-page .docks-primary:hover {
+    background:color-mix(in srgb,var(--studio-accent),var(--studio-text) 12%);
+    box-shadow:0 0 16px color-mix(in srgb,var(--studio-accent) 22%,transparent);
+  }
+  .docks-secondary:hover { background:var(--studio-raised);border-color:var(--studio-accent); }
+  .docks-actions :hover > .docks-action-icon { background:color-mix(in srgb,currentColor 15%,transparent); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .studio-shell[data-reduced-effects="false"] .docks-actions :hover > .docks-action-icon svg { transform:scale(1.12); }
+}
+.docks-actions :active > .docks-action-icon { border-color:currentColor; }
 .docks-report-link { text-underline-offset: .25em; }
 .docks-report-link:hover { color:var(--studio-accent); }
 
@@ -140,10 +157,10 @@
 }
 @media (prefers-reduced-motion: reduce) {
   html:has(.docks-page) { scroll-behavior:auto; }
-  .docks-page :is(.docks-primary,.docks-secondary,.docks-monitor-tabs button) { transition:none;transform:none; }
+  .docks-page :is(.docks-primary,.docks-secondary,.docks-action-icon,.docks-action-icon svg,.docks-monitor-tabs button) { transition:none;transform:none; }
 }
 html:has(.studio-shell[data-reduced-effects="true"] .docks-page) { scroll-behavior:auto; }
-.studio-shell[data-reduced-effects="true"] .docks-page :is(.docks-primary,.docks-secondary,.docks-monitor-tabs button) { transition:none;transform:none; }
+.studio-shell[data-reduced-effects="true"] .docks-page :is(.docks-primary,.docks-secondary,.docks-action-icon,.docks-action-icon svg,.docks-monitor-tabs button) { transition:none;transform:none; }
 @keyframes docks-content-in {
   from { opacity:.65;transform:translateY(8px); }
   to { opacity:1;transform:translateY(0); }

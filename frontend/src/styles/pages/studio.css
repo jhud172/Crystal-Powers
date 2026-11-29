@@ -66,7 +66,7 @@ body:has(.studio-shell)::before, body:has(.studio-shell)::after { display: none;
 .studio-accent { color: var(--studio-accent); }
 .studio-actions { display: flex; align-items: center; gap: 30px; margin-top: 28px; }
 .studio-button { display: inline-flex; align-items: center; justify-content: space-between; gap: 35px; background: var(--studio-text); color: var(--studio-button-text) !important; padding: 15px 23px; min-height: 50px; font-size: 12px; border: 1px solid var(--studio-text); transition: background .25s, transform .25s; }
-.studio-button:hover:not(:disabled) { background: var(--studio-accent); transform: translateY(-2px); }
+.studio-button:hover:not(:disabled) { background: var(--studio-accent); }
 .studio-button span, .studio-text-link span { font-size: 19px; }
 .studio-text-link { display: inline-flex; align-items: center; gap: 20px; font-size: 12px; white-space: nowrap; }
 .studio-text-link:hover { color: var(--studio-accent); }
