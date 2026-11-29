@@ -42,7 +42,20 @@
   background:color-mix(in srgb,currentColor 10%,transparent);pointer-events:none;
   transition:background-color .2s ease,border-color .2s ease;
 }
-.docks-action-icon svg { width:22px;height:22px;transition:transform .2s var(--studio-ease); }
+.docks-action-icon svg { width:22px;height:22px; }
+.docks-icon-door {
+  transform-origin: 7.5px 12px;
+  transform: skewY(calc(-6deg - 19deg * var(--docks-icon-engaged, 0))) scaleX(calc(.94 - .46 * var(--docks-icon-engaged, 0)));
+}
+.docks-icon-door-light { opacity: calc(.1 + .7 * var(--docks-icon-engaged, 0)); }
+.docks-icon-crystal { transform: translateY(calc(3px * var(--docks-icon-engaged, 0))); }
+@media (prefers-reduced-motion: no-preference) {
+  .studio-shell[data-reduced-effects="false"] .docks-actions > :focus-visible { --docks-icon-engaged: 1; }
+  .studio-shell[data-reduced-effects="false"] :is(.docks-icon-door,.docks-icon-crystal) {
+    transition: transform 320ms var(--studio-ease);
+  }
+  .studio-shell[data-reduced-effects="false"] .docks-icon-door-light { transition: opacity 320ms ease; }
+}
 @media (hover: hover) and (pointer: fine) {
   .docks-page .docks-primary:hover {
     background:color-mix(in srgb,var(--studio-accent),var(--studio-text) 12%);
@@ -52,7 +65,7 @@
   .docks-actions :hover > .docks-action-icon { background:color-mix(in srgb,currentColor 15%,transparent); }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .studio-shell[data-reduced-effects="false"] .docks-actions :hover > .docks-action-icon svg { transform:scale(1.12); }
+  .studio-shell[data-reduced-effects="false"] .docks-actions > :hover { --docks-icon-engaged: 1; }
 }
 .docks-actions :active > .docks-action-icon { border-color:currentColor; }
 .docks-report-link { text-underline-offset: .25em; }

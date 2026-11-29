@@ -30,12 +30,15 @@ function DocksActionIcon({ action }: { action: "download" | "sign-in" }) {
   return <span className="docks-action-icon" aria-hidden="true">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" focusable="false">
       {action === "download" ? <>
-        <path d="M12 3.2 16.1 6 12 11.8 7.9 6 12 3.2Z" />
-        <path d="M12 3.5v7.9M4.5 13.5l2.2-2h1.5m11.3 2-2.2-2h-1.5M4.5 13.5l2.2 4.1h10.6l2.2-4.1h-3.8l-1.3 1.5H9.6l-1.3-1.5H4.5Z" />
+        <path d="M4.5 14.5 7 12h1m11.5 2.5L17 12h-1M4.5 14.5l2.2 4.2h10.6l2.2-4.2h-3.8l-1.3 1.4H9.6l-1.3-1.4H4.5Z" />
+        <path className="docks-icon-crystal" d="M12 2.6 16 5.4 12 11.4 8 5.4 12 2.6ZM12 2.8v8.3" />
       </> : <>
-        <path d="M11 5.7V4.3l7.2 2.4v12.4L11 21v-6.3M18.2 19.1h2.3V5.3h-6" />
-        <path d="M7.8 9.2 11 12l-3.2 2.8L4.6 12l3.2-2.8ZM11 12h3.6" />
-        <circle cx="15.7" cy="15.3" r=".65" fill="currentColor" stroke="none" />
+        <path d="M5.5 20.5h14V4.5H7.5v16m12-1.3 1.7 1.3" />
+        <path className="docks-icon-door-light" d="M14 9.2h2.5m-1.1 3h2.4m-4 3h2.2" />
+        <g className="docks-icon-door">
+          <path d="M7.5 4.5h9.4v16H7.5" vectorEffect="non-scaling-stroke" />
+          <circle cx="14.5" cy="12.5" r=".85" fill="currentColor" stroke="none" />
+        </g>
       </>}
     </svg>
   </span>;
