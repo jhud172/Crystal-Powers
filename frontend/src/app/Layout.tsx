@@ -1,9 +1,11 @@
+import { AppearanceTransition } from "./AppearanceTransition";
+import { useAppearanceTransition } from "./useAppearanceTransition";
 import { Companion } from "../features/companion/Companion";
 import { BrandIdentity } from "../features/experience/BrandIdentity";
 import { PrivacyLink } from "../features/privacy/PrivacyPublication";
 import { createContext, PropsWithChildren, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigationType } from "react-router-dom";
-import { defaultTheme, getThemeAssets, isThemeId, navItems, ThemeAssets, ThemeId, themes } from "../data/site";
+import { appearanceOptions, defaultTheme, getThemeAssets, isThemeId, navItems, ThemeAssets, ThemeId, themes } from "../data/site";
 import { MotionScope } from "../features/experience/MotionScope";
 import { ExperienceProvider } from "../features/experience/ExperienceContext";
 import { useEffectsPreference } from "../hooks/useEffectsPreference";
@@ -34,7 +36,8 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
   const { reduceEffects, setReduceEffects, renderQuality, setRenderQuality } = useEffectsPreference();
   const tabletScreen = useMediaQuery(THREE_D_SCREEN_QUERY);
   const navigationType = useNavigationType();
-  const [theme, setTheme] = useState<ThemeId>(initialTheme);
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const { theme, savedTheme, change, setTheme, cancel } = useAppearanceTransition(initialTheme, reduceEffects || reducedMotion);
   const [menuOpen, setMenuOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -42,7 +45,7 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
   const main = useRef<HTMLElement>(null);
   const previousPath = useRef<string | null>(null);
   const light = ["clean", "fresh", "summer-vibes"].includes(theme);
-  const value = useMemo(() => ({ theme, setTheme, assets: getThemeAssets(theme) }), [theme]);
+  const value = useMemo(() => ({ theme, setTheme, assets: getThemeAssets(theme) }), [theme, setTheme]);
 
   useLayoutEffect(() => {
     // Commit related foreground/background roles together. Hover transitions
@@ -51,11 +54,13 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
     document.body.dataset.theme = theme;
     document.body.classList.add("theme-ready");
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themes.find(item => item.id === theme)!.color);
-    document.cookie = `crystal_theme=${encodeURIComponent(theme)}; Max-Age=31536000; Path=/; SameSite=Lax`;
     let settledFrame = 0;
     const firstFrame = requestAnimationFrame(() => { settledFrame = requestAnimationFrame(() => document.body.classList.remove("theme-changing")); });
     return () => { cancelAnimationFrame(firstFrame); cancelAnimationFrame(settledFrame); document.body.classList.remove("theme-changing"); };
   }, [theme, light]);
+  useEffect(() => {
+    document.cookie = `crystal_theme=${encodeURIComponent(savedTheme)}; Max-Age=31536000; Path=/; SameSite=Lax`;
+  }, [savedTheme]);
   useEffect(() => {
     // Query-only builder/history changes own their field and heading focus.
     // A POP/PUSH change alone must not move it to the shared main element.
@@ -69,15 +74,15 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
   }, [location.pathname, navigationType]);
   useEffect(() => {
     function escape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || change) return;
       if (menuOpen) { setMenuOpen(false); menuButton.current?.focus(); }
       if (appearanceOpen) { setAppearanceOpen(false); appearanceButton.current?.focus(); }
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [menuOpen, appearanceOpen]);
+  }, [menuOpen, appearanceOpen, change]);
   useEffect(() => {
-    if (!menuOpen && !appearanceOpen) return;
+    if (change || (!menuOpen && !appearanceOpen)) return;
     const outside = (event: PointerEvent) => {
       if (!(event.target instanceof Node)) return;
       if (appearanceOpen && !document.getElementById("appearance-panel")?.contains(event.target) && !appearanceButton.current?.contains(event.target)) setAppearanceOpen(false);
@@ -85,7 +90,7 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
     };
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
-  }, [menuOpen, appearanceOpen]);
+  }, [menuOpen, appearanceOpen, change]);
 
   return <SiteThemeContext.Provider value={value}><ExperienceProvider reduceEffects={reduceEffects} renderQuality={renderQuality}>
     <RouteMetadata />
@@ -99,7 +104,7 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
             <button ref={appearanceButton} type="button" className="studio-icon-button" aria-label="Choose appearance" aria-expanded={appearanceOpen} aria-controls="appearance-panel" onClick={() => { setMenuOpen(false); setAppearanceOpen(open => !open); }}><span aria-hidden="true">{light ? "◐" : "◑"}</span></button>
             {appearanceOpen && <div id="appearance-panel" className="studio-appearance-panel" role="region" aria-label="Appearance settings">
               <div className="studio-appearance-heading"><p>Make yourself at home.</p><button type="button" className="studio-appearance-close" aria-label="Close appearance" onClick={() => { setAppearanceOpen(false); appearanceButton.current?.focus(); }}><span aria-hidden="true">×</span></button></div>
-              {([{ id: "futuristic", label: "Dark" }, { id: "clean", label: "Light" }, { id: "classic", label: "Warm dark" }, { id: "fresh", label: "Fresh light" }, { id: "summer-vibes", label: "Warm light" }] as const).map((option) => <button type="button" key={option.id} aria-pressed={theme === option.id} onClick={() => setTheme(option.id)}>{option.label}<span aria-hidden="true">{theme === option.id ? "●" : "○"}</span></button>)}
+              {appearanceOptions.map((option) => <button type="button" key={option.id} aria-pressed={theme === option.id} onClick={() => setTheme(option.id)}>{option.label}<span aria-hidden="true">{theme === option.id ? "●" : "○"}</span></button>)}
               <label className="studio-effects-choice"><input type="checkbox" checked={reduceEffects} onChange={event => setReduceEffects(event.target.checked)} aria-describedby="effects-description" /><span className="studio-choice-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3 8 3 3 7-7" /></svg></span><span>Reduce effects</span></label>
               <p id="effects-description">Use still artwork and turn off decorative motion and 3D.</p>
               {tabletScreen && <AppearanceQuality value={renderQuality} onChange={setRenderQuality} disabled={reduceEffects} />}
@@ -117,5 +122,6 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
       </footer>}
       {!owner && /^\/(?:|about|services|support|contact|portfolio(?:\/[^/]+)?)$/.test(location.pathname) && <Companion />}
     </MotionScope>
+    {change && <AppearanceTransition change={change} reduced={reduceEffects || reducedMotion} onCancel={cancel} />}
   </ExperienceProvider></SiteThemeContext.Provider>;
 }

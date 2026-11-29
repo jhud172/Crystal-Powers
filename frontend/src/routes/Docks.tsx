@@ -1,3 +1,4 @@
+import { useSiteTheme } from "../app/Layout";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PrivacyLink } from "../features/privacy/PrivacyPublication";
@@ -53,48 +54,139 @@ export default function Docks() {
     };
   }, [attempt]);
 
-  return <article className="docks-page studio-section">
-    <div className="docks-intro">
-      <header className="docks-copy">
-        <p className="studio-eyebrow">Crystal Docks for Windows</p>
-        <h1>See how your PC is doing.</h1>
-        <p className="docks-lede">Check your PC’s performance, storage and drive health. Get clear explanations and review supported maintenance tasks before they run.</p>
-        <div className="docks-download">
+  return <article className="docks-page" aria-labelledby="docks-product-title">
+    <section className="docks-hero">
+      <div className="docks-hero-inner docks-width">
+        <header className="docks-copy">
+          <p className="docks-product-name"><img src="/branding/crystal-powers-liquid-mark.svg" alt="" width={20} height={24} /> Crystal Docks for Windows</p>
+          <h1 id="docks-product-title">Know what’s happening on your PC.</h1>
+          <p className="docks-lede">Check performance, storage and drive health in one place. See what Windows reports and decide what to do next.</p>
           <div className="docks-actions">
-            {release.state === "available" && <a className="docks-primary" href={releasePath + "/" + release.version + "/download"}>Download for Windows</a>}
-            {release.state === "error" && <button className="docks-primary" type="button" onClick={() => {
+            <a className="docks-primary" href="#get-docks">Get Crystal Docks <span aria-hidden="true">↓</span></a>
+            <Link className="docks-secondary" to="/account/dashboard/docks">Sign in <span aria-hidden="true">→</span></Link>
+          </div>
+        </header>
+        <DocksPreview />
+      </div>
+    </section>
+
+    <nav className="docks-jump docks-width" aria-label="On this page">
+      <a href="#first-check">First check</a>
+      <a href="#device-checks">What it checks</a>
+      <a href="#docks-plans">Free and Premium</a>
+      <a href="#get-docks">Download and sign in</a>
+    </nav>
+
+    <section className="docks-chapter docks-width docks-split" id="first-check" aria-labelledby="docks-first-title">
+      <div>
+        <h2 id="docks-first-title">From install to answers.</h2>
+        <p className="docks-section-intro">Run your first check to see the state of your PC and start a history you can come back to.</p>
+      </div>
+      <ol className="docks-steps">
+        <li><h3>Install for Windows 11</h3><p>Download the Windows x64 installer when it’s available, then follow the Windows installation prompts.</p></li>
+        <li><h3>Sign in to Crystal Docks</h3><p>Open Docks and connect your account. You can also sign in on the website to manage enrolled devices and shared reports.</p></li>
+        <li><h3>Check this PC</h3><p>Run a device check, then open your overview. Use Advanced view when you want to see findings, saved checks or installed software.</p></li>
+      </ol>
+    </section>
+
+    <section className="docks-band" id="device-checks" aria-labelledby="docks-checks-title">
+      <div className="docks-chapter docks-width docks-split">
+        <div>
+          <h2 id="docks-checks-title">See what your PC reports.</h2>
+          <p className="docks-section-intro">Start with the essentials. Open the details when a result needs a closer look.</p>
+        </div>
+        <dl className="docks-measurements">
+          <div><dt>Processor and memory</dt><dd>See processor activity and memory use when you run a check.</dd></div>
+          <div><dt>Storage and drive health</dt><dd>See available space and drive warnings Windows reports.</dd></div>
+          <div><dt>Findings and history</dt><dd>Review the findings from a check and compare with earlier results on this PC.</dd></div>
+          <div><dt>Installed software</dt><dd>Open Advanced view to look through the software Docks found.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section className="docks-chapter docks-width" id="docks-plans" aria-labelledby="docks-plans-title">
+      <h2 id="docks-plans-title">Check first. Choose what to do next.</h2>
+      <div className="docks-plan-grid">
+        <div><h3>Free checks</h3><p>Run device checks, review the results and keep a history on your PC.</p></div>
+        <div><h3>Premium maintenance</h3><p>Review supported repairs before approving them. Crystal Docks checks your Premium access online when you run a repair.</p></div>
+      </div>
+      <aside className="docks-privacy">
+        <div><h3>Your history stays on your PC</h3><p>You can choose to share device summaries to see them online, or grant support access when you need help.</p></div>
+        <PrivacyLink className="docks-report-link" />
+      </aside>
+    </section>
+
+    <section className="docks-download-band" id="get-docks" aria-labelledby="docks-download-title">
+      <div className="docks-chapter docks-width docks-split">
+        <div>
+          <h2 id="docks-download-title">Get Crystal Docks.</h2>
+          <p className="docks-section-intro">Install the app to check this PC. If you already use Docks, sign in to manage your devices and reports.</p>
+        </div>
+        <div className="docks-download">
+          <h3>Download for Windows</h3>
+          <p className="docks-requirements">Windows 11 (x64) and a Crystal Docks account are required.</p>
+          <p className="docks-release" role="status">
+            {release.state === "loading" && "Checking download availability…"}
+            {release.state === "unlisted" && "The public download is not available yet."}
+            {release.state === "error" && "Couldn’t check download availability. Try again in a moment."}
+            {release.state === "available" && ("Signed installer · Version " + release.version)}
+          </p>
+          <div className="docks-actions">
+            {release.state === "available" && <a className="docks-primary" href={releasePath + "/" + release.version + "/download"}>Download for Windows <span aria-hidden="true">↓</span></a>}
+            {release.state === "error" && <button className="docks-secondary" type="button" onClick={() => {
               setRelease({ state: "loading" });
               setAttempt(value => value + 1);
             }}>Check again</button>}
-            <Link className="docks-report-link" to="/account/dashboard/docks">Open device reports <span aria-hidden="true">→</span></Link>
+            <Link className={release.state === "available" ? "docks-secondary" : "docks-primary"} to="/account/dashboard/docks">Sign in to Crystal Docks <span aria-hidden="true">→</span></Link>
           </div>
-          <p className="docks-release" role="status">
-            {release.state === "loading" && "Checking for a Windows download…"}
-            {release.state === "unlisted" && "The public download is coming later."}
-            {release.state === "error" && "Couldn’t check download availability."}
-            {release.state === "available" && `Signed installer · Version ${release.version}`}
-          </p>
-          <p className="docks-requirements">Requires Windows 11 (x64) and a Crystal Docks account.</p>
           {release.state === "available" && <details className="docks-integrity">
-            <summary>Installer checksum</summary>
+            <summary>Verify the installer</summary>
             <p>Compare this SHA-256 checksum with the downloaded file before installing.</p>
             <code>{release.sha256}</code>
           </details>}
         </div>
-      </header>
-      <figure className="docks-preview">
-        <img src={preview} width={954} height={751} alt="Crystal Docks device overview showing processor and memory measurements, drive health and maintenance tools." />
-        <figcaption>Advanced view with example data</figcaption>
-      </figure>
-    </div>
-    <section className="docks-details" aria-label="Plans and privacy">
-      <div><h2>Free checks</h2><p>Run checks and keep a local history. Switch to the advanced view for detailed findings and installed software.</p></div>
-      <div><h2>Premium repairs</h2><p>Review each supported repair and choose whether to run it. Crystal Docks checks your Premium access online before a repair.</p></div>
-      <div><h2>Optional report sharing</h2><p>Device history stays on your PC. You can choose to share device summaries to view them online.</p></div>
+      </div>
     </section>
-    <p><Link className="docks-report-link" to="/docks/support">Get Crystal Docks support <span aria-hidden="true">→</span></Link></p>
-    <PrivacyLink className="docks-report-link" />
+
+    <section className="docks-chapter docks-width docks-split" aria-labelledby="docks-help-title">
+      <div><h2 id="docks-help-title">Before you get started.</h2><p className="docks-section-intro">Questions about the app, your account or a subscription?</p></div>
+      <div className="docks-help">
+        <details><summary>Do I need Premium to run a check?</summary><p>No. Device checks and local check history are available for free. Supported Premium repairs require active Premium access.</p></details>
+        <details><summary>Do I have to share my reports?</summary><p>No. You can keep your check history on this PC. Sharing a device summary is optional.</p></details>
+        <div className="docks-help-links"><Link className="docks-report-link" to="/docks/support">Get Crystal Docks support</Link><Link className="docks-report-link" to="/projects/docks/terms">Read the Crystal Docks terms</Link></div>
+      </div>
+    </section>
   </article>;
+}
+
+const previewViews = {
+  Overview: { title: "Device overview", rows: [["Processor and memory", "Review use during a check"], ["Storage", "See space available on this PC"], ["Drive health", "Review warnings reported by Windows"]] },
+  Findings: { title: "Check findings", rows: [["What Windows reported", "Read the finding and what it means"], ["Suggested next step", "See which action you can review"]] },
+  History: { title: "Check history", rows: [["Saved checks", "Open a previous check on this PC"], ["Compare results", "See what changed between two checks"]] },
+  Software: { title: "Installed software", rows: [["Software inventory", "Find installed apps and their versions"], ["Supported maintenance", "Review available actions before you approve them"]] }
+} as const;
+type PreviewView = keyof typeof previewViews;
+
+function DocksPreview() {
+  const [selected, setSelected] = useState<PreviewView>("Overview");
+  const { theme } = useSiteTheme();
+  const view = previewViews[selected];
+  return <figure className="docks-preview" data-preview-theme={theme}>
+    <div className="docks-monitor">
+      <div className="docks-monitor-title"><span className="docks-monitor-mark" aria-hidden="true"><i /><i /><i /></span><span>Crystal Docks</span></div>
+      <div className="docks-monitor-tabs" role="group" aria-label="Explore Crystal Docks views">
+        {(Object.keys(previewViews) as PreviewView[]).map(name => <button key={name} type="button" aria-pressed={name === selected}
+          aria-controls="docks-preview-view" onClick={() => setSelected(name)}>{name}</button>)}
+      </div>
+      <section className="docks-monitor-view" id="docks-preview-view" aria-label={view.title} aria-live="polite">
+        <div key={selected} className="docks-preview-content">
+          <h2>{view.title}</h2>
+          <dl>{view.rows.map(([label, description]) => <div key={label}><dt>{label}</dt><dd>{description}</dd></div>)}</dl>
+        </div>
+      </section>
+    </div>
+    <figcaption>Explore what you’ll see in Crystal Docks.</figcaption>
+  </figure>;
 }
 
 export function DocksSupport() {

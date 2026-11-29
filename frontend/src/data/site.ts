@@ -8,16 +8,17 @@ export const navItems = [
 ] as const;
 
 export const themes = [
-  { id: "futuristic", label: "Futuristic", color: "#090e19" },
-  { id: "classic", label: "Classic", color: "#17120f" },
-  { id: "clean", label: "Clean", color: "#f8f4ed" },
-  { id: "fresh", label: "Fresh", color: "#f0f8f3" },
-  { id: "summer-vibes", label: "Summer vibes", color: "#fff6ec" }
+  { id: "futuristic", label: "Futuristic", appearanceLabel: "Dark", color: "#090e19" },
+  { id: "classic", label: "Classic", appearanceLabel: "Warm dark", color: "#17120f" },
+  { id: "clean", label: "Clean", appearanceLabel: "Light", color: "#f8f4ed" },
+  { id: "fresh", label: "Fresh", appearanceLabel: "Fresh light", color: "#f0f8f3" },
+  { id: "summer-vibes", label: "Summer vibes", appearanceLabel: "Warm light", color: "#fff6ec" }
 ] as const;
 
 export type ThemeId = (typeof themes)[number]["id"];
 
 export const defaultTheme: ThemeId = "clean";
+export const appearanceOptions = themes.map(({ id, appearanceLabel: label }) => ({ id, label }));
 
 export type ThemeAssets = {
   brandMotionWebp: string;

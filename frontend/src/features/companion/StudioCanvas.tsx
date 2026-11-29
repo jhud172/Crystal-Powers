@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Group, LoopOnce, Box3, Vector3 } from "three";
 export type StudioControls = { size: number; angle: number; light: number; finish: string };
 function Robot({ chapter }: {chapter:number}) {
- const gltf=useGLTF("/models/prism-companion.glb"); const scene=useMemo(()=>gltf.scene.clone(true),[gltf.scene]);
+ const gltf=useGLTF("/models/prism-companion.glb", false, false); const scene=useMemo(()=>gltf.scene.clone(true),[gltf.scene]);
  const {invalidate}=useThree(); const until=useRef(0);
  const {actions}=useAnimations(gltf.animations,scene); const group=useRef<Group>(null);
  useEffect(()=>{until.current=performance.now()+2400;invalidate();const action=actions[["Wave","Point","Nod","Thinking","Dock"][chapter]]; action?.reset().setLoop(LoopOnce,1).play(); return ()=>{action?.stop();};},[chapter,actions,invalidate]);
@@ -12,7 +12,7 @@ function Robot({ chapter }: {chapter:number}) {
  return <group ref={group} position={[.85,.3,0]} scale={.8}><primitive object={scene} /></group>;
 }
 function Logo({controls}:{controls:StudioControls}) {
- const gltf=useGLTF("/models/crystal-powers-logo-3d.glb?v=brand-01"); const scene=useMemo(()=>{const result=gltf.scene.clone(true);const box=new Box3().setFromObject(result);const size=box.getSize(new Vector3());result.position.sub(box.getCenter(new Vector3()));const wrapper=new Group();wrapper.add(result);wrapper.scale.setScalar(2/Math.max(size.x,size.y,size.z));return wrapper;},[gltf.scene]);
+ const gltf=useGLTF("/models/crystal-powers-logo-3d.glb?v=brand-01", false, false); const scene=useMemo(()=>{const result=gltf.scene.clone(true);const box=new Box3().setFromObject(result);const size=box.getSize(new Vector3());result.position.sub(box.getCenter(new Vector3()));const wrapper=new Group();wrapper.add(result);wrapper.scale.setScalar(2/Math.max(size.x,size.y,size.z));return wrapper;},[gltf.scene]);
  return <group position={[-.2,.7,0]} scale={controls.size} rotation={[0,controls.angle,0]}><primitive object={scene}/></group>;
 }
 function ContextGuard({onFailure}:{onFailure:()=>void}) {
