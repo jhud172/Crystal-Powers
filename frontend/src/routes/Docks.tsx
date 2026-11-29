@@ -216,23 +216,29 @@ const previewViews = {
 } as const;
 type PreviewView = keyof typeof previewViews;
 
+function previewSlide(label: PreviewView) {
+  const { title, rows } = previewViews[label];
+  return {
+    id: label,
+    label,
+    content: <div className="docks-monitor-view">
+      <h2>{title}</h2>
+      <dl>{rows.map(([name, description]) => <div key={name}><dt>{name}</dt><dd>{description}</dd></div>)}</dl>
+    </div>
+  };
+}
+
+const [overview, ...otherViews] = Object.keys(previewViews) as [PreviewView, ...PreviewView[]];
+const previewSlides = [previewSlide(overview), ...otherViews.map(previewSlide)] as const;
+
 function DocksPreview() {
-  const [selected, setSelected] = useState<PreviewView>("Overview");
+  const [selected, setSelected] = useState<string>(overview);
   const { theme } = useSiteTheme();
-  const view = previewViews[selected];
+
   return <figure className="docks-preview" data-preview-theme={theme}>
     <div className="docks-monitor">
       <div className="docks-monitor-title"><span className="docks-monitor-mark" aria-hidden="true"><i /><i /><i /></span><span>Crystal Docks</span></div>
-      <div className="docks-monitor-tabs" role="group" aria-label="Explore Crystal Docks views">
-        {(Object.keys(previewViews) as PreviewView[]).map(name => <button key={name} type="button" aria-pressed={name === selected}
-          aria-controls="docks-preview-view" onClick={() => setSelected(name)}>{name}</button>)}
-      </div>
-      <section className="docks-monitor-view" id="docks-preview-view" aria-label={view.title} aria-live="polite">
-        <div key={selected} className="docks-preview-content">
-          <h2>{view.title}</h2>
-          <dl>{view.rows.map(([label, description]) => <div key={label}><dt>{label}</dt><dd>{description}</dd></div>)}</dl>
-        </div>
-      </section>
+      <SectionSlider label="Explore Crystal Docks views" activeId={selected} onChange={setSelected} slides={previewSlides} />
     </div>
     <figcaption>Explore what you’ll see in Crystal Docks.</figcaption>
   </figure>;
