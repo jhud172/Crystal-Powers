@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { dashboardStart, DashboardAccount, DashboardEntryLinks, DashboardNavigation, DashboardOverview, DashboardWorkspaceBilling, hasWorkspaceBilling, type DashboardArea } from "../features/account/ProductDashboard";
 import { signOutWorkspace, useWorkspaceAccess, workspaceRole } from "../features/account/useWorkspaceAccess";
 import { api } from "../features/portfolio/projectApi";
-import { PrivacyLink } from "../features/privacy/PrivacyPublication";
+import { ProductSignIn, type SignInMethods } from "../features/account/ProductSignIn";
 import "../styles/pages/product-dashboard.css";
 
 type Summary = { deviceId: string; deviceLabel: string; checkedAt: string; cpuPercent: number | null; memoryPercent: number | null };
@@ -54,9 +54,6 @@ export default function DocksReports() {
   const { product: name } = useParams();
   const area: DashboardArea = name === "docks" || name === "billing" || name === "account" || name === "hub" ? name : "powers";
   const workspace = useWorkspaceAccess();
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [requested, setRequested] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const activeSession = useRef<Session | null>(null);
   const [view, setView] = useState<Reports | null>(null);
@@ -68,7 +65,8 @@ export default function DocksReports() {
   const reportsHeading = useRef<HTMLHeadingElement>(null);
   const devicesHeading = useRef<HTMLHeadingElement>(null);
   const pageHeading = useRef<HTMLHeadingElement>(null);
-  const [signInMethods, setSignInMethods] = useState<{ email: boolean; google: boolean } | null>(null);
+  const [signInMethods, setSignInMethods] = useState<SignInMethods | null>(null);
+  const [signInCheck, setSignInCheck] = useState(0);
   const googleEnabled = signInMethods?.google === true;
   const [desktopCode, setDesktopCode] = useState("");
   const handledGoogle = useRef(false);
@@ -89,9 +87,6 @@ export default function DocksReports() {
     setView(null);
     setDevices(null);
     setSupportRevision(0);
-    setRequested(false);
-    setEmail("");
-    setCode("");
   }, []);
 
   const expireSession = useCallback((current: Session) => {
@@ -128,7 +123,10 @@ export default function DocksReports() {
       preferenceKey: typeof response.accountId === "string" && /^[0-9a-f-]{36}$/i.test(response.accountId) ? "product-" + response.accountId : undefined };
     activeSession.current = current;
     setSession(current);
-    setView(await requestForSession<Reports>(current, "reports"));
+    try { setView(await requestForSession<Reports>(current, "reports")); }
+    catch (failure) {
+      if (!(failure instanceof SessionEnded)) setError("Signed in. Device reports could not load. You can retry in Crystal Docks.");
+    }
   }, [requestForSession]);
 
   useEffect(() => {
@@ -150,14 +148,24 @@ export default function DocksReports() {
   }, [expireSession, session]);
 
   useEffect(() => {
-    let mounted = true;
-    const available = (method: string) => request<{ enabled: boolean }>(`auth/${method}`)
-      .then(result => result?.enabled === true).catch(() => false);
-    void Promise.all([available("email"), available("google")]).then(([email, google]) => {
-      if (mounted) setSignInMethods({ email, google });
-    });
-    return () => { mounted = false; };
-  }, []);
+    const controller = new AbortController();
+    let current = true;
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    const check = async (method: string) => {
+      const result = await request<{ enabled: boolean }>("auth/" + method, "GET", undefined, undefined, false, controller.signal);
+      if (typeof result?.enabled !== "boolean") throw new Error("Invalid sign-in response.");
+      return result;
+    };
+    void Promise.allSettled([check("email"), check("google")]).then(([email, google]) => {
+      if (!current) return;
+      setSignInMethods({
+        email: email.status === "fulfilled" && email.value?.enabled === true,
+        google: google.status === "fulfilled" && google.value?.enabled === true,
+        checkFailed: email.status === "rejected" || google.status === "rejected"
+      });
+    }).finally(() => window.clearTimeout(timer));
+    return () => { current = false; controller.abort(); window.clearTimeout(timer); };
+  }, [signInCheck]);
 
   useEffect(() => {
     if (handledGoogle.current) return;
@@ -193,24 +201,18 @@ export default function DocksReports() {
     finally { setBusy(false); }
   }
 
-  function send(event: FormEvent) {
-    event.preventDefault();
-    void run(async () => {
-      await request("auth/email/request", "POST", { email });
-      setRequested(true);
-      setNotice("Check your inbox for a nine-digit Crystal Powers sign-in code. If it hasn’t arrived, wait at least two minutes after your last request before trying again.");
-    });
+  async function sendSignInCode(email: string, signal: AbortSignal) {
+    await request("auth/email/request", "POST", { email }, undefined, false, signal);
   }
 
-  function signIn(event: FormEvent) {
-    event.preventDefault();
-    void run(async () => {
-      const response = await api<SessionResponse>("/api/docks/auth/browser/exchange", {
-        method: "POST", body: JSON.stringify({ email: email.trim(), code: code.trim() }),
-      });
-      setCode("");
-      await openSession(response);
+  async function verifySignInCode(email: string, code: string, signal: AbortSignal) {
+    setError("");
+    setNotice("");
+    const response = await api<SessionResponse>("/api/docks/auth/browser/exchange", {
+      method: "POST", body: JSON.stringify({ email, code }), signal
     });
+    signal.throwIfAborted();
+    await openSession(response);
   }
 
   function signOut() {
@@ -234,15 +236,14 @@ export default function DocksReports() {
     });
   }
 
-  function startGoogle() {
-    void run(async () => {
-      const result = await request<{ url: string }>("auth/google/start", "POST", undefined, undefined, true);
-      const destination = new URL(result.url);
-      if (destination.origin !== "https://accounts.google.com" || destination.pathname !== "/o/oauth2/v2/auth"
-          || destination.username || destination.password)
-        throw new Error("Crystal Docks could not verify the Google sign-in page.");
-      window.location.assign(destination.href);
-    });
+  async function startGoogle(signal: AbortSignal) {
+    const result = await request<{ url: string }>("auth/google/start", "POST", undefined, undefined, true, signal);
+    const destination = new URL(result.url);
+    if (destination.origin !== "https://accounts.google.com" || destination.pathname !== "/o/oauth2/v2/auth"
+        || destination.username || destination.password)
+      throw new Error("Crystal Powers could not verify the Google sign-in page.");
+    signal.throwIfAborted();
+    window.location.assign(destination.href);
   }
 
   function getDesktopCode() {
@@ -320,6 +321,8 @@ export default function DocksReports() {
     setNotice("Device summary download started.");
   }
 
+  useEffect(() => { if (session) pageHeading.current?.focus({ preventScroll: true }); }, [session]);
+
   const preferenceKey = session?.preferenceKey ?? workspace.access?.preferenceKey;
   const openedStart = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -334,7 +337,7 @@ export default function DocksReports() {
   const access = workspace.access;
   const signedIn = Boolean(session || access);
   const workspaceBilling = hasWorkspaceBilling(access);
-  const productSignIn = !workspace.checking && !session && (!access || area === "docks" || area === "billing" && !workspaceBilling);
+  const productSignIn = !session && (!access || area === "docks" || area === "billing" && !workspaceBilling);
   const privacy = session && <details>
         <summary>Account privacy</summary>
         <section className="admin-form" aria-label="Delete product sign-in">
@@ -345,13 +348,12 @@ export default function DocksReports() {
         </section>
       </details>;
 
-  return <section className="studio-section admin-studio product-dashboard" aria-labelledby="docks-reports-title" aria-busy={busy}>
+  return <section className="studio-section admin-studio product-dashboard" data-signin={!signedIn} aria-labelledby="docks-reports-title" aria-busy={busy}>
     <header className="product-dashboard-heading">
       <h1 id="docks-reports-title" ref={pageHeading} tabIndex={-1}>{signedIn ? "Your Crystal Powers dashboard" : "Sign in to Crystal Powers"}</h1>
       {signedIn && <p className="product-dashboard-role">{access ? workspaceRole(access) : "Member"}</p>}
-      {!signedIn && <p>Use your Crystal Powers account for Crystal Docks and to open your dashboard.</p>}
+      {!signedIn && <p>{area === "docks" ? "Use your Crystal Powers account to manage Docks devices, reports and subscriptions." : "Open your products, workspaces and account settings."}</p>}
     </header>
-    {workspace.checking && !signedIn && <p role="status">Checking for an existing session…</p>}
     {workspace.unavailable && <p role="status">Some workspaces could not be checked. <button type="button" className="admin-secondary" onClick={workspace.refresh}>Check again</button></p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
@@ -441,23 +443,17 @@ export default function DocksReports() {
 
       {privacy}
     </>}
-    {productSignIn && <section className="product-dashboard-panel" aria-labelledby="product-signin-title">
-      <h2 id="product-signin-title">{access ? "Sign in to your products" : "Crystal Powers account"}</h2>
-      <PrivacyLink className="docks-report-link" />
-      {signInMethods === null && <p role="status">Checking sign-in availability…</p>}
-      {signInMethods && !signInMethods.email && !signInMethods.google && <p role="status">Sign-in is currently unavailable. Try again later.</p>}
-      {googleEnabled && <button className="admin-secondary" type="button" disabled={busy}
-        onClick={startGoogle}>Sign in with Google</button>}
-      {signInMethods?.email && <form className="admin-form" onSubmit={send}>
-        <label>Email address<input type="email" autoComplete="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} required /></label>
-        <button className="studio-button" disabled={busy}>{requested ? "Send another code" : "Send sign-in code"}</button>
-      </form>}
-      {requested && <form className="admin-form" onSubmit={signIn}>
-        <label>Nine-digit sign-in code<input type="password" inputMode="numeric" autoComplete="one-time-code" maxLength={9} minLength={9} pattern="[0-9]{9}" value={code} onChange={event => setCode(event.target.value)} required /></label>
-        <button className="studio-button" disabled={busy}>Sign in</button>
-      </form>}
-    </section>}
-    {!signedIn && !workspace.checking && <DashboardEntryLinks />}
+    {productSignIn && <div className="product-signin-layout">
+      <ProductSignIn methods={signInMethods} checkingSession={workspace.checking} completingGoogle={busy}
+        onRetry={() => { setSignInMethods(null); setSignInCheck(value => value + 1); }}
+        onSend={sendSignInCode} onVerify={verifySignInCode} onGoogle={startGoogle} />
+      {!signedIn && <aside className="product-signin-context" aria-label="Account help">
+        <img src="/branding/crystal-powers-liquid-mark.svg" width={56} height={66} alt="" />
+        <h2>New to Crystal Powers?</h2>
+        <p>Use your email or Google to create an account. The same account works in the Crystal Docks app and on this website.</p>
+        <DashboardEntryLinks />
+      </aside>}
+    </div>}
     <div className="product-dashboard-help"><Link to="/projects/docks">About Crystal Docks</Link><Link to="/docks/support">Get Crystal Docks support</Link></div>
   </section>;
 }

@@ -57,15 +57,15 @@ export function DashboardNavigation({ area, member, access }: { area: DashboardA
 }
 
 export function DashboardEntryLinks() {
-  return <div className="product-dashboard-entry">
-    <h2>Workspace sign-in</h2>
+  return <details className="product-dashboard-entry">
+    <summary>Workspace sign-in</summary>
     <p>Use the sign-in for the workspace you’ve been invited to.</p>
     <div className="product-dashboard-nav">
       <Link to="/client">Client workspace</Link>
       <Link to="/team">Staff and administrators</Link>
       <Link to="/admin">Owner studio</Link>
     </div>
-  </div>;
+  </details>;
 }
 
 export function DashboardOverview({ token, access }: { token?: string; access: WorkspaceAccess | null }) {

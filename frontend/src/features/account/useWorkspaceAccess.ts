@@ -23,12 +23,14 @@ export function useWorkspaceAccess() {
 
   useEffect(() => {
     const controller = new AbortController();
+    let current = true;
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
     const options = { signal: controller.signal };
     void Promise.allSettled([
       api<TeamSession>("/api/team/auth/session", options),
       api<ClientSession>("/api/client/auth/session", options)
     ]).then(([teamResult, clientResult]) => {
-      if (controller.signal.aborted) return;
+      if (!current) return;
       const team = teamResult.status === "fulfilled" ? teamResult.value : null;
       const client = clientResult.status === "fulfilled" ? clientResult.value : null;
       let access: WorkspaceAccess | null = null;
@@ -41,8 +43,8 @@ export function useWorkspaceAccess() {
       }
       setState({ access, unavailable: [teamResult, clientResult].some(result =>
         result.status === "rejected" && result.reason?.status !== 401) });
-    });
-    return () => controller.abort();
+    }).finally(() => window.clearTimeout(timeout));
+    return () => { current = false; window.clearTimeout(timeout); controller.abort(); };
   }, [revision]);
 
   useEffect(() => {
