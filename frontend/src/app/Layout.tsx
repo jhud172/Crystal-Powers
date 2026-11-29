@@ -2,7 +2,7 @@ import { AppearanceTransition } from "./AppearanceTransition";
 import { useAppearanceTransition } from "./useAppearanceTransition";
 import { Companion } from "../features/companion/Companion";
 import { BrandIdentity } from "../features/experience/BrandIdentity";
-import { PrivacyLink } from "../features/privacy/PrivacyPublication";
+import { SiteFooter } from "./SiteFooter";
 import { createContext, PropsWithChildren, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigationType } from "react-router-dom";
 import { appearanceOptions, defaultTheme, getThemeAssets, isThemeId, navItems, ThemeAssets, ThemeId, themes } from "../data/site";
@@ -117,10 +117,7 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
         {menuOpen && <nav id="studio-mobile-menu" className="studio-mobile-menu" aria-label="Mobile navigation"><div className="studio-menu-intro"><p>FIND YOUR NEXT CHAPTER</p><span>Explore Crystal Powers.</span></div>{navItems.map((item, index) => <NavLink key={item.href} to={item.href} end={item.href === "/"}><span className="studio-index">0{index + 1}</span><span className="studio-menu-link-copy"><span>{item.label}</span><small>{({"/":"Ideas, projects and the interactive Prism Gate", "/portfolio":"Selected projects and the thinking behind them", "/services":"Websites, apps and bespoke systems", "/about":"Meet James and explore the process", "/support":"Help, changes and aftercare", "/contact":"Tell me what you have in mind"} as Record<string,string>)[item.href]}</small></span><span className="studio-menu-link-arrow" aria-hidden="true">↗</span></NavLink>)}</nav>}
       </header>
       <main ref={main} tabIndex={-1} id="main-content" className="studio-main">{children}</main>
-      {owner ? <footer className="owner-footer"><p>Crystal Powers / Private workspace</p><p>Your projects and conversations, together.</p></footer> : <footer className="studio-footer">
-        <div className="studio-footer-top"><div className="studio-footer-identity"><BrandIdentity footer /><p>Websites, apps and bespoke systems.<br />Designed and developed by James.</p></div><div className="studio-footer-conversation"><p className="studio-eyebrow">AN IDEA / A NEW CHAPTER</p><h2>Let’s make<br />it work.</h2><NavLink to="/contact" className="studio-text-link">Start a conversation <span aria-hidden="true">↗</span></NavLink></div><nav aria-label="Footer navigation">{navItems.map(item => <NavLink key={item.href} to={item.href} end={item.href === "/"}>{item.label}<span aria-hidden="true">↗</span></NavLink>)}<NavLink to="/projects/docks">Crystal Docks<span aria-hidden="true">↗</span></NavLink><NavLink to="/account/dashboard">Crystal Powers account<span aria-hidden="true">↗</span></NavLink><PrivacyLink arrow/><NavLink to="/accessibility">Accessibility<span aria-hidden="true">↗</span></NavLink><NavLink to="/client">Client workspace<span aria-hidden="true">↗</span></NavLink><NavLink to="/team">Team sign-in<span aria-hidden="true">↗</span></NavLink></nav></div>
-        <div className="studio-footer-bottom"><p>© {new Date().getFullYear()} Crystal Powers</p><p>Independent studio. Direct collaboration.</p><a className="studio-text-link" href="#studio-top">Back to top <span aria-hidden="true">↑</span></a></div>
-      </footer>}
+      <SiteFooter privateWorkspace={owner} />
       {!owner && /^\/(?:|about|services|support|contact|portfolio(?:\/[^/]+)?)$/.test(location.pathname) && <Companion />}
     </MotionScope>
     {change && <AppearanceTransition change={change} reduced={reduceEffects || reducedMotion} onCancel={cancel} />}
