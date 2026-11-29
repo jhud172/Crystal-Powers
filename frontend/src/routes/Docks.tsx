@@ -5,8 +5,6 @@ import { SectionSlider } from "../components/SectionSlider";
 import { useExperience } from "../features/experience/ExperienceContext";
 import { PrivacyLink } from "../features/privacy/PrivacyPublication";
 import { usePageMetadata } from "../hooks/usePageMetadata";
-import { EnquiryForm } from "../features/contact/EnquiryForm";
-import { EnquiryProvider } from "../features/contact/EnquiryContext";
 import "../styles/pages/docks.css";
 
 const releasePath = "/api/docks/releases/windows-x64";
@@ -245,16 +243,4 @@ function DocksPreview() {
     </div>
     <figcaption>Explore what you’ll see in Crystal Docks.</figcaption>
   </figure>;
-}
-
-export function DocksSupport() {
-  usePageMetadata("Crystal Docks support | Crystal Powers",
-    "Get help with the Windows app, your account or a Crystal Docks subscription.", "/docks/support", preview);
-  return <section className="studio-section enquiry-page" aria-labelledby="docks-support-title">
-    <h1 id="docks-support-title">Crystal Docks support</h1>
-    <p>Get help with the Windows app, your account or a subscription. You can send a request without signing in.</p>
-    <p>If you chose to share a diagnostic log or device summary, you can include its support reference. Keep passwords and sign-in codes out of the request.</p>
-    <p><Link to="/projects/docks">About Crystal Docks</Link>{" · "}<Link to="/account/dashboard/docks">Manage reports and access</Link></p>
-    <EnquiryProvider startingIntent="support"><EnquiryForm docksSupport /></EnquiryProvider>
-  </section>;
 }
