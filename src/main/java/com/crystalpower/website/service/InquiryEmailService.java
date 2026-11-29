@@ -38,8 +38,8 @@ public class InquiryEmailService {
         this.generalAddress = generalAddress;
     }
 
-    private String recipient(ContactForm form) {
-        String address = switch (form.getIntent() == null ? "" : form.getIntent()) {
+    private String recipient(String intent) {
+        String address = switch (intent == null ? "" : intent) {
             case "support" -> supportAddress;
             case "website", "app", "system" -> salesAddress;
             case "general" -> generalAddress;
@@ -65,8 +65,8 @@ public class InquiryEmailService {
             for (MultipartFile file : getPopulatedFiles(referenceFiles)) {
                 attachments.add(new EmailTransport.Attachment(file.getOriginalFilename(), file.getContentType(), file.getBytes()));
             }
-            var product = isDocksEnquiry(form) ? EmailTransport.Product.DOCKS : EmailTransport.Product.CRYSTAL_POWERS;
-            var message = new EmailTransport.Message(recipient(form), form.getEmail().trim(),
+            var product = product(form.getIntent(), form.getWebsiteAddress());
+            var message = new EmailTransport.Message(recipient(form.getIntent()), form.getEmail().trim(),
                     subject(form), buildHtmlBody(form, sourceLabel, referenceFiles, savedFilenames, request), attachments, product);
             if (idempotencyKey == null) transport.send(message); else transport.send(message, idempotencyKey);
         } catch (EmailTransport.DeliveryException | IOException exception) {
@@ -86,8 +86,29 @@ public class InquiryEmailService {
 
     private boolean isDocksEnquiry(ContactForm form) {
         // The Docks support form fills this canonical URL in the existing support payload.
-        return "support".equals(form.getIntent())
-                && "https://crystal-powers.com/docks".equalsIgnoreCase(valueOrEmpty(form.getWebsiteAddress()));
+        return product(form.getIntent(), form.getWebsiteAddress()) == EmailTransport.Product.DOCKS;
+    }
+
+    static EmailTransport.Product product(String intent, String websiteAddress) {
+        return "support".equals(intent) && websiteAddress != null
+                && "https://crystal-powers.com/docks".equalsIgnoreCase(websiteAddress.strip())
+                ? EmailTransport.Product.DOCKS : EmailTransport.Product.CRYSTAL_POWERS;
+    }
+
+    void sendApprovedAttachments(SupportRequestService.AttachmentEmail delivery) {
+        var filenames = new StringBuilder("<ul>");
+        for (var file : delivery.files()) filenames.append("<li>").append(escape(file.filename())).append("</li>");
+        filenames.append("</ul>");
+        String body = """
+                <h1>Approved support attachments</h1>
+                <p>The files below passed scanning and review. The originals are attached to this email.</p>
+                <p><strong>Request reference</strong> %s</p>
+                <div class="cp-section"><h2>Attached files</h2>%s</div>
+                <p class="cp-note"><a href="https://crystal-powers.com/team">Open the team workspace</a> for the request and its previews.</p>
+                """.formatted(delivery.request(), filenames);
+        var message = new EmailTransport.Message(recipient(delivery.intent()), null,
+                "Approved support attachments", body, delivery.files(), delivery.product());
+        transport.send(message, "support-attachments-" + delivery.id());
     }
 
     private String buildHtmlBody(ContactForm form, String sourceLabel, MultipartFile[] referenceFiles,

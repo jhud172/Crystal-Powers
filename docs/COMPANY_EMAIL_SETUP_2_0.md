@@ -158,3 +158,9 @@ The universal footer uses the operator's published trading name and a route to h
 Public Docks and Crystal Powers enquiry forms preview selected raster images and supported videos locally before submission. Client requests can preview raster images after a clean scan and the same access checks used for private downloads. Public upload notifications list saved filenames and their request reference near the end of the email. Original bytes stay in the private workspace so quarantine and download authorisation still apply.
 
 Website reference and Windows sign-in-code controls use the shared CopyButton and selection fallback. The email code uses selectable text. Email HTML does not request clipboard access or place a sign-in code in a link.
+
+### Approved attachments by email
+
+In Client requests, select the scanned and approved originals and choose Email selected attachments. This sends a separate internal message to the same configured mailbox route as the enquiry intent. The recipient is determined by the server. The public enquiry email and private workspace previews continue to work independently. Email clients display the MIME attachment strip according to their own layouts.
+
+The server checks current staff permission, request ownership, each file's scan and review state and the combined size before sending. The same request and set of files are reserved once in private request activity. If delivery is unconfirmed, check the mailbox and provider record before arranging another delivery. No automatic resend occurs for that set. Attachment copies received by a mailbox are independent of the workspace's file retention controls.
