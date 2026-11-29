@@ -84,10 +84,8 @@ public class DocksEmailSignIn {
         if (!Boolean.TRUE.equals(reserved)) return;
 
         try {
-            mail.send(new EmailTransport.Message(email, null, "Your Crystal Docks sign-in code",
-                    "<p>Enter this nine-digit code in Crystal Docks to sign in. It expires in 10 minutes.</p><p class=\"cp-code\"><strong>"
-                            + code + "</strong></p><p>If you did not request this code, you can ignore this email.</p>",
-                    List.of()));
+            mail.send(new EmailTransport.Message(email, null, "Crystal Docks sign-in code",
+                    EmailContent.signInCode(code), List.of(), EmailTransport.Product.DOCKS));
         } catch (EmailTransport.DeliveryException error) {
             db.update("DELETE FROM docks_email_challenge WHERE token_hash = ?", hash);
             throw error;

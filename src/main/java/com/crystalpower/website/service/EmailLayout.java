@@ -12,8 +12,19 @@ final class EmailLayout {
 
     private EmailLayout() {}
 
-    static String render(String bodyHtml) {
-        return TEMPLATE.replace("<!-- message body -->", bodyHtml);
+    static String render(String bodyHtml, EmailTransport.Product product) {
+        String support = product == EmailTransport.Product.DOCKS ? "/docks/support" : "/support";
+        String footer = link(support, "Get support") + " &middot; " + link("/privacy", "Privacy notice");
+        if (product == EmailTransport.Product.DOCKS) {
+            footer += " &middot; " + link("/projects/docks/terms", "Docks terms");
+        }
+        return TEMPLATE.replace("<!-- email brand -->", product == EmailTransport.Product.DOCKS ? "Crystal Docks" : "Crystal Powers")
+                .replace("<!-- email footer links -->", footer)
+                .replace("<!-- message body -->", bodyHtml);
+    }
+
+    private static String link(String path, String label) {
+        return "<a href=\"https://crystal-powers.com" + path + "\">" + label + "</a>";
     }
 
     private static String loadTemplate() {

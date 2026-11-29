@@ -49,8 +49,10 @@ class ExternalTransportTests {
             @Override public void onComplete() { complete.complete(payload.toByteArray()); }
         });
         var submitted = new ObjectMapper().readTree(complete.get(2, java.util.concurrent.TimeUnit.SECONDS));
-        assertThat(submitted.path("html").asText()).isEqualTo(EmailLayout.render(message.html()))
-                .contains("prefers-color-scheme: dark", "color-scheme\" content=\"light dark", message.html());
+        assertThat(submitted.path("html").asText()).isEqualTo(EmailLayout.render(message.html(), message.product()))
+                .contains("prefers-color-scheme: dark", "color-scheme\" content=\"light dark", message.html(),
+                        "crystal-powers-emblem.png", "/privacy", "James Hudson, trading as Crystal Powers")
+                .doesNotContain("/projects/docks/terms");
         for (int status : new int[]{401, 429, 500, 302}) {
             response(status, "private provider diagnostic synthetic-key".getBytes());
             assertThatThrownBy(() -> email().send(message)).isInstanceOf(EmailTransport.DeliveryException.class).hasMessageNotContaining("synthetic-key");
@@ -116,7 +118,7 @@ class ExternalTransportTests {
             var mixed = (jakarta.mail.Multipart) mime.getContent();
             var related = (jakarta.mail.Multipart) mixed.getBodyPart(0).getContent();
             assertThat(related.getBodyPart(0).getContent().toString())
-                    .isEqualTo(EmailLayout.render(message.html()));
+                    .isEqualTo(EmailLayout.render(message.html(), message.product()));
             verify(smtp).send(mime);
         }
         verifyNoInteractions(http);

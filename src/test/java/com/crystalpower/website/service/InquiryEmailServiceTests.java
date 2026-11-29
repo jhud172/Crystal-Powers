@@ -59,11 +59,32 @@ class InquiryEmailServiceTests {
         service.sendInquiry(form, null, "Contact page");
         var captured = ArgumentCaptor.forClass(EmailTransport.Message.class);
         verify(transport).send(captured.capture());
-        assertThat(captured.getValue().subject()).contains("existing-client support");
+        assertThat(captured.getValue().subject()).isEqualTo("Support request");
         assertThat(captured.getValue().html()).contains("Support details", "https://example.invalid",
                 "Expected &lt;result&gt;", "Open page<br>Press button &amp; observe")
                 .doesNotContain("Project scope", "Unspecified package");
     }
+    @Test
+    void docksEnquiryUsesProductTitleAndTermsWithoutChangingSupportRouting() {
+        var transport = mock(EmailTransport.class);
+        var service = new InquiryEmailService(transport, "owner@example.invalid", "help@example.invalid", "", "");
+        var form = new ContactForm();
+        form.setIntent("support");
+        form.setFirstName("Sample");
+        form.setEmail("reader@example.invalid");
+        form.setWebsiteAddress("https://crystal-powers.com/docks");
+        form.setMessage("App support question");
+        service.sendInquiry(form, null, "Contact page");
+
+        var captured = ArgumentCaptor.forClass(EmailTransport.Message.class);
+        verify(transport).send(captured.capture());
+        var message = captured.getValue();
+        assertThat(message.to()).isEqualTo("help@example.invalid");
+        assertThat(message.subject()).isEqualTo("Docks support request");
+        assertThat(EmailLayout.render(message.html(), message.product()))
+                .contains("Crystal Docks", "/docks/support", "/projects/docks/terms", "App support question");
+    }
+
     @Test
     void enquiryMatchesWebsiteLabelsAndKeepsEscapedContentAttachmentsAndReplyAddress() throws Exception {
         var transport = mock(EmailTransport.class);
@@ -82,15 +103,15 @@ class InquiryEmailServiceTests {
         var message = captured.getValue();
         assertThat(message.to()).isEqualTo("owner@example.invalid");
         assertThat(message.replyTo()).isEqualTo("visitor@example.invalid");
-        assertThat(message.subject()).contains("Tailored project scope").doesNotContain("Custom Quote");
-        assertThat(message.html()).contains("New website enquiry", "Essential coverage", "mailto:visitor@example.invalid",
+        assertThat(message.subject()).isEqualTo("Website enquiry");
+        assertThat(message.html()).contains("Website enquiry", "Tailored project scope", "Essential coverage", "mailto:visitor@example.invalid",
                 "<br>&lt;script&gt;", "reference &amp; sketch.png")
                 .doesNotContain("<script>", "&amp;amp;", "display:grid", "structured enquiry");
         assertThat(message.attachments()).hasSize(1);
         assertThat(message.attachments().get(0).content()).containsExactly(1, 2, 3);
         var preview = Path.of("build/reports/email-preview.html");
         Files.createDirectories(preview.getParent());
-        String rendered = EmailLayout.render(message.html());
+        String rendered = EmailLayout.render(message.html(), message.product());
         assertThat(rendered).contains("prefers-color-scheme: dark", "Crystal Powers", "mailto:visitor@example.invalid");
         Files.writeString(preview, rendered);
     }

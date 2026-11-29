@@ -24,8 +24,14 @@ import java.util.UUID;
 @Component
 public class EmailTransport {
     public record Attachment(String filename, String contentType, byte[] content) {}
+    public enum Product { CRYSTAL_POWERS, DOCKS }
+
     /** The html field is a message body fragment. The transport applies the shared layout. */
-    public record Message(String to, String replyTo, String subject, String html, List<Attachment> attachments) {}
+    public record Message(String to, String replyTo, String subject, String html, List<Attachment> attachments, Product product) {
+        public Message(String to, String replyTo, String subject, String html, List<Attachment> attachments) {
+            this(to, replyTo, subject, html, attachments, Product.CRYSTAL_POWERS);
+        }
+    }
     public static class DeliveryException extends RuntimeException { public DeliveryException() { super("Email could not be delivered right now. Please try again later."); } }
     private final JavaMailSender smtp;
     private final ObjectMapper json;
@@ -58,7 +64,7 @@ public class EmailTransport {
             new InternetAddress(message.to(), true).validate();
             if (message.replyTo() != null) new InternetAddress(message.replyTo(), true).validate();
             if (message.subject().contains("\r") || message.subject().contains("\n")) throw new DeliveryException();
-            String html = EmailLayout.render(message.html());
+            String html = EmailLayout.render(message.html(), message.product());
             if ("resend".equals(provider)) {
                 if (key.isBlank()) throw new DeliveryException();
                 Map<String, Object> body = new LinkedHashMap<>();

@@ -59,36 +59,39 @@ public class InquiryEmailService {
             for (MultipartFile file : getPopulatedFiles(referenceFiles)) {
                 attachments.add(new EmailTransport.Attachment(file.getOriginalFilename(), file.getContentType(), file.getBytes()));
             }
+            var product = isDocksEnquiry(form) ? EmailTransport.Product.DOCKS : EmailTransport.Product.CRYSTAL_POWERS;
             var message = new EmailTransport.Message(recipient(form), form.getEmail().trim(),
-                    buildSubject(form, sourceLabel).replaceAll("[\\r\\n]", " "), buildHtmlBody(form, sourceLabel, referenceFiles), attachments);
+                    subject(form), buildHtmlBody(form, sourceLabel, referenceFiles), attachments, product);
             if (idempotencyKey == null) transport.send(message); else transport.send(message, idempotencyKey);
         } catch (EmailTransport.DeliveryException | IOException exception) {
             throw new InquiryEmailException("Your enquiry could not be delivered right now. Please try again later.", exception);
         }
     }
-    private String buildSubject(ContactForm form, String sourceLabel) {
-        String packageSelection = StringUtils.hasText(form.getPackageSelection())
-                ? packageLabel(form.getPackageSelection())
-                : "Unspecified package";
-        String fullName = buildFullName(form);
+    private String subject(ContactForm form) {
+        if (isDocksEnquiry(form)) return "Docks support request";
+        return switch (valueOrEmpty(form.getIntent())) {
+            case "app" -> "App enquiry";
+            case "system" -> "System enquiry";
+            case "general" -> "General enquiry";
+            case "support" -> "Support request";
+            default -> "Website enquiry";
+        };
+    }
 
-        if (!StringUtils.hasText(fullName)) {
-            fullName = "New enquiry";
-        }
-
-        return String.format("Crystal Powers | %s | %s | %s", intentLabel(form),
-                "website".equals(form.getIntent()) ? packageSelection : sourceLabel, fullName);
+    private boolean isDocksEnquiry(ContactForm form) {
+        // The Docks support form fills this canonical URL in the existing support payload.
+        return "support".equals(form.getIntent())
+                && "https://crystal-powers.com/docks".equalsIgnoreCase(valueOrEmpty(form.getWebsiteAddress()));
     }
 
     private String buildHtmlBody(ContactForm form, String sourceLabel, MultipartFile[] referenceFiles) {
         List<String> additions = getSelectedAdditions(form);
         List<MultipartFile> attachments = getPopulatedFiles(referenceFiles);
 
-        StringBuilder html = new StringBuilder("<h1>New ")
-                .append(escape(intentLabel(form))).append(" enquiry</h1>")
-                .append("<p>").append(escape(sourceLabel))
-                .append(" enquiry. Reply to this email to contact the sender.</p>");
-
+        var html = new StringBuilder("<h1>").append(escape(subject(form))).append("</h1>")
+                .append("<p>Submitted via the ").append(escape(isDocksEnquiry(form) ? "Docks support form" : sourceLabel))
+                .append(". Reply to this email to contact the sender.</p>");
+        html.append(textSection("Message", form.getMessage()));
         html.append(section("Contact details", rows(
                 row("Name", buildFullName(form)),
                 row("Email", form.getEmail()),
@@ -110,11 +113,10 @@ public class InquiryEmailService {
             html.append(textSection("Steps to reproduce", form.getReproductionSteps()));
         }
 
-        html.append(textSection("Message", form.getMessage()));
-        html.append(textSection("Extra information", defaultText(form.getExtraInformation())));
+        if (StringUtils.hasText(form.getExtraInformation())) html.append(textSection("Extra information", form.getExtraInformation()));
 
         html.append(section("Uploads", rows(
-                row("Attached files", attachments.isEmpty() ? "No files attached" : joinAttachmentNames(attachments))
+                row("Attached files", attachments.isEmpty() ? "No files attached to this email. Check the support workspace for any submitted files." : joinAttachmentNames(attachments))
         )));
 
         return html.toString();
@@ -185,17 +187,7 @@ public class InquiryEmailService {
 
     private String emailLink(String value) {
         String email = escape(value);
-        return "<a href=\"mailto:" + email + "\">" + email + "</a>";
-    }
-
-    private String intentLabel(ContactForm form) {
-        return switch (valueOrEmpty(form.getIntent())) {
-            case "app" -> "app";
-            case "system" -> "bespoke system";
-            case "general" -> "general question";
-            case "support" -> "existing-client support";
-            default -> "website";
-        };
+        return "<a style=\"color:#4d2989;font-weight:bold;\" href=\"mailto:" + email + "\">" + email + "</a>";
     }
 
     // Keep the established API values; match the titles shown by the website.

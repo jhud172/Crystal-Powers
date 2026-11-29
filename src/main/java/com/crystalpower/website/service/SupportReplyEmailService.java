@@ -6,7 +6,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.util.HtmlUtils;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,10 +20,10 @@ public class SupportReplyEmailService {
         if (!delivery.claimed()) return delivery.message();
         try {
             var request = delivery.request();
-            String subject = "Crystal Powers | Update on " + request.subject().replaceAll("[\\r\\n]", " ");
-            String text = "Hello " + request.clientName() + ",\n\n" + delivery.message().body() + "\n\nCrystal Powers\nRequest reference: " + request.id();
-            String html = "<div>" + HtmlUtils.htmlEscape(text).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>") + "</div>";
-            mail.send(new EmailTransport.Message(request.clientEmail(), replyTo.isBlank() ? null : replyTo, subject, html, List.of()), "support-reply-" + messageId);
+            boolean canReply = !replyTo.isBlank();
+            String html = EmailContent.supportReply(request.clientName(), delivery.message().body(), request.id(), canReply);
+            mail.send(new EmailTransport.Message(request.clientEmail(), canReply ? replyTo : null,
+                    "Support update", html, List.of()), "support-reply-" + messageId);
         } catch (EmailTransport.DeliveryException failure) {
             requests.finishDelivery(delivery, false);
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The client message is saved, but its email outcome could not be confirmed. Check the recipient and provider delivery status before retrying; another email may be sent.");

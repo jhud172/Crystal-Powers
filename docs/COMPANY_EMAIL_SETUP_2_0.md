@@ -144,3 +144,11 @@ V62 gives each public enquiry notification a private attempt token. Stale/reclai
 App-owned messages go through EmailTransport, which always inserts the body into the shared email/layout.html resource before delivering by Resend or SMTP. Add future messages as HTML body fragments with their dynamic values escaped, and reuse the shared typography, link and section styles. Email appearance is determined at open time by the recipient's mail client. Account and website appearance settings are independent.
 
 The layout includes an inline light baseline for clients that remove CSS, plus a dark palette for clients that support prefers-color-scheme. Gmail and Outlook may apply their own dark colours. Review both palettes, width and contrast in representative inboxes before release. Stripe controls its own billing emails.
+
+### Designing a new service email
+
+Add the message body as an HTML fragment and send it through EmailTransport. Give the message a short subject, one main heading and an obvious next action. Keep individual request details and account information in the body, where they are needed. Escape dynamic values and use a fixed or server-validated HTTPS destination for actions. Keep security codes and token links private and leave them out of subjects and logs.
+
+Use native text and links with the existing heading, action, code, note and section styles. Check the light, dark, narrow, image-blocked and CSS fallback renders. The wordmark stays visible when remote images are blocked. Keep service messages focused on the transaction or support case.
+
+The universal footer uses the operator's published trading name and a route to help and the privacy notice. Set Product.DOCKS for Docks messages to add the Docks support and terms links. Keep the operator identity and contact routes aligned with approved public policies. Confirm any additional trading disclosures for the applicable legal entity, territory or transaction before changing that footer. Stripe billing communications have their own templates and legal review.
