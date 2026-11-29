@@ -1,6 +1,8 @@
 import { useSiteTheme } from "../app/Layout";
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { SectionSlider } from "../components/SectionSlider";
+import { useExperience } from "../features/experience/ExperienceContext";
 import { PrivacyLink } from "../features/privacy/PrivacyPublication";
 import { usePageMetadata } from "../hooks/usePageMetadata";
 import { EnquiryForm } from "../features/contact/EnquiryForm";
@@ -39,7 +41,38 @@ function DocksActionIcon({ action }: { action: "download" | "sign-in" }) {
   </span>;
 }
 
+const guideIds = ["first-check", "device-checks", "docks-plans", "get-docks"] as const;
+type GuideId = typeof guideIds[number];
+
+function DocksGuideIcon({ section }: { section: GuideId }) {
+  const paths: Record<GuideId, string> = {
+    "first-check": "M12 3 19 7v9l-7 5-7-5V7l7-4Zm-3.5 9 2.4 2.4 4.7-5",
+    "device-checks": "M3 7h18M3 12h4l2.5-4 3.7 8 2.5-4H21M3 17h18",
+    "docks-plans": "m12 3 8 4.5-8 4.5-8-4.5L12 3ZM4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5",
+    "get-docks": "m12 3 4 3-4 6-4-6 4-3ZM5 13h4l1.5 2h3l1.5-2h4l-2 6H7l-2-6Z"
+  };
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+    <path d={paths[section]} />
+  </svg>;
+}
+
 export default function Docks() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { reducedMotion } = useExperience();
+  const guide = useRef<HTMLDivElement>(null);
+  const activeId = location.hash.slice(1);
+  const initialAnchor = useRef(guideIds.some(id => id === activeId));
+  useEffect(() => {
+    if (!initialAnchor.current) return;
+    const frame = requestAnimationFrame(() => guide.current?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  function selectGuide(id: string) {
+    if (id !== activeId) void navigate({ hash: "#" + id, search: location.search }, { preventScrollReset: true });
+  }
+
   const [release, setRelease] = useState<Release>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   usePageMetadata("Crystal Docks for Windows | Crystal Powers",
@@ -77,7 +110,13 @@ export default function Docks() {
           <h1 id="docks-product-title">Know what’s happening on your PC.</h1>
           <p className="docks-lede">Check performance, storage and drive health in one place. See what Windows reports and decide what to do next.</p>
           <div className="docks-actions">
-            <a className="docks-primary" href="#get-docks">Get Crystal Docks <DocksActionIcon action="download" /></a>
+            <Link className="docks-primary" to={{ hash: "#get-docks", search: location.search }} preventScrollReset
+              onClick={event => {
+                if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                  guide.current?.focus({ preventScroll: true });
+                  guide.current?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "start" });
+                }
+              }}>Get Crystal Docks <DocksActionIcon action="download" /></Link>
             <Link className="docks-secondary" to="/account/dashboard/docks">Sign in <DocksActionIcon action="sign-in" /></Link>
           </div>
         </header>
@@ -85,83 +124,78 @@ export default function Docks() {
       </div>
     </section>
 
-    <nav className="docks-jump docks-width" aria-label="On this page">
-      <a href="#first-check">First check</a>
-      <a href="#device-checks">What it checks</a>
-      <a href="#docks-plans">Free and Premium</a>
-      <a href="#get-docks">Download and sign in</a>
-    </nav>
-
-    <section className="docks-chapter docks-width docks-split" id="first-check" aria-labelledby="docks-first-title">
-      <div>
-        <h2 id="docks-first-title">From install to answers.</h2>
-        <p className="docks-section-intro">Run your first check to see the state of your PC and start a history you can come back to.</p>
-      </div>
-      <ol className="docks-steps">
-        <li><h3>Install for Windows 11</h3><p>Download the Windows x64 installer when it’s available, then follow the Windows installation prompts.</p></li>
-        <li><h3>Sign in to Crystal Docks</h3><p>Open Docks and connect your account. You can also sign in on the website to manage enrolled devices and shared reports.</p></li>
-        <li><h3>Check this PC</h3><p>Run a device check, then open your overview. Use Advanced view when you want to see findings, saved checks or installed software.</p></li>
-      </ol>
-    </section>
-
-    <section className="docks-band" id="device-checks" aria-labelledby="docks-checks-title">
-      <div className="docks-chapter docks-width docks-split">
-        <div>
-          <h2 id="docks-checks-title">See what your PC reports.</h2>
-          <p className="docks-section-intro">Start with the essentials. Open the details when a result needs a closer look.</p>
-        </div>
-        <dl className="docks-measurements">
-          <div><dt>Processor and memory</dt><dd>See processor activity and memory use when you run a check.</dd></div>
-          <div><dt>Storage and drive health</dt><dd>See available space and drive warnings Windows reports.</dd></div>
-          <div><dt>Findings and history</dt><dd>Review the findings from a check and compare with earlier results on this PC.</dd></div>
-          <div><dt>Installed software</dt><dd>Open Advanced view to look through the software Docks found.</dd></div>
-        </dl>
-      </div>
-    </section>
-
-    <section className="docks-chapter docks-width" id="docks-plans" aria-labelledby="docks-plans-title">
-      <h2 id="docks-plans-title">Check first. Choose what to do next.</h2>
-      <div className="docks-plan-grid">
-        <div><h3>Free checks</h3><p>Run device checks, review the results and keep a history on your PC.</p></div>
-        <div><h3>Premium maintenance</h3><p>Review supported repairs before approving them. Crystal Docks checks your Premium access online when you run a repair.</p></div>
-      </div>
-      <aside className="docks-privacy">
-        <div><h3>Your history stays on your PC</h3><p>You can choose to share device summaries to see them online, or grant support access when you need help.</p></div>
-        <PrivacyLink className="docks-report-link" />
-      </aside>
-    </section>
-
-    <section className="docks-download-band" id="get-docks" aria-labelledby="docks-download-title">
-      <div className="docks-chapter docks-width docks-split">
-        <div>
-          <h2 id="docks-download-title">Get Crystal Docks.</h2>
-          <p className="docks-section-intro">Install the app to check this PC. If you already use Docks, sign in to manage your devices and reports.</p>
-        </div>
-        <div className="docks-download">
-          <h3>Download for Windows</h3>
-          <p className="docks-requirements">Windows 11 (x64) and a Crystal Docks account are required.</p>
-          <p className="docks-release" role="status">
-            {release.state === "loading" && "Checking download availability…"}
-            {release.state === "unlisted" && "The public download is not available yet."}
-            {release.state === "error" && "Couldn’t check download availability. Try again in a moment."}
-            {release.state === "available" && ("Signed installer · Version " + release.version)}
-          </p>
-          <div className="docks-actions">
-            {release.state === "available" && <a className="docks-primary" href={releasePath + "/" + release.version + "/download"}>Download for Windows <DocksActionIcon action="download" /></a>}
-            {release.state === "error" && <button className="docks-secondary" type="button" onClick={() => {
-              setRelease({ state: "loading" });
-              setAttempt(value => value + 1);
-            }}>Check again</button>}
-            <Link className={release.state === "available" ? "docks-secondary" : "docks-primary"} to="/account/dashboard/docks">Sign in to Crystal Docks <DocksActionIcon action="sign-in" /></Link>
-          </div>
-          {release.state === "available" && <details className="docks-integrity">
-            <summary>Verify the installer</summary>
-            <p>Compare this SHA-256 checksum with the downloaded file before installing.</p>
-            <code>{release.sha256}</code>
-          </details>}
-        </div>
-      </div>
-    </section>
+    <div className="docks-guide docks-width" ref={guide} tabIndex={-1}>
+      {guideIds.map(id => <span className="docks-guide-anchor" key={id} id={id} aria-hidden="true" />)}
+      <SectionSlider label="Explore Crystal Docks" activeId={activeId} onChange={selectGuide} slides={[
+        { id: "first-check", label: "First check", icon: <DocksGuideIcon section="first-check" />,
+          content: <div className="docks-slide docks-split">
+            <div>
+              <h2>Run your first check</h2>
+              <p className="docks-section-intro">See how your PC is doing and save a baseline to compare with later checks.</p>
+            </div>
+            <ol className="docks-steps">
+              <li><h3>Install for Windows 11</h3><p>Download the Windows x64 installer when it’s available, then follow the Windows installation prompts.</p></li>
+              <li><h3>Sign in to Crystal Docks</h3><p>Open Docks and connect your account. You can also sign in on the website to manage enrolled devices and shared reports.</p></li>
+              <li><h3>Check this PC</h3><p>Run a device check, then open your overview. Use Advanced view when you want to see findings, saved checks or installed software.</p></li>
+            </ol>
+          </div> },
+        { id: "device-checks", label: "What it checks", icon: <DocksGuideIcon section="device-checks" />,
+          content: <div className="docks-slide docks-split">
+            <div>
+              <h2>Know what Windows sees</h2>
+              <p className="docks-section-intro">Start with the essentials. Open the details when a result needs a closer look.</p>
+            </div>
+            <dl className="docks-measurements">
+              <div><dt>Processor and memory</dt><dd>See processor activity and memory use when you run a check.</dd></div>
+              <div><dt>Storage and drive health</dt><dd>See available space and drive warnings Windows reports.</dd></div>
+              <div><dt>Findings and history</dt><dd>Review the findings from a check and compare with earlier results on this PC.</dd></div>
+              <div><dt>Installed software</dt><dd>Open Advanced view to look through the software Docks found.</dd></div>
+            </dl>
+          </div> },
+        { id: "docks-plans", label: "Free and Premium", icon: <DocksGuideIcon section="docks-plans" />,
+          content: <div className="docks-slide docks-slide-plans">
+            <h2>Choose the right level of care</h2>
+            <div className="docks-plan-grid">
+              <div><h3>Free checks</h3><p>Run device checks, review the results and keep a history on your PC.</p></div>
+              <div><h3>Premium maintenance</h3><p>Review supported repairs before approving them. Crystal Docks checks your Premium access online when you run a repair.</p></div>
+            </div>
+            <aside className="docks-privacy">
+              <div><h3>Your history stays on your PC</h3><p>You can choose to share device summaries to see them online, or grant support access when you need help.</p></div>
+              <PrivacyLink className="docks-report-link" />
+            </aside>
+          </div> },
+        { id: "get-docks", label: "Download and sign in", icon: <DocksGuideIcon section="get-docks" />,
+          content: <div className="docks-slide docks-split">
+            <div>
+              <h2>Get Docks for Windows</h2>
+              <p className="docks-section-intro">Install the app to check this PC. If you already use Docks, sign in to manage your devices and reports.</p>
+            </div>
+            <div className="docks-download">
+              <h3>Download for Windows</h3>
+              <p className="docks-requirements">Windows 11 (x64) and a Crystal Docks account are required.</p>
+              <p className="docks-release" role="status">
+                {release.state === "loading" && "Checking download availability…"}
+                {release.state === "unlisted" && "The public download is not available yet."}
+                {release.state === "error" && "Couldn’t check download availability. Try again in a moment."}
+                {release.state === "available" && ("Signed installer · Version " + release.version)}
+              </p>
+              <div className="docks-actions">
+                {release.state === "available" && <a className="docks-primary" href={releasePath + "/" + release.version + "/download"}>Download for Windows <DocksActionIcon action="download" /></a>}
+                {release.state === "error" && <button className="docks-secondary" type="button" onClick={() => {
+                  setRelease({ state: "loading" });
+                  setAttempt(value => value + 1);
+                }}>Check again</button>}
+                <Link className={release.state === "available" ? "docks-secondary" : "docks-primary"} to="/account/dashboard/docks">Sign in to Crystal Docks <DocksActionIcon action="sign-in" /></Link>
+              </div>
+              {release.state === "available" && <details className="docks-integrity">
+                <summary>Verify the installer</summary>
+                <p>Compare this SHA-256 checksum with the downloaded file before installing.</p>
+                <code>{release.sha256}</code>
+              </details>}
+            </div>
+          </div> },
+      ]} />
+    </div>
 
     <section className="docks-chapter docks-width docks-split" aria-labelledby="docks-help-title">
       <div><h2 id="docks-help-title">Before you get started.</h2><p className="docks-section-intro">Questions about the app, your account or a subscription?</p></div>
