@@ -16,10 +16,16 @@
   .studio-shell .support-pathways > a:hover { border-color: var(--studio-control-line); background: var(--studio-raised); }
   .studio-shell .studio-service-row:hover { background: var(--studio-panel-fill); }
 }
-/* A decorative reading cue uses native scrolling, with no JS listeners. */
-@supports (animation-timeline: scroll()) {
-  .studio-shell:not(.owner-shell)[data-motion="full"] > .studio-header::after { content: ""; position: absolute; bottom: -1px; left: 22px; right: 22px; height: 2px; background: var(--studio-accent); transform: scaleX(0); transform-origin: left; animation: liquid-reading-progress linear both; animation-timeline: scroll(root block); pointer-events: none; }
-  @keyframes liquid-reading-progress { to { transform: scaleX(1); } }
+.studio-shell:not(.owner-shell)[data-motion="full"] > .studio-header::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  inset-inline: 22px;
+  height: 2px;
+  background: var(--studio-accent);
+  transform: scaleX(var(--studio-reading-progress, 0));
+  transform-origin: left;
+  pointer-events: none;
 }
 @media (max-width: 760px) {
   .studio-shell .studio-service-row { padding-inline: 0; }

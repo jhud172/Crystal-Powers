@@ -43,6 +43,7 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
   const menuButton = useRef<HTMLButtonElement>(null);
   const appearanceButton = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
+  const header = useRef<HTMLElement>(null);
   const previousPath = useRef<string | null>(null);
   const light = ["clean", "fresh", "summer-vibes"].includes(theme);
   const value = useMemo(() => ({ theme, setTheme, assets: getThemeAssets(theme) }), [theme, setTheme]);
@@ -73,6 +74,43 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
     main.current?.focus({ preventScroll: true });
   }, [location.pathname, navigationType]);
   useEffect(() => {
+    const target = header.current;
+    if (!target || owner || reducedMotion || reduceEffects) return;
+    let lastTop = -1;
+    let frame = 0;
+
+    function update(force = false) {
+      const page = document.scrollingElement;
+      if (!page) return;
+      // Tab changes can resize the document while the reader stays in place.
+      const top = page.scrollTop;
+      if (!force && top === lastTop) return;
+      lastTop = top;
+      const range = page.scrollHeight - page.clientHeight;
+      const progress = range > 0 ? Math.max(0, Math.min(1, top / range)) : 0;
+      target?.style.setProperty("--studio-reading-progress", String(progress));
+    }
+
+    function onScroll() {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; update(); });
+    }
+
+    const refresh = () => update(true);
+    refresh();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", refresh);
+      window.removeEventListener("pageshow", refresh);
+      target.style.removeProperty("--studio-reading-progress");
+    };
+  }, [location.pathname, owner, reducedMotion, reduceEffects]);
+
+  useEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape" || change) return;
       if (menuOpen) { setMenuOpen(false); menuButton.current?.focus(); }
@@ -96,7 +134,7 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
     <RouteMetadata />
     <MotionScope animateRoutes={!owner} className={`studio-shell${owner ? " owner-shell" : ""}`} data-route={owner ? "workspace" : location.pathname === "/" ? "home" : location.pathname.split("/")[1]} data-appearance={light ? "light" : "dark"} data-reduced-effects={reduceEffects}>
       <a className="studio-skip" href="#main-content">Skip to content</a>
-      <header id="studio-top" tabIndex={-1} className="studio-header">
+      <header ref={header} id="studio-top" tabIndex={-1} className="studio-header">
         {owner ? <NavLink to={location.pathname === "/team" || location.pathname.startsWith("/team/") ? "/team" : location.pathname === "/client" || location.pathname.startsWith("/client/") ? "/client" : location.pathname.startsWith("/account/") || location.pathname.startsWith("/docks/") ? "/account/dashboard" : "/admin"} className="studio-brand" aria-label={owner ? "Crystal Powers private workspace" : "Crystal Powers home"}><img draggable={false} className="brand-private-emblem" src="/branding/crystal-powers-liquid-mark.svg" alt="" width={26} height={40} /><span>CRYSTAL<br />POWERS</span></NavLink> : <BrandIdentity />}
         {owner ? <p className="owner-workspace-label">Private workspace</p> : <nav className="studio-desktop-nav" aria-label="Primary navigation">{navItems.map(item => <NavLink key={item.href} to={item.href} end={item.href === "/"}>{item.label}</NavLink>)}</nav>}
         <div className="studio-header-actions">
