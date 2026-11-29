@@ -50,7 +50,7 @@ public class OwnerRecoveryService {
         recovery.create(owner.id(), DigestUtils.sha256Hex(token), Instant.now().plusSeconds(900));
         // Fragment keeps the reset token out of server access logs and Referer headers.
         String link = publicUrl + "/admin/reset#" + token;
-        email.send(new EmailTransport.Message(owner.email(), null, "Reset your owner password",
+        email.send(new EmailTransport.Message(owner.email(), null, "Reset your Crystal Powers password",
                 EmailContent.ownerReset(link), List.of()));
         owners.audit(owner.id(), "OWNER_PASSWORD_RESET_REQUESTED");
         if (pilot) LOG.info("Pilot owner recovery email accepted by the mail transport.");

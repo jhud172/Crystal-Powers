@@ -80,9 +80,10 @@ class InquiryEmailServiceTests {
         verify(transport).send(captured.capture());
         var message = captured.getValue();
         assertThat(message.to()).isEqualTo("help@example.invalid");
-        assertThat(message.subject()).isEqualTo("Docks support request");
+        assertThat(message.subject()).isEqualTo("Crystal Docks support request");
         assertThat(EmailLayout.render(message.html(), message.product()))
-                .contains("Crystal Docks", "/docks/support", "/projects/docks/terms", "App support question");
+                .contains("Crystal Docks", "/docks/support", "/projects/docks/terms", "App support question")
+                .doesNotContain("Website address", "Expected result", "Steps to reproduce", "Phone number");
     }
 
     @Test
@@ -162,5 +163,20 @@ class InquiryEmailServiceTests {
         assertThat(captured.getValue().attachments()).isEmpty();
         assertThat(captured.getValue().html()).contains("example &lt;one&gt;.png", "clip.mp4", reference.toString(),
                 "https://crystal-powers.com/team").doesNotContain("example <one>.png", "<img", "/attachments/");
+    }
+    @Test
+    void emailAddressPreservesItsCaseAndEscapesMailtoDelimiters() {
+        var transport = mock(EmailTransport.class);
+        var service = new InquiryEmailService(transport, "owner@example.invalid");
+        var form = new ContactForm();
+        form.setEmail("Alex+tag?x=1@example.invalid");
+        form.setFirstName("Alex");
+        form.setMessage("Example message");
+        service.sendInquiry(form, null, "Contact page");
+
+        var captured = ArgumentCaptor.forClass(EmailTransport.Message.class);
+        verify(transport).send(captured.capture());
+        assertThat(captured.getValue().html()).contains("mailto:Alex%2Btag%3Fx%3D1@example.invalid",
+                ">Alex+tag?x=1@example.invalid</a>");
     }
 }

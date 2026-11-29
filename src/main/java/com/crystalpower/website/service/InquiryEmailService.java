@@ -6,8 +6,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.HtmlUtils;
+import org.springframework.web.util.UriUtils;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -74,7 +76,7 @@ public class InquiryEmailService {
         }
     }
     private String subject(ContactForm form) {
-        if (isDocksEnquiry(form)) return "Docks support request";
+        if (isDocksEnquiry(form)) return "Crystal Docks support request";
         return switch (valueOrEmpty(form.getIntent())) {
             case "app" -> "App enquiry";
             case "system" -> "System enquiry";
@@ -96,16 +98,16 @@ public class InquiryEmailService {
     }
 
     void sendApprovedAttachments(SupportRequestService.AttachmentEmail delivery) {
-        var filenames = new StringBuilder("<ul>");
+        var filenames = new StringBuilder("<ul class=\"cp-file-list\">");
         for (var file : delivery.files()) filenames.append("<li>").append(escape(file.filename())).append("</li>");
         filenames.append("</ul>");
         String body = """
                 <h1>Approved support attachments</h1>
-                <p>The files below passed scanning and review. The originals are attached to this email.</p>
-                <p><strong>Request reference</strong> %s</p>
+                <p>The support team approved these files after scanning. The originals are attached to this email.</p>
+                %s
                 <div class="cp-section"><h2>Attached files</h2>%s</div>
                 <p class="cp-note"><a href="https://crystal-powers.com/team">Open the team workspace</a> for the request and its previews.</p>
-                """.formatted(delivery.request(), filenames);
+                """.formatted(EmailContent.requestReference(delivery.request()), filenames);
         var message = new EmailTransport.Message(recipient(delivery.intent()), null,
                 "Approved support attachments", body, delivery.files(), delivery.product());
         transport.send(message, "support-attachments-" + delivery.id());
@@ -123,7 +125,7 @@ public class InquiryEmailService {
         html.append(section("Contact details", rows(
                 row("Name", buildFullName(form)),
                 row("Email", form.getEmail()),
-                row("Phone", defaultText(form.getPhoneNumber())),
+                optionalRow("Phone number", form.getPhoneNumber()),
                 row("Preferred contact", form.getPreferredContactPoint())
         )));
 
@@ -136,19 +138,20 @@ public class InquiryEmailService {
         )));
 
         if ("support".equals(form.getIntent())) {
-            html.append(section("Support details", rows(row("Website address", form.getWebsiteAddress()))));
-            html.append(textSection("Expected result", form.getExpectedResult()));
-            html.append(textSection("Steps to reproduce", form.getReproductionSteps()));
+            if (!isDocksEnquiry(form) && StringUtils.hasText(form.getWebsiteAddress())) {
+                html.append(section("Support details", row("Website address", form.getWebsiteAddress())));
+            }
+            if (StringUtils.hasText(form.getExpectedResult())) html.append(textSection("Expected result", form.getExpectedResult()));
+            if (StringUtils.hasText(form.getReproductionSteps())) html.append(textSection("Steps to reproduce", form.getReproductionSteps()));
         }
-
         if (StringUtils.hasText(form.getExtraInformation())) html.append(textSection("Extra information", form.getExtraInformation()));
 
         if (request != null) {
-            var files = new StringBuilder("<ul>");
+            var files = new StringBuilder("<ul class=\"cp-file-list\">");
             for (String filename : savedFilenames) files.append("<li>").append(escape(filename)).append("</li>");
-            files.append("</ul><p>Preview or download these files in the private support workspace once cleared for access.</p>")
-                 .append("<p><a href=\"https://crystal-powers.com/team\">Open the team workspace</a><br>Request reference <strong>")
-                 .append(request).append("</strong></p>");
+            files.append("</ul><p>The files are stored in the private support workspace. Preview or download them there once they are cleared for access.</p>")
+                 .append("<p><a href=\"https://crystal-powers.com/team\">Open the team workspace</a></p>")
+                 .append(EmailContent.requestReference(request));
             html.append(section("Reference files", files.toString()));
         } else if (!attachments.isEmpty()) {
             html.append(section("Attachments", row("Files", joinAttachmentNames(attachments))));
@@ -167,6 +170,10 @@ public class InquiryEmailService {
     private String row(String label, String value) {
         return "<div class=\"cp-row\"><span class=\"cp-label\">" + escape(label) + ":</span> "
                 + ("Email".equals(label) ? emailLink(value) : escape(defaultText(value))) + "</div>";
+    }
+
+    private String optionalRow(String label, String value) {
+        return StringUtils.hasText(value) ? row(label, value) : "";
     }
 
     private String textSection(String title, String value) {
@@ -220,10 +227,10 @@ public class InquiryEmailService {
     }
 
     private String emailLink(String value) {
-        String email = escape(value);
-        return "<a style=\"color:#4d2989;font-weight:bold;\" href=\"mailto:" + email + "\">" + email + "</a>";
+        if (!StringUtils.hasText(value)) return escape(value);
+        String address = UriUtils.encode(value.trim(), StandardCharsets.UTF_8).replace("%40", "@");
+        return "<a href=\"mailto:" + escape(address) + "\">" + escape(value) + "</a>";
     }
-
     // Keep the established API values; match the titles shown by the website.
     private String packageLabel(String value) {
         return switch (valueOrEmpty(value)) {

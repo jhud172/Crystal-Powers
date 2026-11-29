@@ -164,3 +164,9 @@ Website reference and Windows sign-in-code controls use the shared CopyButton an
 In Client requests, select the scanned and approved originals and choose Email selected attachments. This sends a separate internal message to the same configured mailbox route as the enquiry intent. The recipient is determined by the server. The public enquiry email and private workspace previews continue to work independently. Email clients display the MIME attachment strip according to their own layouts.
 
 The server checks current staff permission, request ownership, each file's scan and review state and the combined size before sending. The same request and set of files are reserved once in private request activity. If delivery is unconfirmed, check the mailbox and provider record before arranging another delivery. No automatic resend occurs for that set. Attachment copies received by a mailbox are independent of the workspace's file retention controls.
+
+### Email review conventions
+
+Use sentence case for subjects, headings, actions and field labels. Preserve product names, acronyms and the case of supplied names, filenames and email addresses. Leave empty optional fields out of notifications and avoid repeating the Docks product URL as a customer-supplied address.
+
+Check links in their resting, hover and keyboard-focus states. Review both inbox themes at desktop and narrow widths, then check the light fallback with the logo and style blocks unavailable. Attachment previews should distinguish the files listed in an enquiry from the actual originals carried in an approved follow-up.
