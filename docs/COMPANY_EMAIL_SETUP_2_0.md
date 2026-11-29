@@ -138,3 +138,9 @@ FAILED means the provider outcome was not confirmed, not proof that no email arr
 ## Enquiry notification recovery — 16 October 2026
 
 V62 gives each public enquiry notification a private attempt token. Stale/reclaimed/expired callbacks cannot overwrite a newer result; unconfirmed outcomes keep the saved request/reference. Identical retries preserve provider identity and do not duplicate requests/files.95-test H2/PostgreSQL suites pass, with deterministic mocked notification callbacks and actual disabled-mail HTTP receipt/recovery checks. Matched V62 token/data/media restoration passes locally. Real mailbox/DNS/provider/bounce/SMTP uncertainty and old-writer acceptance remain open; these checks sent no actual email.
+
+## Recipient light and dark mode
+
+App-owned messages go through EmailTransport, which always inserts the body into the shared email/layout.html resource before delivering by Resend or SMTP. Add future messages as HTML body fragments with their dynamic values escaped, and reuse the shared typography, link and section styles. Email appearance is determined at open time by the recipient's mail client. Account and website appearance settings are independent.
+
+The layout includes an inline light baseline for clients that remove CSS, plus a dark palette for clients that support prefers-color-scheme. Gmail and Outlook may apply their own dark colours. Review both palettes, width and contrast in representative inboxes before release. Stripe controls its own billing emails.

@@ -84,18 +84,11 @@ public class InquiryEmailService {
         List<String> additions = getSelectedAdditions(form);
         List<MultipartFile> attachments = getPopulatedFiles(referenceFiles);
 
-        StringBuilder html = new StringBuilder();
-        html.append("<!DOCTYPE html><html><body style=\"margin:0;padding:16px;background:#0b1020;color:#e5edf9;font-family:'Segoe UI',Arial,sans-serif;\">");
-        html.append("<div style=\"max-width:760px;margin:0 auto;border:1px solid rgba(255,255,255,0.08);border-radius:28px;overflow:hidden;background:linear-gradient(180deg,#10172d,#0b1020);box-shadow:0 32px 80px rgba(2,6,23,0.45);\">");
-        html.append("<div style=\"padding:24px;border-bottom:1px solid rgba(255,255,255,0.08);background:radial-gradient(circle at top right, rgba(103,232,249,0.16), transparent 240px),linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));\">");
-        html.append("<div style=\"font-size:12px;letter-spacing:0.32em;text-transform:uppercase;color:#67e8f9;font-weight:700;\">Crystal Powers</div>");
-        html.append("<h1 style=\"margin:14px 0 0;font-size:32px;line-height:1.08;color:#ffffff;\">New ")
-                .append(escape(intentLabel(form))).append(" enquiry</h1>");
-        html.append("<p style=\"margin:14px 0 0;font-size:15px;line-height:1.8;color:#c7d2e5;\">");
-        html.append(escape(sourceLabel)).append(" enquiry. Reply to this email to contact the sender.");
-        html.append("</p></div>");
+        StringBuilder html = new StringBuilder("<h1>New ")
+                .append(escape(intentLabel(form))).append(" enquiry</h1>")
+                .append("<p>").append(escape(sourceLabel))
+                .append(" enquiry. Reply to this email to contact the sender.</p>");
 
-        html.append("<div style=\"padding:24px;\">");
         html.append(section("Contact details", rows(
                 row("Name", buildFullName(form)),
                 row("Email", form.getEmail()),
@@ -123,49 +116,26 @@ public class InquiryEmailService {
         html.append(section("Uploads", rows(
                 row("Attached files", attachments.isEmpty() ? "No files attached" : joinAttachmentNames(attachments))
         )));
-        html.append("</div></div></body></html>");
 
         return html.toString();
     }
 
     private String section(String title, String body) {
-        return "<section style=\"border:1px solid rgba(255,255,255,0.08);border-radius:22px;padding:18px;margin-bottom:18px;background:#171e33;\">"
-                + "<div style=\"font-size:11px;letter-spacing:0.28em;text-transform:uppercase;color:#7dd3fc;font-weight:700;\">"
-                + escape(title)
-                + "</div>"
-                + body
-                + "</section>";
+        return "<div class=\"cp-section\"><h2>" + escape(title) + "</h2>" + body + "</div>";
     }
 
     private String rows(String... rows) {
-        StringBuilder html = new StringBuilder("<div style=\"margin-top:18px;\">");
-        for (String row : rows) {
-            html.append(row);
-        }
-        html.append("</div>");
-        return html.toString();
+        return String.join("", rows);
     }
 
     private String row(String label, String value) {
-        return "<div style=\"margin-bottom:12px;padding:14px 16px;border-radius:16px;background:#0e1427;\">"
-                + "<div style=\"font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:#8fa6c8;font-weight:700;\">"
-                + escape(label)
-                + "</div>"
-                + "<div style=\"margin-top:6px;font-size:15px;line-height:1.7;color:#ffffff;overflow-wrap:anywhere;word-break:break-word;\">"
-                + ("Email".equals(label) ? emailLink(value) : escape(defaultText(value)))
-                + "</div>"
-                + "</div>";
+        return "<div class=\"cp-row\"><span class=\"cp-label\">" + escape(label) + ":</span> "
+                + ("Email".equals(label) ? emailLink(value) : escape(defaultText(value))) + "</div>";
     }
 
     private String textSection(String title, String value) {
-        return "<section style=\"border:1px solid rgba(255,255,255,0.08);border-radius:22px;padding:18px;margin-bottom:18px;background:#171e33;\">"
-                + "<div style=\"font-size:11px;letter-spacing:0.28em;text-transform:uppercase;color:#7dd3fc;font-weight:700;\">"
-                + escape(title)
-                + "</div>"
-                + "<div style=\"margin-top:18px;padding:18px 20px;border-radius:18px;background:#0e1427;font-size:15px;line-height:1.8;color:#ffffff;overflow-wrap:anywhere;word-break:break-word;\">"
-                + escape(defaultText(value)).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
-                + "</div>"
-                + "</section>";
+        return section(title, escape(defaultText(value))
+                .replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>"));
     }
 
     private String buildFullName(ContactForm form) {
@@ -215,7 +185,7 @@ public class InquiryEmailService {
 
     private String emailLink(String value) {
         String email = escape(value);
-        return "<a href=\"mailto:" + email + "\" style=\"color:#7dd3fc;text-decoration:underline;\">" + email + "</a>";
+        return "<a href=\"mailto:" + email + "\">" + email + "</a>";
     }
 
     private String intentLabel(ContactForm form) {

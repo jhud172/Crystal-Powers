@@ -33,6 +33,24 @@ class ExternalTransportTests {
         verify(http).send(request.capture(), any(HttpResponse.BodyHandler.class));
         assertThat(request.getValue().uri().toString()).isEqualTo("https://api.resend.com/emails");
         assertThat(request.getValue().headers().firstValue("Idempotency-Key")).isPresent();
+
+        var payload = new java.io.ByteArrayOutputStream();
+        var complete = new java.util.concurrent.CompletableFuture<byte[]>();
+        request.getValue().bodyPublisher().orElseThrow().subscribe(new java.util.concurrent.Flow.Subscriber<>() {
+            @Override public void onSubscribe(java.util.concurrent.Flow.Subscription subscription) {
+                subscription.request(Long.MAX_VALUE);
+            }
+            @Override public void onNext(java.nio.ByteBuffer buffer) {
+                byte[] bytes = new byte[buffer.remaining()];
+                buffer.get(bytes);
+                payload.writeBytes(bytes);
+            }
+            @Override public void onError(Throwable failure) { complete.completeExceptionally(failure); }
+            @Override public void onComplete() { complete.complete(payload.toByteArray()); }
+        });
+        var submitted = new ObjectMapper().readTree(complete.get(2, java.util.concurrent.TimeUnit.SECONDS));
+        assertThat(submitted.path("html").asText()).isEqualTo(EmailLayout.render(message.html()))
+                .contains("prefers-color-scheme: dark", "color-scheme\" content=\"light dark", message.html());
         for (int status : new int[]{401, 429, 500, 302}) {
             response(status, "private provider diagnostic synthetic-key".getBytes());
             assertThatThrownBy(() -> email().send(message)).isInstanceOf(EmailTransport.DeliveryException.class).hasMessageNotContaining("synthetic-key");
@@ -94,6 +112,11 @@ class ExternalTransportTests {
             assertThat(sender.getAddress()).isEqualTo("studio@example.invalid");
             assertThat(sender.getPersonal()).isEqualTo(from.contains("<") ? "Crystal Powers Support" : "Crystal Powers");
             assertThat(mime.getReplyTo()[0].toString()).isEqualTo(message.replyTo());
+
+            var mixed = (jakarta.mail.Multipart) mime.getContent();
+            var related = (jakarta.mail.Multipart) mixed.getBodyPart(0).getContent();
+            assertThat(related.getBodyPart(0).getContent().toString())
+                    .isEqualTo(EmailLayout.render(message.html()));
             verify(smtp).send(mime);
         }
         verifyNoInteractions(http);

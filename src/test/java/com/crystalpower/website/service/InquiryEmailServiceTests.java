@@ -84,13 +84,15 @@ class InquiryEmailServiceTests {
         assertThat(message.replyTo()).isEqualTo("visitor@example.invalid");
         assertThat(message.subject()).contains("Tailored project scope").doesNotContain("Custom Quote");
         assertThat(message.html()).contains("New website enquiry", "Essential coverage", "mailto:visitor@example.invalid",
-                "color:#7dd3fc", "<br>&lt;script&gt;", "reference &amp; sketch.png")
+                "<br>&lt;script&gt;", "reference &amp; sketch.png")
                 .doesNotContain("<script>", "&amp;amp;", "display:grid", "structured enquiry");
         assertThat(message.attachments()).hasSize(1);
         assertThat(message.attachments().get(0).content()).containsExactly(1, 2, 3);
         var preview = Path.of("build/reports/email-preview.html");
         Files.createDirectories(preview.getParent());
-        Files.writeString(preview, message.html());
+        String rendered = EmailLayout.render(message.html());
+        assertThat(rendered).contains("prefers-color-scheme: dark", "Crystal Powers", "mailto:visitor@example.invalid");
+        Files.writeString(preview, rendered);
     }
 
     @Test

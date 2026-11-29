@@ -85,7 +85,7 @@ public class DocksEmailSignIn {
 
         try {
             mail.send(new EmailTransport.Message(email, null, "Your Crystal Docks sign-in code",
-                    "<p>Enter this nine-digit code in Crystal Docks to sign in. It expires in 10 minutes.</p><p><strong>"
+                    "<p>Enter this nine-digit code in Crystal Docks to sign in. It expires in 10 minutes.</p><p class=\"cp-code\"><strong>"
                             + code + "</strong></p><p>If you did not request this code, you can ignore this email.</p>",
                     List.of()));
         } catch (EmailTransport.DeliveryException error) {
