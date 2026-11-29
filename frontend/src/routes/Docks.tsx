@@ -135,7 +135,7 @@ export default function Docks() {
             </div>
             <ol className="docks-steps">
               <li><h3>Install for Windows 11</h3><p>Download the Windows x64 installer when it’s available, then follow the Windows installation prompts.</p></li>
-              <li><h3>Sign in to Crystal Docks</h3><p>Open Docks and connect your account. You can also sign in on the website to manage enrolled devices and shared reports.</p></li>
+              <li><h3>Sign in to Crystal Docks</h3><p>Open Docks and sign in with your Crystal Powers account. You can also sign in on the website to manage enrolled devices and shared reports.</p></li>
               <li><h3>Check this PC</h3><p>Run a device check, then open your overview. Use Advanced view when you want to see findings, saved checks or installed software.</p></li>
             </ol>
           </div> },
@@ -172,7 +172,7 @@ export default function Docks() {
             </div>
             <div className="docks-download">
               <h3>Download for Windows</h3>
-              <p className="docks-requirements">Windows 11 (x64) and a Crystal Docks account are required.</p>
+              <p className="docks-requirements">The download is open to everyone with Windows 11 (x64). Sign in with your Crystal Powers account to use the app.</p>
               <p className="docks-release" role="status">
                 {release.state === "loading" && "Checking download availability…"}
                 {release.state === "unlisted" && "The public download is not available yet."}
@@ -185,7 +185,7 @@ export default function Docks() {
                   setRelease({ state: "loading" });
                   setAttempt(value => value + 1);
                 }}>Check again</button>}
-                <Link className={release.state === "available" ? "docks-secondary" : "docks-primary"} to="/account/dashboard/docks">Sign in to Crystal Docks <DocksActionIcon action="sign-in" /></Link>
+                <Link className={release.state === "available" ? "docks-secondary" : "docks-primary"} to="/account/dashboard/docks">Sign in with Crystal Powers <DocksActionIcon action="sign-in" /></Link>
               </div>
               {release.state === "available" && <details className="docks-integrity">
                 <summary>Verify the installer</summary>

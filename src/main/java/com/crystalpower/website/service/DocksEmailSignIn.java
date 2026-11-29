@@ -84,7 +84,7 @@ public class DocksEmailSignIn {
         if (!Boolean.TRUE.equals(reserved)) return;
 
         try {
-            mail.send(new EmailTransport.Message(email, null, "Crystal Docks sign-in code",
+            mail.send(new EmailTransport.Message(email, null, "Crystal Powers sign-in code",
                     EmailContent.signInCode(code), List.of(), EmailTransport.Product.DOCKS));
         } catch (EmailTransport.DeliveryException error) {
             db.update("DELETE FROM docks_email_challenge WHERE token_hash = ?", hash);

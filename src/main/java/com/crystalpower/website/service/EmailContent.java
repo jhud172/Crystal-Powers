@@ -18,7 +18,7 @@ final class EmailContent {
     static String signInCode(String code) {
         return """
                 <h1>Your sign-in code</h1>
-                <p>Copy or enter this code in the Crystal Docks app or on the website. It expires in 10 minutes and can be used once.</p>
+                <p>Use this code to sign in to your Crystal Powers account in the Crystal Docks app or on the website. It expires in 10 minutes and can be used once.</p>
                 <p class="cp-code"><strong>%s</strong></p>
                 <p class="cp-note">Keep this code private. If you did not request it, you can ignore this email.</p>
                 """.formatted(escape(code));

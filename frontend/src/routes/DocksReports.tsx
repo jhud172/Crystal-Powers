@@ -1,8 +1,9 @@
 import { CopyButton } from "../components/CopyButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { DashboardNavigation, DashboardProductView } from "../features/account/ProductDashboard";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { dashboardStart, DashboardAccount, DashboardEntryLinks, DashboardNavigation, DashboardOverview, DashboardWorkspaceBilling, hasWorkspaceBilling, type DashboardArea } from "../features/account/ProductDashboard";
+import { signOutWorkspace, useWorkspaceAccess, workspaceRole } from "../features/account/useWorkspaceAccess";
 import { api } from "../features/portfolio/projectApi";
 import { PrivacyLink } from "../features/privacy/PrivacyPublication";
 import "../styles/pages/product-dashboard.css";
@@ -19,8 +20,8 @@ const planLabels = {
 type Plan = keyof typeof planLabels;
 const pounds = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 type Subscription = { plan: Plan; state: string; paidUntilEpoch: number | null };
-type SessionResponse = { accessToken: string; expiresAt: string };
-type Session = { accessToken: string; expiresAt: number; pending: AbortController };
+type SessionResponse = { accessToken: string; expiresAt: string; accountId?: string };
+type Session = { accessToken: string; expiresAt: number; pending: AbortController; preferenceKey?: string };
 type AccountRequest = <T>(path: string, method?: string, value?: unknown) => Promise<T>;
 
 class SessionEnded extends Error {}
@@ -48,10 +49,11 @@ async function request<T>(path: string, method = "GET", value?: unknown, token?:
 }
 
 export default function DocksReports() {
-  const dashboardPath = useLocation().pathname.replace(/\/+$/, "");
-  const isDashboard = dashboardPath.startsWith("/account/dashboard");
-  const product = dashboardPath === "/account/dashboard" ? "powers"
-    : dashboardPath === "/account/dashboard/hub" ? "hub" : "docks";
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { product: name } = useParams();
+  const area: DashboardArea = name === "docks" || name === "billing" || name === "account" || name === "hub" ? name : "powers";
+  const workspace = useWorkspaceAccess();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [requested, setRequested] = useState(false);
@@ -96,7 +98,7 @@ export default function DocksReports() {
     if (activeSession.current !== current) return;
     clearSession();
     setNotice("");
-    setError("Your Crystal Docks session ended. Sign in again to view your reports.");
+    setError("Your Crystal Powers session ended. Sign in again to open your products.");
     pageHeading.current?.focus();
   }, [clearSession]);
 
@@ -121,8 +123,9 @@ export default function DocksReports() {
   const openSession = useCallback(async (response: SessionResponse) => {
     const expiresAt = Date.parse(response?.expiresAt);
     if (!response?.accessToken || !Number.isFinite(expiresAt) || expiresAt <= Date.now())
-      throw new Error("Crystal Docks did not return a valid sign-in session.");
-    const current = { accessToken: response.accessToken, expiresAt, pending: new AbortController() };
+      throw new Error("Crystal Powers did not return a valid sign-in session.");
+    const current = { accessToken: response.accessToken, expiresAt, pending: new AbortController(),
+      preferenceKey: typeof response.accountId === "string" && /^[0-9a-f-]{36}$/i.test(response.accountId) ? "product-" + response.accountId : undefined };
     activeSession.current = current;
     setSession(current);
     setView(await requestForSession<Reports>(current, "reports"));
@@ -195,7 +198,7 @@ export default function DocksReports() {
     void run(async () => {
       await request("auth/email/request", "POST", { email });
       setRequested(true);
-      setNotice("Check your inbox for a nine-digit Crystal Docks sign-in code. If it hasn’t arrived, wait at least two minutes after your last request before trying again.");
+      setNotice("Check your inbox for a nine-digit Crystal Powers sign-in code. If it hasn’t arrived, wait at least two minutes after your last request before trying again.");
     });
   }
 
@@ -211,20 +214,23 @@ export default function DocksReports() {
   }
 
   function signOut() {
-    if (!session) return;
     void run(async () => {
+      let failed = false;
+      const noteFailure = () => { failed = true; };
+      if (workspace.access) await signOutWorkspace(workspace.access).catch(noteFailure);
+      if (session) await request("auth/sign-out", "POST", undefined, session.accessToken).catch(noteFailure);
       clearSession();
-      try { await request("auth/sign-out", "POST", undefined, session.accessToken); }
-      catch { setNotice("Signed out of this page. The server session could not be revoked."); }
+      workspace.refresh();
+      if (failed) setNotice("One of your server sessions could not be confirmed as signed out.");
     });
   }
 
   function deleteAccount() {
-    if (!window.confirm("Permanently delete this Crystal Docks account and its uploaded data?")) return;
+    if (!window.confirm("Permanently delete your Crystal Powers product sign-in and uploaded Docks data? Any linked client workspace will be disconnected.")) return;
     void run(async () => {
       await accountRequest("account", "DELETE");
       clearSession();
-      setNotice("Your Crystal Docks account and uploaded data have been deleted.");
+      setNotice("Your product sign-in and uploaded Docks data have been deleted.");
     });
   }
 
@@ -314,11 +320,39 @@ export default function DocksReports() {
     setNotice("Device summary download started.");
   }
 
+  const preferenceKey = session?.preferenceKey ?? workspace.access?.preferenceKey;
+  const openedStart = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!preferenceKey) { openedStart.current = undefined; return; }
+    if (openedStart.current === preferenceKey) return;
+    openedStart.current = preferenceKey;
+    if (area !== "powers" || location.search || location.hash) return;
+    const start = dashboardStart(preferenceKey, Boolean(session), workspace.access);
+    if (start && start !== "/account/dashboard") void navigate(start, { replace: true });
+  }, [preferenceKey, area, location.search, location.hash, session, workspace.access, navigate]);
+
+  const access = workspace.access;
+  const signedIn = Boolean(session || access);
+  const workspaceBilling = hasWorkspaceBilling(access);
+  const productSignIn = !workspace.checking && !session && (!access || area === "docks" || area === "billing" && !workspaceBilling);
+  const privacy = session && <details>
+        <summary>Account privacy</summary>
+        <section className="admin-form" aria-label="Delete product sign-in">
+          <p>Delete your Crystal Powers product sign-in, enrolled devices and uploaded Docks data. This disconnects any client workspace. Client projects, saved checks on Windows and past billing records are kept.</p>
+          <p>To remove saved Windows checks too, use Clear saved checks in Advanced view before deleting your product sign-in.</p>
+          <p>Sign in again if your session is older than ten minutes. If you have a subscription, arrange cancellation in Stripe and wait for the paid period to end.</p>
+          <button className="admin-secondary" type="button" disabled={busy} onClick={deleteAccount}>Delete product sign-in</button>
+        </section>
+      </details>;
+
   return <section className="studio-section admin-studio product-dashboard" aria-labelledby="docks-reports-title" aria-busy={busy}>
-    <h1 id="docks-reports-title" ref={pageHeading} tabIndex={-1}>{isDashboard ? "Your product dashboard" : "Crystal Docks reports"}</h1>
-    {!isDashboard && <p>View the device summaries you shared from the Windows app. Each summary expires 30 days after its check.</p>}
-    {isDashboard && !session && <p>Sign in to open your dashboard and manage your Crystal Docks devices.</p>}
-    <p><Link to="/projects/docks">About Crystal Docks</Link>{" · "}<Link to="/docks/support">Get Crystal Docks support</Link></p>
+    <header className="product-dashboard-heading">
+      <h1 id="docks-reports-title" ref={pageHeading} tabIndex={-1}>{signedIn ? "Your Crystal Powers dashboard" : "Sign in to Crystal Powers"}</h1>
+      {signedIn && <p className="product-dashboard-role">{access ? workspaceRole(access) : "Member"}</p>}
+      {!signedIn && <p>Use your Crystal Powers account for Crystal Docks and to open your dashboard.</p>}
+    </header>
+    {workspace.checking && !signedIn && <p role="status">Checking for an existing session…</p>}
+    {workspace.unavailable && <p role="status">Some workspaces could not be checked. <button type="button" className="admin-secondary" onClick={workspace.refresh}>Check again</button></p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {checkoutReturn === "returned" && <p role="status">{session
@@ -327,16 +361,30 @@ export default function DocksReports() {
     {checkoutReturn === "cancelled" && <p role="status">You left Stripe checkout. {session
       ? "You can start again under Premium."
       : "Return to your original Crystal Docks tab or sign in here to choose a plan again."}</p>}
-    {session ? <>
-      <div className="product-dashboard-toolbar">
-        <DashboardNavigation product={product} />
-        <button className="admin-secondary" type="button" disabled={busy} onClick={signOut}>Sign out</button>
-      </div>
-      {product !== "docks" ? <DashboardProductView product={product} token={session.accessToken} /> : <>
-      {isDashboard && <div className="product-dashboard-intro">
+    {signedIn && <div className="product-dashboard-toolbar">
+      <DashboardNavigation area={area} member={Boolean(session)} access={access} />
+      <button className="admin-secondary" type="button" disabled={busy} onClick={signOut}>Sign out</button>
+    </div>}
+    {signedIn && area === "powers" && <DashboardOverview token={session?.accessToken} access={access} />}
+    {signedIn && area === "account" && <DashboardAccount token={session?.accessToken} access={access} preferenceKey={preferenceKey}>{privacy}</DashboardAccount>}
+    {signedIn && area === "hub" && <section className="product-dashboard-panel">
+      <h2>CrystalHub</h2><p>CrystalHub isn’t connected to this dashboard.</p>
+      <Link to="/account/dashboard">Return to your dashboard</Link>
+    </section>}
+    {area === "billing" && (session || workspaceBilling) && <section className="product-dashboard-panel">
+      <h2>Billing and subscriptions</h2>
+      <DashboardWorkspaceBilling access={access} />
+      {session && <>
+        <p>Manage your Crystal Docks Premium subscription and household access.</p>
+        <PremiumBilling accountRequest={accountRequest} onCheckout={checkoutReturn ? () => setCheckoutReturn(null) : undefined} showUnavailable />
+        <Household accountRequest={accountRequest} />
+      </>}
+    </section>}
+    {session && area === "docks" && <>
+      <div className="product-dashboard-intro">
         <h2>Crystal Docks</h2>
         <p>Manage the devices linked to your account and review the summaries you choose to share.</p>
-      </div>}
+      </div>
       <button className="admin-secondary" type="button" disabled={busy} onClick={() => void run(async () => {
         setView(await accountRequest<Reports>("reports"));
       })}>Refresh reports</button>
@@ -390,17 +438,11 @@ export default function DocksReports() {
         <ReportSupport key={`reports-${supportRevision}`} accountRequest={accountRequest}
           canGrant={view.enabled && view.reports.length > 0} changingReports={busy} />
       </>}
-      <details>
-        <summary>Account privacy</summary>
-        <section className="admin-form" aria-label="Delete Crystal Docks account">
-          <p>Delete your Docks account, enrolled devices and uploaded reports, logs and research data. Saved checks on Windows and past billing records are kept.</p>
-          <p>To remove saved Windows checks too, use Clear saved checks in Advanced view before deleting your account.</p>
-          <p>Sign in again if your session is older than ten minutes. If you have a subscription, arrange cancellation in Stripe and wait for the paid period to end.</p>
-          <button className="admin-secondary" type="button" disabled={busy} onClick={deleteAccount}>Delete Docks account</button>
-        </section>
-      </details>
-      </>}
-    </> : <>
+
+      {privacy}
+    </>}
+    {productSignIn && <section className="product-dashboard-panel" aria-labelledby="product-signin-title">
+      <h2 id="product-signin-title">{access ? "Sign in to your products" : "Crystal Powers account"}</h2>
       <PrivacyLink className="docks-report-link" />
       {signInMethods === null && <p role="status">Checking sign-in availability…</p>}
       {signInMethods && !signInMethods.email && !signInMethods.google && <p role="status">Sign-in is currently unavailable. Try again later.</p>}
@@ -414,7 +456,9 @@ export default function DocksReports() {
         <label>Nine-digit sign-in code<input type="password" inputMode="numeric" autoComplete="one-time-code" maxLength={9} minLength={9} pattern="[0-9]{9}" value={code} onChange={event => setCode(event.target.value)} required /></label>
         <button className="studio-button" disabled={busy}>Sign in</button>
       </form>}
-    </>}
+    </section>}
+    {!signedIn && !workspace.checking && <DashboardEntryLinks />}
+    <div className="product-dashboard-help"><Link to="/projects/docks">About Crystal Docks</Link><Link to="/docks/support">Get Crystal Docks support</Link></div>
   </section>;
 }
 
@@ -536,7 +580,7 @@ function ReportSupport({ accountRequest, canGrant = false, changingReports = fal
   </section>;
 }
 
-function PremiumBilling({ accountRequest, onCheckout }: { accountRequest: AccountRequest; onCheckout?: () => void }) {
+function PremiumBilling({ accountRequest, onCheckout, showUnavailable = false }: { accountRequest: AccountRequest; onCheckout?: () => void; showUnavailable?: boolean }) {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [pricePence, setPricePence] = useState<Partial<Record<Plan, number>>>({});
   const [subscription, setSubscription] = useState<Subscription | null>(null);
@@ -609,7 +653,8 @@ function PremiumBilling({ accountRequest, onCheckout }: { accountRequest: Accoun
     } finally { setBusy(false); }
   }
 
-  if (plans.length === 0 && !subscription) return null;
+  if (plans.length === 0 && !subscription) return showUnavailable
+    ? <p role="status">{checking ? "Checking subscription availability…" : "No Docks subscription or plans are currently available."}</p> : null;
   const canPrepare = plans.length > 0 && (!subscription
     || subscription.state === "canceled" || subscription.state === "incomplete_expired");
   const title = testMode ? "Premium test checkout" : "Premium subscription";
