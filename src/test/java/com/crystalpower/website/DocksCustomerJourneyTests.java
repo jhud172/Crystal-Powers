@@ -353,12 +353,50 @@ class DocksCustomerJourneyTests {
         http.perform(get("/api/client/projects/page").session(session)).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void onboardingAnswersFollowTheAccountAndRejectStaleWrites() throws Exception {
+        var path = DOCKS + "/onboarding";
+        var email = "onboarding-" + UUID.randomUUID() + "@example.invalid";
+        String first = signIn(false, email);
+        database.update("UPDATE docks_email_rate SET sent_at = ? WHERE bucket = ?",
+                OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(3), org.apache.commons.codec.digest.DigestUtils.sha256Hex(email));
+        String second = signIn(false, email);
+        String other = signIn();
+        var initial = Map.of("revision", 0, "role", "Gaming", "focus", "Something else", "customFocus", "  Track stutters  ");
+
+        http.perform(get(path)).andExpect(status().isUnauthorized());
+        http.perform(body(put(path), initial)).andExpect(status().isUnauthorized());
+        http.perform(get(path).session(owner)).andExpect(status().isUnauthorized());
+        asCustomer(get(path), first).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(0));
+        asCustomer(body(put(path), initial), first).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.revision").value(1)).andExpect(jsonPath("$.answers.customFocus").value("Track stutters"));
+        asCustomer(get(path), second).andExpect(status().isOk()).andExpect(jsonPath("$.answers.role").value("Gaming"));
+        asCustomer(get(path), other).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(0))
+                .andExpect(jsonPath("$.answers.customFocus").isEmpty());
+        asCustomer(body(put(path), initial), first).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
+        asCustomer(body(put(path), Map.of("revision", 0, "role", "Study and everyday work")), second)
+                .andExpect(status().isConflict());
+        asCustomer(body(put(path), Map.of("revision", 1, "customFocus", "x".repeat(161))), second)
+                .andExpect(status().isBadRequest());
+        asCustomer(body(put(path), Map.of("revision", 1, "role", "Leave unanswered", "focus", "Something else")), second)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.answers.role").isEmpty()).andExpect(jsonPath("$.answers.focus").isEmpty());
+        asCustomer(get(path), first).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.answers.customFocus").isEmpty());
+        asCustomer(post(DOCKS + "/auth/sign-out"), first).andExpect(status().isNoContent());
+        asCustomer(get(path), first).andExpect(status().isUnauthorized());
+    }
+
     private String signIn() throws Exception {
         return signIn(false);
     }
 
     private String signIn(boolean browser) throws Exception {
-        var email = "pilot-" + UUID.randomUUID() + "@example.invalid";
+        return signIn(browser, "pilot-" + UUID.randomUUID() + "@example.invalid");
+    }
+
+    private String signIn(boolean browser, String email) throws Exception {
         delivered.set(null);
         http.perform(body(post(DOCKS + "/auth/email/request"), Map.of("email", email))).andExpect(status().isAccepted());
         var match = Pattern.compile("<strong>([0-9]{9})</strong>").matcher(delivered.get().html());
