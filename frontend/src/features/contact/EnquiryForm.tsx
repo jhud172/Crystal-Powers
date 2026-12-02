@@ -4,7 +4,7 @@ import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { ContactFields, ErrorText } from "./FormFields";
 import { enquiryIntents, useEnquiry } from "./EnquiryContext";
 import { ScopeFields } from "./ScopeFields";
-import { useFormFeedback } from "./useFormFeedback";
+import { focusEnquiryTarget, useFormFeedback } from "./useFormFeedback";
 import { maintenanceOptions, packages } from "../services/services";
 import { useNavigationProtection } from "../../app/NavigationProtection";
 
@@ -22,15 +22,16 @@ export function EnquiryForm({ fromServices = false, docksSupport = false }: { fr
   const [confirmReset, setConfirmReset] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const reviewRef = useRef<HTMLElement>(null);
+  const feedbackRef = useRef<HTMLElement>(null);
   const busy = useRef(false);
   const request = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   const errors = status?.fieldErrors ?? {};
   const requestLabel = docksSupport ? "support request" : "enquiry";
   useNavigationProtection(sending,"Your enquiry is being sent. Leave before its result is confirmed? It may already have been received.");
-  useFormFeedback(status);
+  useFormFeedback(status, formRef, feedbackRef);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; request.current?.abort(); setSending(false); }; }, [setSending]);
-  useEffect(() => { if (review) reviewRef.current?.focus(); }, [review]);
+  useEffect(() => { if (review) focusEnquiryTarget(reviewRef.current); }, [review]);
   useEffect(() => { setReview(false); if (!status?.success) setStatus(null); }, [form.intent]);
 
   function update(event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
@@ -82,10 +83,10 @@ export function EnquiryForm({ fromServices = false, docksSupport = false }: { fr
     } finally { busy.current = false; if (mounted.current) setSending(false); }
   }
 
-  if (status?.success) return <section className="enquiry-complete form-status" role="status" tabIndex={-1}>{!docksSupport && <p className="studio-eyebrow">ENQUIRY SENT</p>}<h2>{docksSupport ? "Support request sent" : "A good beginning."}</h2><p>{status.message}</p>{status.requestId && <CopyableReference value={status.requestId} />}{!docksSupport && <p>No project or payment is agreed by sending this form.</p>}<button type="button" className="studio-button" onClick={() => { setStatus(null); requestAnimationFrame(() => { if (mounted.current) document.getElementById("firstName")?.focus(); }); }}>{docksSupport ? "Start another request" : "Start another enquiry ↗"}</button></section>;
+  if (status?.success) return <section ref={feedbackRef} className="enquiry-complete form-status" role="status" tabIndex={-1}>{!docksSupport && <p className="studio-eyebrow">ENQUIRY SENT</p>}<h2>{docksSupport ? "Support request sent" : "A good beginning."}</h2><p>{status.message}</p>{status.requestId && <CopyableReference value={status.requestId} />}{!docksSupport && <p>No project or payment is agreed by sending this form.</p>}<button type="button" className="studio-button" onClick={() => { setStatus(null); requestAnimationFrame(() => { if (mounted.current) document.getElementById("firstName")?.focus(); }); }}>{docksSupport ? "Start another request" : "Start another enquiry ↗"}</button></section>;
 
   return <form ref={formRef} className="enquiry-form" onSubmit={submit} noValidate>
-    {status && <div className="form-status enquiry-feedback" role="alert" tabIndex={-1}><h2>{status.requestId ? "Your request is saved." : docksSupport ? "Check your support request" : "Please check your enquiry."}</h2><p>{status.message}</p>{status.requestId && <CopyableReference value={status.requestId} label="Saved request reference" />}{Object.keys(errors).length > 0 && <ul>{Object.entries(errors).map(([name, message]) => <li key={name}><a href={`#${name}`} onClick={event => { event.preventDefault(); document.getElementById(name)?.focus(); }}>{labels[name] ?? name}: {message}</a></li>)}</ul>}</div>}
+    {status && <section ref={feedbackRef} className="form-status enquiry-feedback" role="alert" tabIndex={-1}><h2>{status.requestId ? "Your request is saved." : docksSupport ? "Check your support request" : "Please check your enquiry."}</h2><p>{status.message}</p>{status.requestId && <CopyableReference value={status.requestId} label="Saved request reference" />}{Object.keys(errors).length > 0 && <ul>{Object.entries(errors).map(([name, message]) => <li key={name}><a href={`#${name}`} onClick={event => { event.preventDefault(); focusEnquiryTarget(document.getElementById(name)); }}>{labels[name] ?? name}: {message}</a></li>)}</ul>}</section>}
     <fieldset disabled={sending}>
       {form.projectInterest && <div className="enquiry-project-interest"><p>Inspired by <strong>{form.projectInterest}</strong></p><p className="enquiry-note">A reference for the conversation, not an agreed specification or quote.</p><button type="button" className="studio-text-link" onClick={() => setForm(current => ({ ...current, projectInterest: "" }))}>Remove project reference</button></div>}
       {!review ? <>

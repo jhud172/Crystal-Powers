@@ -64,7 +64,9 @@ body.theme-changing .studio-shell *, body.theme-changing .studio-shell *::before
 .studio-shell .team-workspace { border-radius: var(--studio-panel-radius); }
 .studio-shell :is(.team-group-list > li, .team-pinned-messages) { border-radius: 16px; background: var(--studio-panel-fill); }
 .studio-shell :is(.studio-appearance-panel, .studio-mobile-menu, .brand-experience) { box-shadow: var(--studio-panel-shadow); }
-.studio-shell :is(button, a, input, select, textarea, summary) { scroll-margin-block: 120px 32px; }
+.studio-shell :is(button, a, input, select, textarea, summary, .enquiry-review, .enquiry-feedback, .enquiry-complete) {
+  scroll-margin-block: 120px 32px;
+}
 @keyframes liquid-panel-arrive { from { opacity: .85; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (hover: hover) and (pointer: fine) {
   .studio-shell :is(.studio-button, .admin-primary, .liquid-primary):hover:not(:disabled) {
