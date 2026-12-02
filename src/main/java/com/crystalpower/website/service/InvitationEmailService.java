@@ -6,7 +6,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.util.HtmlUtils;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
@@ -28,8 +27,13 @@ public class InvitationEmailService {
         String base=origin();var plan=store.prepare(auth,kind,resource,version,token);
         if(!plan.claimed())return view(new InvitationEmailStore.Result(plan.state(),plan.target().email(),plan.target().expiresAt()));
         String link=base+(kind==Kind.TEAM ? "/team/activate#token=" : "/client/activate#token=")+token;
-        String html="<p>Hello "+HtmlUtils.htmlEscape(plan.target().name())+",</p><p>You have been invited to the Crystal Powers "+(kind==Kind.TEAM ? "team" : "client")+" workspace. Choose your own password using your private activation link.</p><p><a href=\""+HtmlUtils.htmlEscape(link)+"\">Activate your account</a></p><p>This invitation expires at "+HtmlUtils.htmlEscape(plan.target().expiresAt().toString())+". Keep the link private. If you were not expecting this invitation, contact the team using your existing contact details.</p>";
-        try{mail.send(new EmailTransport.Message(plan.target().email(),replyTo.isBlank() ? null : replyTo,"Crystal Powers | Private account invitation",html,List.of()),"cp-invitation-"+plan.id());}
+        boolean team = kind == Kind.TEAM;
+        String subject = team ? "Team workspace invitation" : "Client workspace invitation";
+        String html = EmailContent.invitation(plan.target().name(), team ? "team" : "client", link, plan.target().expiresAt());
+        try {
+            mail.send(new EmailTransport.Message(plan.target().email(), replyTo.isBlank() ? null : replyTo,
+                    subject, html, List.of()), "cp-invitation-" + plan.id());
+        }
         catch(EmailTransport.DeliveryException failure){store.finish(plan,false);throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"The invitation email outcome is unknown. Check its status; this invitation will not be automatically resent. Replace it only after checking the recipient and delivery.");}
         store.finish(plan,true);return status(auth,kind,resource,version,token);
     }

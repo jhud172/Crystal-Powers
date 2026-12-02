@@ -352,7 +352,7 @@ class CrystalPowerApplicationTests {
         var stored=support.attachments(requestId);org.assertj.core.api.Assertions.assertThat(stored).hasSize(1);
         org.assertj.core.api.Assertions.assertThat(stored.get(0).reviewState()).isEqualTo("PENDING");
         org.assertj.core.api.Assertions.assertThat(stored.get(0).scanState()).isEqualTo("UNSCANNED");
-        org.mockito.Mockito.verify(inquiryEmailService).sendInquiry(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.isNull(),org.mockito.ArgumentMatchers.eq("Services page"),org.mockito.ArgumentMatchers.startsWith("enquiry-"));
+        org.mockito.Mockito.verify(inquiryEmailService).sendSavedInquiry(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.eq("Services page"),org.mockito.ArgumentMatchers.eq(requestId),org.mockito.ArgumentMatchers.eq(java.util.List.of("reference.png")));
     }
 
     @Test

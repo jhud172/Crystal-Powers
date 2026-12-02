@@ -138,3 +138,35 @@ FAILED means the provider outcome was not confirmed, not proof that no email arr
 ## Enquiry notification recovery — 16 October 2026
 
 V62 gives each public enquiry notification a private attempt token. Stale/reclaimed/expired callbacks cannot overwrite a newer result; unconfirmed outcomes keep the saved request/reference. Identical retries preserve provider identity and do not duplicate requests/files.95-test H2/PostgreSQL suites pass, with deterministic mocked notification callbacks and actual disabled-mail HTTP receipt/recovery checks. Matched V62 token/data/media restoration passes locally. Real mailbox/DNS/provider/bounce/SMTP uncertainty and old-writer acceptance remain open; these checks sent no actual email.
+
+## Recipient light and dark mode
+
+App-owned messages go through EmailTransport, which always inserts the body into the shared email/layout.html resource before delivering by Resend or SMTP. Add future messages as HTML body fragments with their dynamic values escaped, and reuse the shared typography, link and section styles. Email appearance is determined at open time by the recipient's mail client. Account and website appearance settings are independent.
+
+The layout includes an inline light baseline for clients that remove CSS, plus a dark palette for clients that support prefers-color-scheme. Gmail and Outlook may apply their own dark colours. Review both palettes, width and contrast in representative inboxes before release. Stripe controls its own billing emails.
+
+### Designing a new service email
+
+Add the message body as an HTML fragment and send it through EmailTransport. Give the message a short subject, one main heading and an obvious next action. Keep individual request details and account information in the body, where they are needed. Escape dynamic values and use a fixed or server-validated HTTPS destination for actions. Keep security codes and token links private and leave them out of subjects and logs.
+
+Use native text and links with the existing heading, action, code, note and section styles. Check the light, dark, narrow, image-blocked and CSS fallback renders. The wordmark stays visible when remote images are blocked. Keep service messages focused on the transaction or support case.
+
+The universal footer uses the operator's published trading name and a route to help and the privacy notice. Set Product.DOCKS for Docks messages to add the Docks support and terms links. Keep the operator identity and contact routes aligned with approved public policies. Confirm any additional trading disclosures for the applicable legal entity, territory or transaction before changing that footer. Stripe billing communications have their own templates and legal review.
+
+### Reference files and copy controls
+
+Public Docks and Crystal Powers enquiry forms preview selected raster images and supported videos locally before submission. Client requests can preview raster images after a clean scan and the same access checks used for private downloads. Public upload notifications list saved filenames and their request reference near the end of the email. Original bytes stay in the private workspace so quarantine and download authorisation still apply.
+
+Website reference and Windows sign-in-code controls use the shared CopyButton and selection fallback. The email code uses selectable text. Email HTML does not request clipboard access or place a sign-in code in a link.
+
+### Approved attachments by email
+
+In Client requests, select the scanned and approved originals and choose Email selected attachments. This sends a separate internal message to the same configured mailbox route as the enquiry intent. The recipient is determined by the server. The public enquiry email and private workspace previews continue to work independently. Email clients display the MIME attachment strip according to their own layouts.
+
+The server checks current staff permission, request ownership, each file's scan and review state and the combined size before sending. The same request and set of files are reserved once in private request activity. If delivery is unconfirmed, check the mailbox and provider record before arranging another delivery. No automatic resend occurs for that set. Attachment copies received by a mailbox are independent of the workspace's file retention controls.
+
+### Email review conventions
+
+Use sentence case for subjects, headings, actions and field labels. Preserve product names, acronyms and the case of supplied names, filenames and email addresses. Leave empty optional fields out of notifications and avoid repeating the Docks product URL as a customer-supplied address.
+
+Check links in their resting, hover and keyboard-focus states. Review both inbox themes at desktop and narrow widths, then check the light fallback with the logo and style blocks unavailable. Attachment previews should distinguish the files listed in an enquiry from the actual originals carried in an approved follow-up.

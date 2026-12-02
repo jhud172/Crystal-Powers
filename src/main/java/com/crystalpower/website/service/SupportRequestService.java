@@ -22,7 +22,7 @@ public class SupportRequestService {
     public record Summary(UUID id, String clientName, String clientEmail, String intent, String subject, String state, int progress, String nextStep, UUID assignedMemberId, String notificationState, int version, OffsetDateTime createdAt, OffsetDateTime updatedAt, String projectScope) {}
     public record Assignee(UUID id, String displayName, String role) {}
     public record Detail(Summary request, JsonNode brief, List<SupportRepository.Message> messages, List<SupportRepository.Event> events, List<SupportRepository.Attachment> attachments, boolean emailAvailable, String contactPreference, List<ClientRepository.Message> clientReplies) {}
-    public record Overview(Summary request,JsonNode brief,List<SupportRepository.Attachment> attachments,boolean emailAvailable,String contactPreference,String actorScope,java.util.Set<TeamPermission> permissions) {}
+    public record Overview(Summary request,JsonNode brief,List<SupportRepository.Attachment> attachments,boolean emailAvailable,boolean attachmentEmailAvailable,String contactPreference,String actorScope,java.util.Set<TeamPermission> permissions) {}
     public record Page<T>(List<T> items,UUID nextCursor) {}
     public record Delivery(SupportRepository.Request request, SupportRepository.Message message, boolean claimed, UUID token, TeamAccessService.Actor actor) {}
     private final TeamAccessService access;
@@ -57,7 +57,7 @@ public class SupportRequestService {
     @Transactional public Overview overview(Authentication auth,UUID id) {
         var actor=reader(auth);var request=request(actor,id,false);
         String preference=contactPreference(actor.workspaceId(),id);
-        try{return new Overview(summary(request),json.readTree(request.payload()),repository.attachments(id),mail.configured() && !preference.equals("PORTAL_ONLY"),preference,actor.memberId()==null ? "OWNER:"+actor.ownerId() : "TEAM:"+actor.memberId(),actor.permissions());}
+        try{return new Overview(summary(request),json.readTree(request.payload()),repository.attachments(id),mail.configured() && !preference.equals("PORTAL_ONLY"),mail.configured() && actor.permissions().contains(TeamPermission.REPLY_SUPPORT),preference,actor.memberId()==null ? "OWNER:"+actor.ownerId() : "TEAM:"+actor.memberId(),actor.permissions());}
         catch(java.io.IOException invalid){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"The saved brief could not be opened. Please contact the owner.");}
     }
     @Transactional public Object updates(Authentication auth,UUID id,String kind,UUID before) {
@@ -127,6 +127,67 @@ public class SupportRequestService {
         // changed in flight. Reading the receipt still requires current authority.
         repository.event(delivery.request().id(),delivery.actor().ownerId(),delivery.actor().memberId(),accepted ? "CLIENT_EMAIL_ACCEPTED" : "CLIENT_EMAIL_UNCONFIRMED",accepted ? "The email provider accepted a client message; this does not confirm delivery or reading." : "The email outcome could not be confirmed. Check delivery before retrying.",false);
     }
+    public record AttachmentEmail(UUID id, UUID request, String intent, EmailTransport.Product product,
+                                  List<EmailTransport.Attachment> files, String status) {
+        public boolean claimed() { return "CLAIMED".equals(status); }
+    }
+
+    @Transactional
+    public AttachmentEmail claimAttachmentEmail(Authentication authentication, UUID id, List<UUID> fileIds) {
+        var actor = writer(authentication, TeamPermission.REPLY_SUPPORT);
+        var request = request(actor, id, true);
+        if (fileIds == null || fileIds.isEmpty() || fileIds.size() > 5
+                || fileIds.stream().anyMatch(Objects::isNull) || new java.util.HashSet<>(fileIds).size() != fileIds.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose between one and five different files.");
+        }
+        var sorted = fileIds.stream().sorted().toList();
+        var batch = UUID.nameUUIDFromBytes(("support-attachment-email:" + id + ":" + sorted)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var prior = repository.event(id, batch);
+        if (prior.isPresent()) {
+            String status = prior.get().event().equals("ATTACHMENT_EMAIL_ACCEPTED") ? "ACCEPTED" : "UNCONFIRMED";
+            return new AttachmentEmail(batch, id, request.intent(), EmailTransport.Product.CRYSTAL_POWERS,
+                    List.of(), status);
+        }
+        if (!mail.configured()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Company email is unavailable.");
+        }
+        var owned = repository.attachments(id).stream().map(SupportRepository.Attachment::id).collect(java.util.stream.Collectors.toSet());
+        if (!owned.containsAll(sorted)) throw missing();
+
+        var files = new java.util.ArrayList<EmailTransport.Attachment>();
+        long total = 0;
+        for (UUID fileId : sorted) {
+            var file = repository.file(actor.workspaceId(), fileId).orElseThrow(SupportRequestService::missing);
+            var metadata = file.attachment();
+            if (!"CLEAN".equals(metadata.scanState()) || !"APPROVED".equals(metadata.reviewState())
+                    || !UploadContentValidator.TYPES.contains(metadata.contentType()) || file.content().length == 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Only scanned and approved files can be emailed.");
+            }
+            total += file.content().length;
+            if (total > 15L * 1024 * 1024) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose files totalling 15 MB or less.");
+            }
+            files.add(new EmailTransport.Attachment(metadata.filename(), metadata.contentType(), file.content()));
+        }
+        EmailTransport.Product product;
+        try {
+            var brief = json.readTree(request.payload());
+            product = InquiryEmailService.product(request.intent(), brief == null ? "" : brief.path("websiteAddress").asText());
+        } catch (java.io.IOException invalid) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The saved brief could not be opened.");
+        }
+        repository.attachmentEmailStarted(batch, id, actor.ownerId(), actor.memberId());
+        return new AttachmentEmail(batch, id, request.intent(), product, List.copyOf(files), "CLAIMED");
+    }
+
+    @Transactional
+    public void finishAttachmentEmail(AttachmentEmail delivery, boolean accepted) {
+        if (!delivery.claimed() || !repository.finishAttachmentEmail(delivery.id(), delivery.request(), accepted)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The attachment email outcome could not be recorded. Check the request activity before trying again.");
+        }
+    }
+
     @Transactional public SupportRepository.Message deliveryMessage(Authentication auth,UUID requestId,UUID messageId) {
         var actor=reader(auth);request(actor,requestId,false);return repository.message(requestId,messageId).orElseThrow(SupportRequestService::missing);
     }

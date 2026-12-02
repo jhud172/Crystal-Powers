@@ -1193,7 +1193,6 @@ body.birthday-route-active button {
     border-color: var(--birthday-coral);
     background: rgb(255 95 109 / 14%);
     outline: none;
-    transform: translateY(-2px);
 }
 
 .birthday-replay svg,

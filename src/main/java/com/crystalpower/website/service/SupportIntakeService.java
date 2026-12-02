@@ -31,10 +31,10 @@ public class SupportIntakeService {
         String uploadError = uploads.validateReferenceFiles(files);
         if (uploadError != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, uploadError);
         final SupportRepository.Request receipt;
+        var prepared = new ArrayList<SupportIntakeStore.PreparedFile>();
         try {
             String payload = json.writeValueAsString(form);
             var digest = DigestUtils.getSha256Digest(); digest.update((source + "\n" + payload).getBytes(StandardCharsets.UTF_8));
-            var prepared = new ArrayList<SupportIntakeStore.PreparedFile>();
             for (var file : files == null ? new MultipartFile[0] : files) {
                 if (file == null || file.isEmpty()) continue;
                 String name = safeFilename(file.getOriginalFilename()), type = file.getContentType() == null ? "application/octet-stream" : file.getContentType();
@@ -48,7 +48,11 @@ public class SupportIntakeService {
         if (receipt.notificationState().equals("SENT")) return receipt.id();
         UUID attempt=UUID.randomUUID();
         if (!repository.claimNotification(receipt.id(),attempt,OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(15))) throw new ReceiptException(receipt.id(), "Your enquiry is saved. Its email notification is still being processed; please wait before retrying.");
-        try { notifications.sendInquiry(form, null, source, "enquiry-" + receipt.id()); }
+        try {
+            if (prepared.isEmpty()) notifications.sendInquiry(form, null, source, "enquiry-" + receipt.id());
+            else notifications.sendSavedInquiry(form, source, receipt.id(),
+                    prepared.stream().map(SupportIntakeStore.PreparedFile::filename).toList());
+        }
         catch (InquiryEmailService.InquiryEmailException failure) {
             if(!repository.finishNotification(receipt.id(),attempt,"FAILED",OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(15)))throw notificationChanged(receipt.id());
             throw new ReceiptException(receipt.id(), "Your enquiry is saved for the team, but its email notification could not be confirmed. Keep your request reference when checking its progress.");

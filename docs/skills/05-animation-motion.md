@@ -15,6 +15,7 @@ Use for scroll reveal, cursor aura, tilt, route transitions, CSS transitions, GS
 ## Rules
 
 - No animation without purpose.
+- Keep pill buttons stationary on hover. Use surface, outline, or contained icon feedback so the hit target stays under the pointer.
 - No long page-entry delay, scroll-jacking, inaccessible pinned sections, permanent large-area blur, or continuous animation on every page.
 - Reduced-motion fallback is required.
 - Simplify mobile timelines.
@@ -27,6 +28,10 @@ Use for scroll reveal, cursor aura, tilt, route transitions, CSS transitions, GS
 ## Document
 
 For each animation, document trigger, duration, easing, cleanup, mobile behaviour, reduced-motion behaviour, and failure fallback.
+
+## Section sliders
+
+Use `SectionSlider` for adjacent content panels with a shared tab row. A single horizontal rail passes intervening panels in either direction. Offscreen panels stay inert, the viewport follows the selected panel’s height, and reduced motion switches immediately. Pages can control the selected ID through their URL when sections need direct links.
 
 ## Validation
 

@@ -35,7 +35,8 @@ class DocksAccountDeletionTests {
                         "classpath:db/migration/V102__docks_stripe_mode_isolation.sql",
                         "classpath:db/migration/V106__docks_account_deletion.sql",
                         "classpath:db/migration/V107__detach_closed_docks_billing.sql",
-                        "classpath:db/migration/V111__docks_browser_sessions.sql").build();
+                        "classpath:db/migration/V111__docks_browser_sessions.sql",
+                        "classpath:db/migration/V114__docks_onboarding_preferences.sql").build();
         try {
             var db = new JdbcTemplate(database);
             var tx = new TransactionTemplate(new DataSourceTransactionManager(database));
@@ -53,6 +54,8 @@ class DocksAccountDeletionTests {
                     device, account, UUID.randomUUID());
             db.update("INSERT INTO docks_device(id, account_id, installation_id, label) VALUES (?, ?, ?, 'Other')",
                     otherDevice, other, UUID.randomUUID());
+            db.update("INSERT INTO docks_onboarding_preferences(account_id, revision, activity) VALUES (?, 1, 'Gaming')", account);
+            db.update("INSERT INTO docks_onboarding_preferences(account_id, revision, activity) VALUES (?, 1, 'Study')", other);
             db.update("INSERT INTO docks_report_consent(account_id, granted_at) VALUES (?, ?)", account, now);
             db.update("INSERT INTO docks_device_report(device_id, checked_at, cpu_percent) VALUES (?, ?, 40)", device, now);
             db.update("INSERT INTO docks_research_consent(account_id, granted_at) VALUES (?, ?)", account, now);
@@ -104,6 +107,8 @@ class DocksAccountDeletionTests {
             assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM docks_subscription_event", Integer.class));
             assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM docks_subscription_checkout", Integer.class));
             assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM docks_device WHERE account_id = ?", Integer.class, other));
+            assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM docks_onboarding_preferences WHERE account_id = ?", Integer.class, account));
+            assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM docks_onboarding_preferences WHERE account_id = ?", Integer.class, other));
         } finally {
             database.shutdown();
         }

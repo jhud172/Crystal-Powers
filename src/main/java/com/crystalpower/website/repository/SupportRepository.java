@@ -57,6 +57,19 @@ public class SupportRepository {
     public boolean claimDelivery(UUID request, UUID id, UUID token, OffsetDateTime staleBefore) { return db.update("UPDATE support_message SET delivery_state='SENDING',delivery_started_at=CURRENT_TIMESTAMP,delivery_attempt_token=? WHERE request_id=? AND id=? AND kind='CLIENT' AND (delivery_state IN ('SAVED','FAILED') OR (delivery_state='SENDING' AND delivery_started_at<?))",token,request,id,staleBefore)==1; }
     public boolean finishDelivery(UUID request,UUID id,UUID token,String state,OffsetDateTime earliest) { return db.update("UPDATE support_message SET delivery_state=?,delivery_attempt_token=NULL WHERE request_id=? AND id=? AND delivery_state='SENDING' AND delivery_attempt_token=? AND delivery_started_at>=?",state,request,id,token,earliest)==1; }
     public void event(UUID request, UUID owner, UUID member, String event, String detail, boolean visible) { db.update("INSERT INTO support_event(id, request_id, actor_owner_id, actor_team_id, event, detail, customer_visible) VALUES (?, ?, ?, ?, ?, ?, ?)", UUID.randomUUID(), request, owner, member, event, detail, visible); }
+    public void attachmentEmailStarted(UUID batch, UUID request, UUID owner, UUID member) {
+        db.update("INSERT INTO support_event(id, request_id, actor_owner_id, actor_team_id, event, detail, customer_visible) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                batch, request, owner, member, "ATTACHMENT_EMAIL_SENDING", "Sending an internal email with approved attachments.", false);
+    }
+
+    public boolean finishAttachmentEmail(UUID batch, UUID request, boolean accepted) {
+        return db.update("UPDATE support_event SET event = ?, detail = ? WHERE id = ? AND request_id = ? AND event = 'ATTACHMENT_EMAIL_SENDING'",
+                accepted ? "ATTACHMENT_EMAIL_ACCEPTED" : "ATTACHMENT_EMAIL_UNCONFIRMED",
+                accepted ? "The mail provider accepted an internal email containing approved attachments."
+                        : "The attachment email delivery could not be confirmed. Check the mailbox or provider before arranging another delivery.",
+                batch, request) == 1;
+    }
+
     public List<Event> events(UUID request) { return db.query("SELECT * FROM support_event WHERE request_id = ? ORDER BY created_at DESC, id DESC LIMIT 100", (r, i) -> new Event(r.getObject("id", UUID.class), r.getString("event"), r.getString("detail"), r.getBoolean("customer_visible"), r.getObject("created_at", OffsetDateTime.class)), request); }
     private final RowMapper<Event> eventRows=(r,i)->new Event(r.getObject("id",UUID.class),r.getString("event"),r.getString("detail"),r.getBoolean("customer_visible"),r.getObject("created_at",OffsetDateTime.class));
     public Optional<Event> event(UUID request,UUID id) { return db.query("SELECT * FROM support_event WHERE request_id=? AND id=?",eventRows,request,id).stream().findFirst(); }

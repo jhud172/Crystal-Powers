@@ -24,7 +24,14 @@ import java.util.UUID;
 @Component
 public class EmailTransport {
     public record Attachment(String filename, String contentType, byte[] content) {}
-    public record Message(String to, String replyTo, String subject, String html, List<Attachment> attachments) {}
+    public enum Product { CRYSTAL_POWERS, DOCKS }
+
+    /** The html field is a message body fragment. The transport applies the shared layout. */
+    public record Message(String to, String replyTo, String subject, String html, List<Attachment> attachments, Product product) {
+        public Message(String to, String replyTo, String subject, String html, List<Attachment> attachments) {
+            this(to, replyTo, subject, html, attachments, Product.CRYSTAL_POWERS);
+        }
+    }
     public static class DeliveryException extends RuntimeException { public DeliveryException() { super("Email could not be delivered right now. Please try again later."); } }
     private final JavaMailSender smtp;
     private final ObjectMapper json;
@@ -57,10 +64,11 @@ public class EmailTransport {
             new InternetAddress(message.to(), true).validate();
             if (message.replyTo() != null) new InternetAddress(message.replyTo(), true).validate();
             if (message.subject().contains("\r") || message.subject().contains("\n")) throw new DeliveryException();
+            String html = EmailLayout.render(message.html(), message.product());
             if ("resend".equals(provider)) {
                 if (key.isBlank()) throw new DeliveryException();
                 Map<String, Object> body = new LinkedHashMap<>();
-                body.put("from", sender.toString()); body.put("to", List.of(message.to())); body.put("subject", message.subject()); body.put("html", message.html());
+                body.put("from", sender.toString()); body.put("to", List.of(message.to())); body.put("subject", message.subject()); body.put("html", html);
                 if (message.replyTo() != null) body.put("reply_to", message.replyTo());
                 if (!message.attachments().isEmpty()) body.put("attachments", message.attachments().stream().map(attachment -> Map.of("filename", safeFilename(attachment.filename()), "content_type", attachment.contentType(), "content", Base64.getEncoder().encodeToString(attachment.content()))).toList());
                 var request = HttpRequest.newBuilder(URI.create("https://api.resend.com/emails")).timeout(Duration.ofSeconds(15))
@@ -72,7 +80,7 @@ public class EmailTransport {
             } else if ("smtp".equals(provider) && smtp != null) {
                 var mime = smtp.createMimeMessage(); var helper = new MimeMessageHelper(mime, true, "UTF-8");
                 helper.setFrom(sender); helper.setTo(message.to()); if (message.replyTo() != null) helper.setReplyTo(message.replyTo());
-                helper.setSubject(message.subject()); helper.setText(message.html(), true);
+                helper.setSubject(message.subject()); helper.setText(html, true);
                 for (Attachment attachment : message.attachments()) helper.addAttachment(safeFilename(attachment.filename()), new ByteArrayResource(attachment.content()), attachment.contentType());
                 smtp.send(mime);
             } else throw new DeliveryException();

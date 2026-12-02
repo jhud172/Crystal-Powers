@@ -1,5 +1,5 @@
 /* Crystal Powers 2.0: semantic tokens shared by the live shell and design drafts. */
-.studio-shell {
+.studio-shell, .appearance-palette {
   --studio-bg: #090e19;
   --studio-raised: #141c2b;
   --studio-text: #f0f4ff;
@@ -45,14 +45,14 @@
   line-height: var(--studio-leading-body);
   color-scheme: dark;
 }
-body[data-theme="classic"] .studio-shell {
+body[data-theme="classic"] .studio-shell, .appearance-palette[data-sample-theme="classic"] {
   --studio-bg: #17120f; --studio-raised: #28201a; --studio-text: #fbf2e2;
   --studio-muted: #c4b39b; --studio-line: #5e4c39; --studio-accent: #dec094;
   --studio-signal: #f3d8ae; --studio-button-text: #17120f;
   --studio-focus: #f3d8ae;
   --studio-control-line: #8d785f;
 }
-body[data-theme="clean"] .studio-shell {
+body[data-theme="clean"] .studio-shell, .appearance-palette[data-sample-theme="clean"] {
   --studio-bg: #f8f4ed; --studio-raised: #efe7dd; --studio-text: #242222;
   --studio-muted: #625851; --studio-line: #d2c4b8; --studio-accent: #a43f2d;
   --studio-signal: #a43f2d; --studio-button-text: #f8f4ed;
@@ -60,7 +60,7 @@ body[data-theme="clean"] .studio-shell {
   --studio-control-line: #9a8171;
   color-scheme: light;
 }
-body[data-theme="fresh"] .studio-shell {
+body[data-theme="fresh"] .studio-shell, .appearance-palette[data-sample-theme="fresh"] {
   --studio-bg: #f0f8f3; --studio-raised: #dfede3; --studio-text: #16332b;
   --studio-muted: #446357; --studio-line: #94b0a0; --studio-accent: #25634e;
   --studio-signal: #25634e; --studio-button-text: #f0f8f3;
@@ -68,7 +68,7 @@ body[data-theme="fresh"] .studio-shell {
   --studio-control-line: #658373;
   color-scheme: light;
 }
-body[data-theme="summer-vibes"] .studio-shell {
+body[data-theme="summer-vibes"] .studio-shell, .appearance-palette[data-sample-theme="summer-vibes"] {
   --studio-bg: #fff6ec; --studio-raised: #f3e4d1; --studio-text: #39271e;
   --studio-muted: #755640; --studio-line: #bd9e7f; --studio-accent: #97441d;
   --studio-signal: #21656a; --studio-button-text: #fff6ec;

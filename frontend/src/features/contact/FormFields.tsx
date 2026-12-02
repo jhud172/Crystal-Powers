@@ -53,12 +53,12 @@ export function ContactFields({ form, errors, onChange, includeScope = true, doc
   return (
     <>
       <div>
-        <label htmlFor="firstName" className="field-label">Name</label>
+        <label htmlFor="firstName" className="field-label">{docksSupport ? "First name" : "Name"}</label>
         <input id="firstName" name="firstName" value={form.firstName} onChange={onChange} type="text" className="field-input" placeholder="First name" autoComplete="given-name" maxLength={80} required {...invalid("firstName")} />
         <ErrorText id="firstName-error" message={errors.firstName} />
       </div>
       <div>
-        <label htmlFor="lastName" className="field-label">Last name</label>
+        <label htmlFor="lastName" className="field-label">{docksSupport ? "Last name (optional)" : "Last name"}</label>
         <input id="lastName" name="lastName" value={form.lastName} onChange={onChange} type="text" className="field-input" placeholder="Last name" autoComplete="family-name" maxLength={80} {...invalid("lastName")} />
         <ErrorText id="lastName-error" message={errors.lastName} />
       </div>
@@ -73,11 +73,12 @@ export function ContactFields({ form, errors, onChange, includeScope = true, doc
         <ErrorText id="phoneNumber-error" message={errors.phoneNumber} />
       </div>
       <div className="services-form-span-two">
-        <label htmlFor="preferredContactPoint" className="field-label">Preferred contact point</label>
+        <label htmlFor="preferredContactPoint" className="field-label">{docksSupport ? "How should we reply?" : "Preferred contact point"}</label>
         <select id="preferredContactPoint" name="preferredContactPoint" value={form.preferredContactPoint} onChange={onChange} className="field-input" required {...invalid("preferredContactPoint")}>
           <option value="">Choose one</option>
+          {docksSupport && <option value="Email">Email</option>}
           <option value="WhatsApp">WhatsApp</option>
-          <option value="Email">Email</option>
+          {!docksSupport && <option value="Email">Email</option>}
         </select>
         <ErrorText id="preferredContactPoint-error" message={errors.preferredContactPoint} />
       </div>

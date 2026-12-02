@@ -22,8 +22,8 @@ export function RouteMetadata() {
   const details = pages[path] ?? (path==="/privacy" ? (ready===true ? ["Privacy & your data | Crystal Powers","How Crystal Powers handles personal information, contact details and project communications."] : ["Page not found | Crystal Powers","This page is unavailable. Explore the studio, published work or contact James."]) : path === "/admin" || path.startsWith("/admin/") ? ["Owner studio | Crystal Powers", "Private project management."] : path === "/team" || path.startsWith("/team/") ? ["Team workspace | Crystal Powers", "Private team communication."] : path === "/client" || path.startsWith("/client/") ? ["Client workspace | Crystal Powers", "Private project progress and conversations."] : ["Crystal Powers", "Independent websites, apps and digital experiences."]);
   const account = path === "/docks/reports" || path === "/account/dashboard" || path.startsWith("/account/dashboard/");
   const productPage = path === "/docks" || path === "/projects/docks";
-  usePageMetadata(account ? "Product dashboard | Crystal Powers" : details[0],
-    account ? "Private product settings and device reports." : details[1],
+  usePageMetadata(account ? "Account dashboard | Crystal Powers" : details[0],
+    account ? "Private account settings, products and workspaces." : details[1],
     productPage ? "/projects/docks" : path, productPage ? "/renders/docks/overview.png" : undefined);
   return null;
 }

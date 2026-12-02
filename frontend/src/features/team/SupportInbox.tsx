@@ -1,3 +1,5 @@
+import { formatReferenceSize, isReferenceImage } from "../../components/ReferenceFiles";
+import { PrivateImagePreview } from "./PrivateImagePreview";
 import { ProjectProgress } from "../../components/ProjectProgress";
 import { CopyButton } from "../../components/CopyButton";
 import { PageFilter } from "../../components/PageFilter";
@@ -15,7 +17,7 @@ type RequestSummary = { id: string; clientName: string; clientEmail: string; int
 type Message = { id: string; author: string; kind: "INTERNAL" | "CLIENT"; body: string; deliveryState: string; createdAt: string; portalVisible: boolean; deliveryStartedAt: string | null };
 type Reply = {id:string;author:string;body:string;createdAt:string};
 type Event = {id:string;detail:string;customerVisible:boolean;createdAt:string};
-type Detail = { actorScope:string;permissions:string[];request: RequestSummary; brief: Record<string, string | null>; attachments: { id: string; filename: string; sizeBytes: number; reviewState: string; reviewNote: string; scanState: string; removedAt: string | null }[]; emailAvailable: boolean; contactPreference: "PORTAL_ONLY" | "PORTAL_AND_EMAIL" | "UNLINKED" };
+type Detail = { actorScope:string;permissions:string[];request: RequestSummary; brief: Record<string, string | null>; attachments: { id: string; filename: string; contentType: string; sizeBytes: number; reviewState: string; reviewNote: string; scanState: string; removedAt: string | null }[]; emailAvailable: boolean; attachmentEmailAvailable: boolean; contactPreference: "PORTAL_ONLY" | "PORTAL_AND_EMAIL" | "UNLINKED" };
 type Assignee = { id: string; displayName: string; role: string };
 type Props = { actorScope:string;draftMemory:TeamDraftMemory;onDraftPresence:(present:boolean)=>void;permissions: string[]; onExpired: () => void; onBusy: (value: boolean) => void; onDirty: (value: boolean) => void };
 const states = ["NEW", "REVIEWING", "QUOTED", "IN_PROGRESS", "WAITING_CLIENT", "COMPLETED", "CLOSED"];
@@ -59,6 +61,7 @@ export function SupportInbox(props: Props) {
 }
 
 function RequestDetail({ id, inboxExpired, permissions:workspacePermissions, onExpired, onBusy, onDirty, onUpdate, onUnavailable, actorScope, draftMemory, onDraftPresence }: Props & { id: string; inboxExpired:boolean; onUnavailable:()=>void; onUpdate: (summary: RequestSummary) => void }) {
+  const [filesToEmail, setFilesToEmail] = useState<string[]>([]);
   const [updateRevision,setUpdateRevision]=useState(0),[historyOpen,setHistoryOpen]=useState(false);
   const [detail, setDetail] = useState<Detail | null>(null), [assignees, setAssignees] = useState<Assignee[]>([]), [reading,setReading]=useState(true);
   const requestRead=useRef<AbortController | null>(null);
@@ -120,12 +123,62 @@ function RequestDetail({ id, inboxExpired, permissions:workspacePermissions, onE
     event.preventDefault();if(writeDisabled || !permissions.includes("REPLY_SUPPORT"))return; await perform(async () => { const signature = JSON.stringify([kind, body.trim()]); if (!messageKey.current || messageKey.current.signature !== signature) messageKey.current = { signature, key: crypto.randomUUID() }; if(!putDraft({...retained(),message:{body,kind,submission:messageKey.current}}))return;await api<Message>(`/api/team/support/requests/${id}/messages`, { method: "POST", body: JSON.stringify({ kind, body, submissionKey: messageKey.current.key }) }); if (live.current) {putDraft({...retained(),message:null}); setBody(""); messageKey.current = null; setNotice(kind === "INTERNAL" ? "Internal note saved. It has not been sent to the client." : "Client message saved. Review it, then share it to the private portal or send an email if available."); } await load(false); });
   }
   async function send(message: Message) { if(message.deliveryState!=="SAVED" && !window.confirm("The previous email outcome is unconfirmed. Check the recipient and provider delivery record first. Retrying may send another email. Retry now?"))return; await perform(async () => { await api(`/api/team/support/requests/${id}/messages/${message.id}/send`, { method: "POST" }); if (live.current) setNotice("The email provider accepted the client message. This does not confirm that it was read."); await load(false); }); }
+  const selectedFiles = detail?.attachments.filter(file => filesToEmail.includes(file.id)
+    && !file.removedAt && file.scanState === "CLEAN" && file.reviewState === "APPROVED") ?? [];
+  const selectedBytes = selectedFiles.reduce((total, file) => total + file.sizeBytes, 0);
+  const canEmailFiles = !!detail?.attachmentEmailAvailable && permissions.includes("REPLY_SUPPORT");
+  const exceedsEmailLimit = selectedFiles.length > 5 || selectedBytes > 15 * 1024 * 1024;
+
+  async function emailFiles() {
+    if (writeDisabled || !canEmailFiles || !selectedFiles.length || exceedsEmailLimit) return;
+    await perform(async () => {
+      const result = await api<{ status: "ACCEPTED" | "UNCONFIRMED" }>(
+        "/api/team/support/requests/" + id + "/attachments/email", {
+          method: "POST",
+          body: JSON.stringify({ files: selectedFiles.map(file => file.id) })
+        });
+      if (!live.current) return;
+      setFilesToEmail([]);
+      setNotice(result.status === "ACCEPTED"
+        ? "The mail provider accepted the email with the approved files."
+        : "The attachment email may already have been sent. Check the enquiry mailbox and request activity before arranging another delivery.");
+      await load(false);
+    });
+  }
   function changeTracking(change: Partial<typeof tracking>) {const fields={...tracking,...change};if(putDraft({...retained(),tracking:{...fields,expectedVersion:version.current}})){setTracking(fields);setTrackingDirty(true);}}
   if (!detail) return <div><OwnerError message={error} /><p role="status">{error ? "This request could not be opened." : "Opening request…"}</p>{error && <button className="admin-secondary" disabled={reading} onClick={() => void load(true)}>Try again</button>}{expired && <button className="admin-secondary" onClick={onExpired}>Return to team sign-in</button>}</div>;
   return <article className="support-request-detail"><header><p className="studio-eyebrow">{detail.request.intent} / {stateLabel(detail.request.state)}</p><h3>{detail.request.subject}</h3><p>{detail.request.clientName} · {detail.request.clientEmail}</p><p className="support-reference">Reference: <code>{detail.request.id}</code></p><CopyButton label="Copy request reference" value={detail.request.id} /><button className="admin-secondary" disabled={busy || reading} onClick={() => { if (!trackingDirty || window.confirm("Reload and discard unsaved progress changes? Your message draft stays here.")) void load(true); }}>Reload request</button></header><ProjectProgress heading="h4" state={detail.request.state} progress={detail.request.progress} nextStep={detail.request.nextStep} projectScope={detail.request.projectScope} showScope label="Saved request progress" /><OwnerError message={error} />{expired && <button className="admin-secondary" disabled={busy} onClick={()=>{if(!dirty || window.confirm("Return to team sign-in? Copy unsaved request input first; eligible messages, progress and refund proposal edits stay in this tab; other form input is discarded."))onExpired();}}>Return to team sign-in</button>}{notice && <p className="admin-notice" role="status">{notice}</p>}
     <details className="support-brief" open><summary>Original enquiry</summary><dl>{Object.entries(briefLabels).map(([field, label]) => detail.brief[field] ? <div key={field}><dt>{label}</dt><dd>{detail.brief[field]}</dd></div> : null)}</dl><p>Team notification: {detail.request.notificationState.toLowerCase()}.</p></details>
     {permissions.includes("UPDATE_TRACKING") && <form className="admin-form support-tracking" onSubmit={event => void saveTracking(event)}><h4>Progress and next step</h4><label htmlFor="support-status">Status</label><select id="support-status" disabled={writeDisabled} value={tracking.state} onChange={event => changeTracking({ state: event.target.value })}>{states.map(state => <option key={state} value={state}>{stateLabel(state)}</option>)}</select><label htmlFor="support-progress">Progress estimate (%)</label><input id="support-progress" type="number" min={0} max={100} required disabled={writeDisabled} value={tracking.progress} onChange={event => changeTracking({ progress: Number(event.target.value) })} /><label htmlFor="support-assignee">Assigned to</label><select id="support-assignee" disabled={writeDisabled} value={tracking.assignedMemberId} onChange={event => changeTracking({ assignedMemberId: event.target.value })}><option value="">Unassigned</option>{assignees.map(member => <option key={member.id} value={member.id}>{member.displayName}</option>)}</select><label htmlFor="support-next-step">Next step for the client</label><textarea id="support-next-step" disabled={writeDisabled} maxLength={1000} value={tracking.nextStep} onChange={event => changeTracking({ nextStep: event.target.value })} /><label htmlFor="support-project-scope">Confirmed project scope</label><textarea id="support-project-scope" disabled={writeDisabled} maxLength={6000} value={tracking.projectScope} aria-describedby="support-project-scope-help" onChange={event=>changeTracking({projectScope:event.target.value})}/><p id="support-project-scope-help">Only enter the scope already agreed with the client. This is shared in their workspace. It does not change issued payment terms.</p><button className="admin-primary" disabled={writeDisabled || !trackingDirty}>Save progress</button><button type="button" className="admin-text-button" disabled={busy || !trackingDirty} onClick={()=>{if(window.confirm("Discard retained progress edits and reload current progress?"))void load(true);}}>Discard progress draft</button></form>}
-    {detail.attachments.length > 0 && <section><h4>Reference files</h4><ul className="support-file-list">{detail.attachments.map(file => <li key={file.id}><strong>{file.filename}</strong><span>{file.removedAt ? "Content removed · " : ""}{Math.ceil(file.sizeBytes / 1024)}KB · {file.reviewState.toLowerCase()}</span>{file.reviewNote && <p>{file.reviewNote}</p>}{!file.removedAt && file.scanState === "CLEAN" && (file.reviewState === "APPROVED" || permissions.includes("REVIEW_UPLOADS")) ? <a href={`/api/team/support/attachments/${file.id}`} className="admin-text-button">Download privately</a> : <p>Download requires a clean scan and moderation approval.</p>}</li>)}</ul></section>}
+    {detail.attachments.length > 0 && <section><h4>Reference files</h4>
+      <ul className="support-file-list">{detail.attachments.map(file => {
+        const href = "/api/team/support/attachments/" + encodeURIComponent(file.id);
+        const available = !file.removedAt && file.scanState === "CLEAN"
+          && (file.reviewState === "APPROVED" || permissions.includes("REVIEW_UPLOADS"));
+        return <li key={file.id}>
+          <strong>{file.filename}</strong>
+          <span>{file.removedAt ? "Content removed · " : ""}{formatReferenceSize(file.sizeBytes)} · {file.reviewState.toLowerCase()}</span>
+          {file.reviewNote && <p>{file.reviewNote}</p>}
+          {canEmailFiles && available && file.reviewState === "APPROVED" && <label>
+            <input type="checkbox" checked={filesToEmail.includes(file.id)} disabled={writeDisabled}
+              onChange={event => {
+                const selected = event.target.checked;
+                setFilesToEmail(previous => selected ? [...previous, file.id] : previous.filter(id => id !== file.id));
+              }} /> Include {file.filename} in email
+          </label>}
+          {available ? <>
+            {isReferenceImage(file.contentType) && <PrivateImagePreview href={href} filename={file.filename} contentType={file.contentType} />}
+            <a href={href} className="admin-text-button">Download privately</a>
+          </> : <p>Download requires a clean scan and moderation approval.</p>}
+        </li>;
+      })}</ul>
+      {canEmailFiles && selectedFiles.length > 0 && <div>
+        <p>{selectedFiles.length} selected · {formatReferenceSize(selectedBytes)}. Sends the originals to the configured enquiry mailbox.</p>
+        {exceedsEmailLimit && <p role="status">Choose up to five files with a combined size of 15 MB or less.</p>}
+        <button type="button" className="admin-secondary" disabled={writeDisabled || exceedsEmailLimit}
+          onClick={() => void emailFiles()}>Email selected attachments</button>
+      </div>}
+    </section>}
     {permissions.includes("REPLY_SUPPORT") && <form className="admin-form" onSubmit={event => void saveMessage(event)}><h4>Write an update</h4><label htmlFor="support-message-kind">Who is this for?</label><select id="support-message-kind" disabled={writeDisabled} value={kind} onChange={event => changeMessage(body,event.target.value as "CLIENT" | "INTERNAL")}><option value="CLIENT">The client</option><option value="INTERNAL">Internal team note</option></select><label htmlFor="support-message-body">{kind === "CLIENT" ? "Message for the client" : "Private team note"}</label><textarea id="support-message-body" disabled={writeDisabled} required maxLength={4000} value={body} onChange={event => changeMessage(event.target.value)} /><p>{kind === "CLIENT" ? "Save and review your message, then share it to the private portal. Email is a separate action when available." : "Internal notes are visible to authorised staff and are never sent as client emails."}</p><button className="admin-primary" disabled={writeDisabled || !body.trim()}>Save {kind === "CLIENT" ? "client message" : "internal note"}</button><button type="button" className="admin-text-button" disabled={writeDisabled || !body.trim()} onClick={()=>{if(window.confirm("Discard this request’s unsent message?"))changeMessage("");}}>Discard message draft</button></form>}
     {detail.contactPreference === "PORTAL_ONLY" ? <p>This client wants portal-only support updates. Save the client message, then share it to their portal. Refresh to check their latest preference.</p> : !detail.emailAvailable && <p>Company email is not configured yet. Client messages can be saved here.</p>}
     <SupportUpdateFeed<Message> key={`${id}:messages`} request={id} kind="MESSAGES" title="Conversation and notes" revision={updateRevision} disabled={writeDisabled} onExpired={onExpired} render={message=><><div><strong>{message.author}</strong><span>{message.kind === "INTERNAL" ? "Private team note" : "Client message"}</span><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString("en-GB")}</time></div><p>{message.body}</p>{message.kind === "CLIENT" && <><small>{deliveryLabel[message.deliveryState] || message.deliveryState}{message.portalVisible ? " · Shared to client portal" : " · Not shared to portal"}</small>{message.deliveryState === "SENDING" && <p>Refresh to check this email’s status. If it remains unconfirmed for 15 minutes, check the provider delivery record before retrying.</p>}{permissions.includes("REPLY_SUPPORT") && !message.portalVisible && <button className="admin-secondary" disabled={writeDisabled} onClick={() => { if (window.confirm("Share this message with the client in their private portal?")) void perform(async () => { await api(`/api/team/support/requests/${id}/messages/${message.id}/share`, { method: "POST" }); if (live.current) setNotice("Message shared to the private client portal. No email was sent."); await load(false); }); }}>Share to client portal</button>}{permissions.includes("REPLY_SUPPORT") && (["SAVED", "FAILED"].includes(message.deliveryState) || (message.deliveryState === "SENDING" && message.deliveryStartedAt !== null && Date.parse(message.deliveryStartedAt) <= Date.now()-15*60*1000)) && <button className="admin-secondary" disabled={writeDisabled || !detail.emailAvailable} onClick={() => void send(message)}>{message.deliveryState !== "SAVED" ? "Retry email" : "Send email to client"}</button>}</>}</>}/>
