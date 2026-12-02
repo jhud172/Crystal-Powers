@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -399,7 +400,7 @@ class DocksCustomerJourneyTests {
     private String signIn(boolean browser, String email) throws Exception {
         delivered.set(null);
         http.perform(body(post(DOCKS + "/auth/email/request"), Map.of("email", email))).andExpect(status().isAccepted());
-        var match = Pattern.compile("<strong>([0-9]{9})</strong>").matcher(delivered.get().html());
+        var match = Pattern.compile("<strong>([0-9]{3}-[0-9]{3}-[0-9]{3})</strong>").matcher(delivered.get().html());
         assertTrue(match.find(), "The captured fixture email contains a sign-in code");
         var exchange = DOCKS + "/auth/email/exchange";
         http.perform(body(post(exchange), Map.of("code", "01234567", "email", email)))
@@ -408,6 +409,10 @@ class DocksCustomerJourneyTests {
                 .andExpect(status().isBadRequest());
         var code = Map.of("code", match.group(1), "email", email);
         var action = post(browser ? DOCKS + "/auth/browser/exchange" : exchange).with(csrf());
+        for (String malformed : List.of("123/456/789", "123-45A-789", "12-3456-789")) {
+            var invalid = post(browser ? DOCKS + "/auth/browser/exchange" : exchange).with(csrf());
+            http.perform(body(invalid, Map.of("code", malformed, "email", email))).andExpect(status().isBadRequest());
+        }
         String token = response(http.perform(body(action, code)).andExpect(status().isOk())).get("accessToken").asText();
         http.perform(body(post(exchange), code)).andExpect(status().isUnauthorized());
         return token;

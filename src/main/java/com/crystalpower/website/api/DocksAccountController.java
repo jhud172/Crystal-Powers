@@ -66,7 +66,7 @@ public class DocksAccountController {
     @PostMapping("/auth/email/exchange")
     public ResponseEntity<?> exchange(@Valid @RequestBody CodeRequest request) {
         if (!signIn.available()) return response(503, Map.of("message", "Email sign-in is currently unavailable."));
-        String code = request.code();
+        String code = DocksEmailSignIn.normaliseCode(request.code());
         // Validate explicitly so rejected code values stay out of validation logs.
         if (code == null || !code.matches("[0-9]{9}|[A-Za-z0-9_-]{43}"))
             return response(400, Map.of("message", "Enter the nine-digit code from your email."));
@@ -79,10 +79,11 @@ public class DocksAccountController {
     @PostMapping("/auth/browser/exchange")
     public ResponseEntity<?> exchangeBrowser(@Valid @RequestBody CodeRequest request) {
         if (!signIn.available()) return response(503, Map.of("message", "Email sign-in is currently unavailable."));
-        if (request.code() == null || !request.code().matches("[0-9]{9}")
+        String code = DocksEmailSignIn.normaliseCode(request.code());
+        if (code == null || !code.matches("[0-9]{9}")
                 || request.email() == null || request.email().isBlank())
             return response(400, Map.of("message", "Enter your email address and nine-digit sign-in code."));
-        return signIn.exchangeBrowser(request.email(), request.code()).map(session -> response(200, session))
+        return signIn.exchangeBrowser(request.email(), code).map(session -> response(200, session))
                 .orElseGet(() -> response(401, Map.of("message", "The code is invalid or expired.")));
     }
 

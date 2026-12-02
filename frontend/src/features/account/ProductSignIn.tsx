@@ -5,6 +5,20 @@ import "../../styles/pages/product-sign-in.css";
 
 export type SignInMethods = { email: boolean; google: boolean; checkFailed: boolean };
 const resendDelay = 120_000;
+const codeExample = "123-456-789";
+const codeFormatMessage = "Use digits only, or paste the code in the format " + codeExample + ".";
+
+function formatCode(digits: string) {
+  return digits.match(/[0-9]{1,3}/g)?.join("-") ?? "";
+}
+
+function caretAfterDigits(value: string, count: number) {
+  let position = 0;
+  while (count > 0 && position < value.length) {
+    if (value[position++] !== "-") count--;
+  }
+  return position;
+}
 
 export function ProductSignIn({ methods, checkingSession, completingGoogle, onRetry, onSend, onVerify, onGoogle }: {
   methods: SignInMethods | null;
@@ -126,12 +140,23 @@ export function ProductSignIn({ methods, checkingSession, completingGoogle, onRe
 
   function verify(event: FormEvent) {
     event.preventDefault();
-    if (!/^[0-9]{9}$/.test(code)) {
+    if (!/^[0-9]{3}-[0-9]{3}-[0-9]{3}$/.test(code)) {
       setIssue({ field: "code", text: "Enter all nine digits from the email." });
       codeInput.current?.focus();
       return;
     }
-    void run("verify", signal => onVerify(recipient, code, signal));
+    void run("verify", signal => onVerify(recipient, code.replace(/-/g, ""), signal));
+  }
+
+  function updateCode(input: HTMLInputElement, digits: string, beforeCaret: number) {
+    const grouped = formatCode(digits);
+    const caret = caretAfterDigits(grouped, beforeCaret);
+    setCode(grouped);
+    if (issue?.field === "code") setIssue(null);
+    requestAnimationFrame(() => {
+      if (document.activeElement === input && input.value === grouped && input.selectionStart !== caret)
+        input.setSelectionRange(caret, caret);
+    });
   }
 
   return <section className="product-signin" aria-labelledby={id + "-title"}>
@@ -160,9 +185,43 @@ export function ProductSignIn({ methods, checkingSession, completingGoogle, onRe
         <form className="product-signin-step" onSubmit={verify} noValidate inert={!onCode} aria-hidden={!onCode}>
           <p>Enter the code sent to <strong>{recipient}</strong>.</p>
           <label htmlFor={id + "-code"}>Nine-digit sign-in code</label>
-          <input disabled={disabled} id={id + "-code"} ref={codeInput} type="password" inputMode="numeric" autoComplete="one-time-code"
-            value={code} required aria-invalid={issue?.field === "code" || undefined} aria-describedby={id + "-help"}
-            onChange={event => { setCode(event.target.value.replace(/[\s-]/g, "")); if (issue?.field === "code") setIssue(null); }} />
+          <input disabled={disabled} id={id + "-code"} ref={codeInput} className="product-signin-code"
+            type="text" inputMode="numeric" autoComplete="one-time-code" spellCheck={false} placeholder={codeExample}
+            value={code} required aria-invalid={issue?.field === "code" || undefined}
+            aria-describedby={id + "-format " + id + "-help"}
+            onChange={event => {
+              const input = event.currentTarget;
+              const digits = input.value.replace(/-/g, "");
+              if (!/^[0-9]{0,9}$/.test(digits)) {
+                setIssue({ field: "code", text: codeFormatMessage });
+                return;
+              }
+              updateCode(input, digits, input.value.slice(0, input.selectionStart ?? 0).replace(/-/g, "").length);
+            }}
+            onPaste={event => {
+              const input = event.currentTarget;
+              const pasted = event.clipboardData.getData("text");
+              const digits = pasted.replace(/-/g, "");
+              event.preventDefault();
+              if (!/^[0-9]{1,9}$/.test(digits) || (pasted !== digits && pasted !== formatCode(digits))) {
+                setIssue({ field: "code", text: codeFormatMessage });
+                return;
+              }
+              const start = digits.length === 9 ? 0 : input.selectionStart ?? 0;
+              const end = digits.length === 9 ? code.length : input.selectionEnd ?? start;
+              const before = code.slice(0, start).replace(/-/g, "") + digits;
+              const next = before + code.slice(end).replace(/-/g, "");
+              if (next.length <= 9) updateCode(input, next, before.length);
+              else setIssue({ field: "code", text: "The email code has nine digits." });
+            }}
+            onKeyDown={event => {
+              const input = event.currentTarget;
+              const caret = input.selectionStart;
+              if (caret === null || caret !== input.selectionEnd || event.ctrlKey || event.metaKey || event.altKey) return;
+              if (event.key === "Backspace" && code[caret - 1] === "-") input.setSelectionRange(caret - 1, caret - 1);
+              if (event.key === "Delete" && code[caret] === "-") input.setSelectionRange(caret + 1, caret + 1);
+            }} />
+          <small id={id + "-format"} className="product-signin-format">Type the nine digits or paste the code from your email.</small>
           <button type="submit" className="product-signin-primary" disabled={disabled}>{busy === "verify" ? "Signing in…" : "Sign in"}</button>
           <div className="product-signin-recovery">
             <button type="button" className="product-signin-text" disabled={disabled} onClick={() => {

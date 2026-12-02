@@ -92,11 +92,16 @@ public class DocksEmailSignIn {
         }
     }
 
+    public static String normaliseCode(String code) {
+        return code != null && code.matches("[0-9]{3}-[0-9]{3}-[0-9]{3}") ? code.replace("-", "") : code;
+    }
+
     public Optional<Session> exchange(String address, String code) {
-        return exchange(address, code, false);
+        return exchange(address, normaliseCode(code), false);
     }
 
     public Optional<Session> exchangeBrowser(String address, String code) {
+        code = normaliseCode(code);
         if (code == null || !code.matches("[0-9]{9}")) return Optional.empty();
         return exchange(address, code, true);
     }

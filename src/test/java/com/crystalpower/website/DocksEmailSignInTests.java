@@ -47,9 +47,10 @@ class DocksEmailSignInTests {
             signIn.request("customer@example.com");
             var message = ArgumentCaptor.forClass(EmailTransport.Message.class);
             verify(email, times(1)).send(message.capture());
-            var matcher = Pattern.compile("<strong>([0-9]{9})</strong>").matcher(message.getValue().html());
+            var matcher = Pattern.compile("<strong>([0-9]{3}-[0-9]{3}-[0-9]{3})</strong>").matcher(message.getValue().html());
             assertTrue(matcher.find());
-            String code = matcher.group(1);
+            String groupedCode = matcher.group(1);
+            String code = groupedCode.replace("-", "");
             String storedHash = db.queryForObject("SELECT token_hash FROM docks_email_challenge", String.class);
             assertNotEquals(code, storedHash);
             byte[] rawDigest = java.security.MessageDigest.getInstance("SHA-256")
@@ -57,7 +58,7 @@ class DocksEmailSignInTests {
             assertNotEquals(java.util.HexFormat.of().formatHex(rawDigest), storedHash);
             assertTrue(signIn.exchange("other@example.com", code).isEmpty());
             assertTrue(signIn.exchange(null, code).isEmpty());
-            var session = signIn.exchange(" CUSTOMER@example.com ", code).orElseThrow();
+            var session = signIn.exchange(" CUSTOMER@example.com ", groupedCode).orElseThrow();
             assertTrue(signIn.exchange(" CUSTOMER@example.com ", code).isEmpty());
             String bearer = "Bearer " + session.accessToken();
             assertEquals(session.accountId(), signIn.account(bearer).orElseThrow());
@@ -72,7 +73,7 @@ class DocksEmailSignInTests {
             db.update("DELETE FROM docks_email_rate");
             signIn.request("customer@example.com");
             verify(email, times(2)).send(message.capture());
-            var second = Pattern.compile("<strong>([0-9]{9})</strong>").matcher(message.getValue().html());
+            var second = Pattern.compile("<strong>([0-9]{3}-[0-9]{3}-[0-9]{3})</strong>").matcher(message.getValue().html());
             assertTrue(second.find());
             String freshCode = second.group(1);
             var expiry = db.queryForObject("SELECT expires_at FROM docks_email_challenge", java.time.OffsetDateTime.class);

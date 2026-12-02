@@ -69,6 +69,16 @@
   font-size: max(1rem,16px);
   transition: border-color 160ms, background-color 160ms;
 }
+.product-signin-step .product-signin-code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.09em;
+}
+.product-signin-format {
+  line-height: 1.4;
+  color: var(--studio-muted);
+}
+
 .product-signin-step input:focus { outline: 2px solid var(--studio-focus); outline-offset: 0; }
 .product-signin-step input[aria-invalid="true"] { border-color: var(--studio-error); }
 .product-signin-step input[aria-invalid="true"]:focus { outline-color: var(--studio-error); }
