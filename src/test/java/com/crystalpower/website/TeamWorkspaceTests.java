@@ -359,6 +359,69 @@ class TeamWorkspaceTests {
         assertStatus(409, () -> supportScans.finish(root, lease, "CLEAN"));
     }
 
+    @Test void internalAttachmentEmailRequiresApprovalAndRequestOwnershipAndSendsOnce() throws Exception {
+        var workspace = identities.workspaceId(((OwnerPrincipal) root.getPrincipal()).id());
+        var request = supportRepository.create(java.util.UUID.randomUUID(), java.util.UUID.randomUUID().toString(),
+                workspace, "Synthetic Docks user", "docks-user@example.invalid", "support", "Synthetic Docks request",
+                "isolated test", "{\"websiteAddress\":\"https://crystal-powers.com/docks\"}");
+        var other = clientRequest("different-attachment-email");
+        var image = png();
+        supportRepository.attach(request.id(), "reference.png", "image/png", image);
+        supportRepository.attach(other.id(), "other.png", "image/png", image);
+        var file = supportRepository.attachments(request.id()).get(0);
+        var unrelated = supportRepository.attachments(other.id()).get(0);
+        var transport = org.mockito.Mockito.mock(EmailTransport.class);
+        org.mockito.Mockito.when(transport.configured()).thenReturn(true);
+        var service = new SupportRequestService(teamAccess, supportRepository, repository, json, transport, clients, roleResolver);
+        var emails = new ApprovedAttachmentEmailService(service, new InquiryEmailService(transport,
+                "fallback@example.invalid", "support@example.invalid", "", ""));
+
+        assertStatus(403, () -> emails.send(member("attachment-only-moderator", TeamRole.MODERATOR), request.id(), List.of(file.id())));
+        assertStatus(404, () -> emails.send(root, request.id(), List.of(unrelated.id())));
+        assertStatus(409, () -> emails.send(root, request.id(), List.of(file.id())));
+        var clean = supportScans.finish(root, supportScans.begin(root, file.id(), file.version()), "CLEAN");
+        assertStatus(409, () -> emails.send(root, request.id(), List.of(file.id())));
+        moderation.review(root, file.id(), clean.attachment().version(), "APPROVED", "Fixture approval");
+
+        Authentication staff = member("attachment-sender", TeamRole.SUPPORT);
+        assertThat(emails.send(staff, request.id(), List.of(file.id())).status()).isEqualTo("ACCEPTED");
+        assertThat(emails.send(staff, request.id(), List.of(file.id())).status()).isEqualTo("ACCEPTED");
+        var captured = org.mockito.ArgumentCaptor.forClass(EmailTransport.Message.class);
+        org.mockito.Mockito.verify(transport).send(captured.capture(), org.mockito.ArgumentMatchers.startsWith("support-attachments-"));
+        var message = captured.getValue();
+        assertThat(message.to()).isEqualTo("support@example.invalid").isNotEqualTo(request.clientEmail());
+        assertThat(message.product()).isEqualTo(EmailTransport.Product.DOCKS);
+        assertThat(message.replyTo()).isNull();
+        assertThat(message.attachments()).singleElement().satisfies(item -> {
+            assertThat(item.filename()).isEqualTo("reference.png");
+            assertThat(item.content()).isEqualTo(image);
+        });
+        assertThat(supportRepository.events(request.id())).anySatisfy(event -> {
+            assertThat(event.event()).isEqualTo("ATTACHMENT_EMAIL_ACCEPTED");
+            assertThat(event.customerVisible()).isFalse();
+        });
+    }
+
+    @Test void unconfirmedAttachmentEmailDoesNotSendTheSameSetAgain() throws Exception {
+        var request = clientRequest("unconfirmed-attachment-email");
+        supportRepository.attach(request.id(), "reference.png", "image/png", png());
+        var file = supportRepository.attachments(request.id()).get(0);
+        var clean = supportScans.finish(root, supportScans.begin(root, file.id(), file.version()), "CLEAN");
+        moderation.review(root, file.id(), clean.attachment().version(), "APPROVED", "Fixture approval");
+        var transport = org.mockito.Mockito.mock(EmailTransport.class);
+        org.mockito.Mockito.when(transport.configured()).thenReturn(true);
+        org.mockito.Mockito.doThrow(new EmailTransport.DeliveryException()).when(transport).send(
+                org.mockito.ArgumentMatchers.any(EmailTransport.Message.class), org.mockito.ArgumentMatchers.anyString());
+        var service = new SupportRequestService(teamAccess, supportRepository, repository, json, transport, clients, roleResolver);
+        var emails = new ApprovedAttachmentEmailService(service, new InquiryEmailService(transport, "fallback@example.invalid"));
+
+        assertThat(emails.send(root, request.id(), List.of(file.id())).status()).isEqualTo("UNCONFIRMED");
+        assertThat(emails.send(root, request.id(), List.of(file.id())).status()).isEqualTo("UNCONFIRMED");
+        org.mockito.Mockito.verify(transport).send(org.mockito.ArgumentMatchers.any(EmailTransport.Message.class),
+                org.mockito.ArgumentMatchers.anyString());
+        assertThat(supportRepository.events(request.id())).anyMatch(event -> event.event().equals("ATTACHMENT_EMAIL_UNCONFIRMED"));
+    }
+
     @Test void supportReviewCannotInvalidateAnActiveScannerLease() throws Exception {
         var request = clientRequest("scanning-client"); supportRepository.attach(request.id(), "reference.png", "image/png", png());
         var file = supportRepository.attachments(request.id()).get(0);
@@ -853,7 +916,7 @@ class TeamWorkspaceTests {
         var files=new org.springframework.web.multipart.MultipartFile[]{image("reference.png",png())};
         var receipt=intake.receive(form,files,"Synthetic services",key);
         assertThat(intake.receive(form,files,"Synthetic services",key)).isEqualTo(receipt);
-        org.mockito.Mockito.verify(notifications,org.mockito.Mockito.times(1)).sendInquiry(org.mockito.ArgumentMatchers.eq(form),org.mockito.ArgumentMatchers.isNull(),org.mockito.ArgumentMatchers.eq("Synthetic services"),org.mockito.ArgumentMatchers.eq("enquiry-"+receipt));
+        org.mockito.Mockito.verify(notifications,org.mockito.Mockito.times(1)).sendSavedInquiry(form, "Synthetic services", receipt, java.util.List.of("reference.png"));
         assertThat(supportRepository.attachments(receipt)).hasSize(1);
         assertThat(supportRepository.attachments(receipt).get(0).scanState()).isEqualTo("UNSCANNED");
         assertStatus(409,()->intake.receive(form,null,"Synthetic services",key));

@@ -1,0 +1,81 @@
+.docks-support { max-width: 1320px; }
+.docks-support h1, .docks-support-help h2, .docks-support-intake-intro h2 { line-height: 1.24; letter-spacing: .01em; }
+.docks-support-hero {
+  border: 1px solid var(--studio-line);
+  border-radius: clamp(16px, 3vw, 34px);
+  padding: clamp(22px, 5vw, 66px);
+  background: radial-gradient(ellipse at 94% 0%, color-mix(in srgb, var(--studio-accent) 17%, transparent), transparent 72%), var(--studio-bg);
+}
+.docks-support-hero h1 { margin: .45em 0 .22em; font-size: clamp(2rem, 5.9vw, 4.75rem); font-weight: 500; }
+.docks-support-hero p, .docks-support-help > div > p, .docks-support-intake-intro > p { color: var(--studio-muted); line-height: 1.65; max-width: 50ch; }
+.docks-support-hero p { margin: 0 0 1.4rem; font-size: clamp(1rem, 1.6vw, 1.2rem); }
+.docks-support :is(a, button):focus-visible, .docks-support summary:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 4px; }
+.docks-support-help, .docks-support-intake {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  gap: clamp(1rem, 5vw, 5rem);
+  align-items: start;
+  margin-block-start: clamp(2.1rem, 7vw, 5.8rem);
+}
+.docks-support-help h2, .docks-support-intake-intro h2 { font-size: clamp(1.55rem, 3.5vw, 2.6rem); margin: 0 0 .5rem; }
+.docks-support-intake { border-top: 1px solid var(--studio-line); padding-top: clamp(1.6rem, 5vw, 3.8rem); }
+#docks-support-request { scroll-margin-block-start: 7rem; }
+.docks-support-topics details, .docks-support-intake-intro details { padding: 0; }
+.docks-support-topics details:first-child { border-top: 1px solid var(--studio-line); }
+.docks-support :is(.docks-support-topics, .docks-support-intake-intro) summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .85rem .75rem;
+  border-radius: .55rem;
+  font-size: .98rem;
+  font-weight: 600;
+  list-style: none;
+  transition: background var(--studio-motion-short) var(--studio-ease);
+}
+.docks-support summary::-webkit-details-marker { display: none; }
+.docks-support summary:is(:hover, :focus-visible) { background: var(--studio-raised); }
+.docks-support-chevron {
+  flex: none;
+  width: .5rem;
+  height: .5rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  padding: 0;
+  margin-inline-end: .2rem;
+  rotate: 45deg;
+  transition: rotate var(--studio-motion-short) var(--studio-ease);
+}
+.docks-support details[open] > summary .docks-support-chevron { rotate: 225deg; }
+.docks-support-answer { padding: 0 .75rem .8rem; }
+.docks-support .docks-support-answer p { margin: .4rem 0 .6rem; font-size: .94rem; }
+.docks-support :is(.docks-support-answer, .docks-support-hero) .studio-text-link { display: inline-flex; align-items: center; min-height: 44px; }
+.docks-support-intake-intro .docks-support-privacy { border-inline-start: 2px solid var(--studio-accent); padding-inline-start: .75rem; margin-block-start: 1.1rem; font-size: .9rem; }
+.docks-support-form { border: 1px solid var(--studio-line); border-radius: clamp(14px, 2vw, 24px); background: var(--studio-bg); padding: clamp(14px, 3.2vw, 36px); overflow-wrap: anywhere; }
+.docks-support-form .field-input { font-size: 1rem; }
+.docks-support-form .field-label { font-size: .88rem; }
+.docks-support-form .enquiry-form details { margin-block: 1rem; }
+.docks-support-form .enquiry-detail > textarea { display: block; }
+.docks-support-form .enquiry-complete h2, .docks-support-form .enquiry-review h2 { font-size: clamp(1.45rem, 3.5vw, 2.45rem); }
+.docks-support-form .enquiry-review { border: 0; padding-block-start: 0; }
+.docks-support-form .enquiry-actions { gap: 1rem; }
+.docks-support-form :is(.enquiry-actions, .enquiry-review) button { min-height: 44px; }
+.docks-support-form .enquiry-actions + .enquiry-note { margin-block-end: 0; }
+.docks-support-form input::file-selector-button {
+  cursor: pointer;
+  min-height: 44px;
+  border: 1px solid var(--studio-control-line);
+  border-radius: .65rem;
+  background: var(--studio-raised);
+  color: var(--studio-text);
+  padding: .45rem .7rem;
+  margin-inline-end: .65rem;
+}
+.docks-support-form input::file-selector-button:hover { border-color: var(--studio-accent); }
+@media (max-width: 780px) {
+  .docks-support-help, .docks-support-intake { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .docks-support :is(summary, .docks-support-chevron) { transition: none; }
+}

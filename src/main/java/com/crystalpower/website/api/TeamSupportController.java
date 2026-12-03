@@ -1,5 +1,6 @@
 package com.crystalpower.website.api;
 
+import com.crystalpower.website.service.ApprovedAttachmentEmailService;
 import com.crystalpower.website.service.SupportRequestService;
 import com.crystalpower.website.service.SupportReplyEmailService;
 import jakarta.validation.Valid;
@@ -12,6 +13,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.validation.annotation.Validated;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 import java.util.Map;
 
@@ -24,7 +26,20 @@ public class TeamSupportController {
     public record Reply(@NotNull UUID submissionKey, @NotNull @Pattern(regexp="INTERNAL|CLIENT") String kind, @NotBlank @Size(max=4000) String body) {}
     private final SupportRequestService requests;
     private final SupportReplyEmailService replies;
-    public TeamSupportController(SupportRequestService requests, SupportReplyEmailService replies) { this.requests = requests; this.replies = replies; }
+    private final ApprovedAttachmentEmailService attachmentEmails;
+    public TeamSupportController(SupportRequestService requests, SupportReplyEmailService replies, ApprovedAttachmentEmailService attachmentEmails) {
+        this.requests = requests;
+        this.replies = replies;
+        this.attachmentEmails = attachmentEmails;
+    }
+
+    public record AttachmentEmail(@NotEmpty @Size(max = 5) List<@NotNull UUID> files) {}
+
+    @PostMapping("/requests/{id}/attachments/email")
+    public ApprovedAttachmentEmailService.Outcome emailAttachments(Authentication authentication, @PathVariable UUID id,
+                                                                  @Valid @RequestBody AttachmentEmail input) {
+        return attachmentEmails.send(authentication, id, input.files());
+    }
     @GetMapping("/requests") public Object list(Authentication authentication, @RequestParam(required=false) @Pattern(regexp="NEW|REVIEWING|QUOTED|IN_PROGRESS|WAITING_CLIENT|COMPLETED|CLOSED") String state, @RequestParam(required=false) UUID before) { return requests.list(authentication, state, before); }
     @GetMapping("/assignees") public Object assignees(Authentication authentication) { return requests.assignees(authentication); }
     @GetMapping("/requests/page") public Object page(Authentication auth,@RequestParam(required=false) @Pattern(regexp="NEW|REVIEWING|QUOTED|IN_PROGRESS|WAITING_CLIENT|COMPLETED|CLOSED") String state,@RequestParam(required=false) UUID before) { return requests.requestPage(auth,state,before); }

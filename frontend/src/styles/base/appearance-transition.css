@@ -1,0 +1,116 @@
+@property --appearance-aperture {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --appearance-base {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #090e19;
+}
+@property --appearance-accent {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #b9acff;
+}
+
+.appearance-transition {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(14px, 4vw, 40px);
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  background: transparent;
+}
+.appearance-transition[open] { display: grid; place-items: center; }
+.appearance-transition::backdrop { background: transparent; }
+
+.appearance-veil {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  --appearance-aperture: 0px;
+  --appearance-base: var(--studio-bg);
+  --appearance-accent: var(--studio-accent);
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--appearance-accent) 22%, transparent), transparent 65%),
+              color-mix(in srgb, var(--appearance-base) 68%, transparent);
+  backdrop-filter: blur(16px) saturate(.78);
+  opacity: 1;
+  transition: --appearance-aperture var(--appearance-cover) cubic-bezier(.22,.65,.22,1),
+    --appearance-base var(--appearance-wait) ease-in-out, --appearance-accent var(--appearance-wait) ease-in-out,
+    opacity var(--appearance-cover) ease;
+}
+.appearance-transition:is([data-phase="entering"], [data-phase="revealing"]) .appearance-veil {
+  --appearance-aperture: 150vmax;
+  opacity: 0;
+}
+.appearance-transition[data-phase="revealing"] .appearance-veil {
+  transition-duration: var(--appearance-reveal), var(--appearance-wait), var(--appearance-wait), var(--appearance-reveal);
+}
+@supports (mask-image: radial-gradient(circle, transparent 5px, black 10px)) {
+  .appearance-transition:is([data-phase="entering"], [data-phase="revealing"]) .appearance-veil { opacity: 1; }
+  .appearance-veil {
+    mask-image: radial-gradient(circle at 50% 50%, transparent max(0px, calc(var(--appearance-aperture) - 20px)), black var(--appearance-aperture));
+  }
+}
+
+.appearance-transition-panel {
+  position: relative;
+  width: min(100%, 350px);
+  box-sizing: border-box;
+  padding: clamp(20px, 6vw, 32px);
+  border: 1px solid var(--studio-control-line);
+  border-radius: 20px;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+  text-align: center;
+  box-shadow: 0 24px 60px #0005;
+  animation: appearance-arrive 480ms cubic-bezier(.19,.85,.25,1.12) both;
+  transition: background-color 340ms ease, color 340ms ease, border-color 340ms ease;
+}
+.appearance-transition-panel h2 { margin: 0; font-size: clamp(1.35rem, 6vw, 1.7rem); line-height: 1.22; }
+.appearance-transition-panel p { margin: .4rem 0 1rem; color: var(--studio-muted); }
+.appearance-swatch { display: grid; grid-template-columns: 2fr 1fr 1fr; height: 38px; border: 1px solid var(--studio-control-line); border-radius: 10px; overflow: hidden; }
+.appearance-swatch span { background: var(--studio-raised); transition: background-color 340ms ease; }
+.appearance-swatch span:nth-child(2) { background: var(--studio-accent); }
+.appearance-swatch span:nth-child(3) { background: var(--studio-signal); }
+.appearance-progress { height: 4px; border-radius: 999px; margin-block: 16px; overflow: hidden; background: var(--studio-line); }
+.appearance-progress span { display: block; height: 100%; background: var(--studio-accent); transform-origin: left; transform: scaleX(0); }
+.appearance-transition[data-phase="waiting"] .appearance-progress span { animation: appearance-progress var(--appearance-wait) linear both; }
+.appearance-transition[data-phase="revealing"] .appearance-progress span { transform: scaleX(1); }
+.appearance-transition-panel button {
+  min-height: 44px;
+  min-width: 115px;
+  padding: 6px 16px;
+  border: 1px solid var(--studio-control-line);
+  border-radius: 999px;
+  color: var(--studio-text);
+  background: var(--studio-raised);
+  font: inherit;
+  cursor: pointer;
+}
+.appearance-transition-panel button:hover { border-color: var(--studio-accent); }
+.appearance-transition-panel button:focus-visible { outline: 2px solid var(--studio-focus); outline-offset: 4px; }
+.appearance-transition-panel button[aria-disabled="true"] { cursor: default; opacity: .78; }
+
+.appearance-transition[data-reduced="true"] :is(.appearance-veil, .appearance-transition-panel, .appearance-swatch span, .appearance-progress span) {
+  animation: none;
+  transition: none;
+}
+.appearance-transition[data-reduced="true"] .appearance-veil { backdrop-filter: none; }
+.appearance-transition[data-reduced="true"] .appearance-progress span { transform: scaleX(.65); }
+@media (forced-colors: active) {
+  .appearance-transition-panel { background: Canvas; border-color: CanvasText; color: CanvasText; }
+}
+@keyframes appearance-arrive {
+  from { opacity: 0; transform: translateY(-34px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes appearance-progress { to { transform: scaleX(1); } }

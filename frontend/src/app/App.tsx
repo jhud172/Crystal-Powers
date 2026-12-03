@@ -20,7 +20,7 @@ const ClientEntry = lazy(() => import("../features/client/ClientEntry"));
 const DocksReports = lazy(() => import("../routes/DocksReports"));
 const DocksTerms = lazy(() => import("../routes/DocksTerms"));
 const Docks = lazy(() => import("../routes/Docks"));
-const DocksSupport = lazy(() => import("../routes/Docks").then(module => ({ default: module.DocksSupport })));
+const DocksSupport = lazy(() => import("../routes/DocksSupport"));
 
 export default function App() {
   const location = useLocation();

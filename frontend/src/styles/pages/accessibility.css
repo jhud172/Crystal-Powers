@@ -27,27 +27,10 @@
 .access-support > p:not(.studio-eyebrow) { max-width: 700px; color: var(--studio-muted); }
 .access-support .studio-button { margin-top: 28px; }
 .access-support .access-review-note { font-size: 13px; margin-top: 32px; }
-.studio-footer { border-top: 1px solid var(--studio-line); padding-top: var(--studio-space-section); }
-.studio-footer-top { display: grid; grid-template-columns: 1fr 1.1fr 1fr; align-items: start; gap: clamp(25px, 4vw, 75px); padding-bottom: var(--studio-space-section); }
-.studio-footer-identity > p { max-width: 300px; color: var(--studio-muted); font-size: 13px; margin-top: 28px; }
-.studio-footer-conversation h2 { font-size: clamp(35px, 4.2vw, 66px); letter-spacing: .015em; line-height: 1.2; margin: 20px 0 26px; }
-.studio-footer-top nav { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 25px; }
-.studio-footer-top nav a { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding-block: 10px; border-bottom: 1px solid var(--studio-line); font-size: 13px; }
-.studio-footer-top nav a span { color: var(--studio-muted); }
-.studio-footer-top nav a[aria-current="page"] { color: var(--studio-accent); border-bottom-color: var(--studio-accent); }
-.studio-footer-top nav a:hover { color: var(--studio-accent); }
-.studio-footer-bottom { font-size: 12px; flex-wrap: wrap; }
-.studio-footer-signature { font-size: 9px; letter-spacing: .16em; }
-@media (max-width: 1024px) {
-  .studio-footer-top { grid-template-columns: 1fr 1fr; }
-  .studio-footer-top nav { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); }
-}
 @media (max-width: 760px) {
   .access-views, .access-keyboard { grid-template-columns: 1fr; }
   .access-guide > section { padding-block: 50px; }
   .access-heading { padding-block: 50px; }
-  .studio-footer-top { grid-template-columns: 1fr; }
-  .studio-footer-top nav { grid-template-columns: 1fr 1fr; }
 }
 
 .liquid-access .access-heading h1 { font-weight: 400; }
@@ -55,5 +38,4 @@
 .studio-shell:not(.owner-shell) .studio-header-contact { padding: 12px 22px; background: var(--studio-text); color: var(--studio-bg); border-radius: var(--studio-action-radius); }
 .studio-shell:not(.owner-shell) .studio-appearance-panel { border-radius: 18px; }
 .studio-shell .studio-mobile-menu { max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; }
-.studio-shell:not(.owner-shell) .studio-footer-conversation h2 { font-weight: 400; }
 @media (max-width: 420px) { .studio-shell:not(.owner-shell) .studio-header-contact { padding: 0; } }

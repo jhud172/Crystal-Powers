@@ -1,9 +1,11 @@
+import { AppearanceTransition } from "./AppearanceTransition";
+import { useAppearanceTransition } from "./useAppearanceTransition";
 import { Companion } from "../features/companion/Companion";
 import { BrandIdentity } from "../features/experience/BrandIdentity";
-import { PrivacyLink } from "../features/privacy/PrivacyPublication";
+import { SiteFooter } from "./SiteFooter";
 import { createContext, PropsWithChildren, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigationType } from "react-router-dom";
-import { defaultTheme, getThemeAssets, isThemeId, navItems, ThemeAssets, ThemeId, themes } from "../data/site";
+import { appearanceOptions, defaultTheme, getThemeAssets, isThemeId, navItems, ThemeAssets, ThemeId, themes } from "../data/site";
 import { MotionScope } from "../features/experience/MotionScope";
 import { ExperienceProvider } from "../features/experience/ExperienceContext";
 import { useEffectsPreference } from "../hooks/useEffectsPreference";
@@ -34,15 +36,17 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
   const { reduceEffects, setReduceEffects, renderQuality, setRenderQuality } = useEffectsPreference();
   const tabletScreen = useMediaQuery(THREE_D_SCREEN_QUERY);
   const navigationType = useNavigationType();
-  const [theme, setTheme] = useState<ThemeId>(initialTheme);
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const { theme, savedTheme, change, setTheme, cancel } = useAppearanceTransition(initialTheme, reduceEffects || reducedMotion);
   const [menuOpen, setMenuOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const appearanceButton = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
+  const header = useRef<HTMLElement>(null);
   const previousPath = useRef<string | null>(null);
   const light = ["clean", "fresh", "summer-vibes"].includes(theme);
-  const value = useMemo(() => ({ theme, setTheme, assets: getThemeAssets(theme) }), [theme]);
+  const value = useMemo(() => ({ theme, setTheme, assets: getThemeAssets(theme) }), [theme, setTheme]);
 
   useLayoutEffect(() => {
     // Commit related foreground/background roles together. Hover transitions
@@ -51,11 +55,13 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
     document.body.dataset.theme = theme;
     document.body.classList.add("theme-ready");
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themes.find(item => item.id === theme)!.color);
-    document.cookie = `crystal_theme=${encodeURIComponent(theme)}; Max-Age=31536000; Path=/; SameSite=Lax`;
     let settledFrame = 0;
     const firstFrame = requestAnimationFrame(() => { settledFrame = requestAnimationFrame(() => document.body.classList.remove("theme-changing")); });
     return () => { cancelAnimationFrame(firstFrame); cancelAnimationFrame(settledFrame); document.body.classList.remove("theme-changing"); };
   }, [theme, light]);
+  useEffect(() => {
+    document.cookie = `crystal_theme=${encodeURIComponent(savedTheme)}; Max-Age=31536000; Path=/; SameSite=Lax`;
+  }, [savedTheme]);
   useEffect(() => {
     // Query-only builder/history changes own their field and heading focus.
     // A POP/PUSH change alone must not move it to the shared main element.
@@ -68,16 +74,53 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
     main.current?.focus({ preventScroll: true });
   }, [location.pathname, navigationType]);
   useEffect(() => {
+    const target = header.current;
+    if (!target || owner || reducedMotion || reduceEffects) return;
+    let lastTop = -1;
+    let frame = 0;
+
+    function update(force = false) {
+      const page = document.scrollingElement;
+      if (!page) return;
+      // Tab changes can resize the document while the reader stays in place.
+      const top = page.scrollTop;
+      if (!force && top === lastTop) return;
+      lastTop = top;
+      const range = page.scrollHeight - page.clientHeight;
+      const progress = range > 0 ? Math.max(0, Math.min(1, top / range)) : 0;
+      target?.style.setProperty("--studio-reading-progress", String(progress));
+    }
+
+    function onScroll() {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; update(); });
+    }
+
+    const refresh = () => update(true);
+    refresh();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", refresh);
+      window.removeEventListener("pageshow", refresh);
+      target.style.removeProperty("--studio-reading-progress");
+    };
+  }, [location.pathname, owner, reducedMotion, reduceEffects]);
+
+  useEffect(() => {
     function escape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || change) return;
       if (menuOpen) { setMenuOpen(false); menuButton.current?.focus(); }
       if (appearanceOpen) { setAppearanceOpen(false); appearanceButton.current?.focus(); }
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [menuOpen, appearanceOpen]);
+  }, [menuOpen, appearanceOpen, change]);
   useEffect(() => {
-    if (!menuOpen && !appearanceOpen) return;
+    if (change || (!menuOpen && !appearanceOpen)) return;
     const outside = (event: PointerEvent) => {
       if (!(event.target instanceof Node)) return;
       if (appearanceOpen && !document.getElementById("appearance-panel")?.contains(event.target) && !appearanceButton.current?.contains(event.target)) setAppearanceOpen(false);
@@ -85,21 +128,22 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
     };
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
-  }, [menuOpen, appearanceOpen]);
+  }, [menuOpen, appearanceOpen, change]);
 
   return <SiteThemeContext.Provider value={value}><ExperienceProvider reduceEffects={reduceEffects} renderQuality={renderQuality}>
     <RouteMetadata />
     <MotionScope animateRoutes={!owner} className={`studio-shell${owner ? " owner-shell" : ""}`} data-route={owner ? "workspace" : location.pathname === "/" ? "home" : location.pathname.split("/")[1]} data-appearance={light ? "light" : "dark"} data-reduced-effects={reduceEffects}>
       <a className="studio-skip" href="#main-content">Skip to content</a>
-      <header id="studio-top" tabIndex={-1} className="studio-header">
+      <header ref={header} id="studio-top" tabIndex={-1} className="studio-header">
         {owner ? <NavLink to={location.pathname === "/team" || location.pathname.startsWith("/team/") ? "/team" : location.pathname === "/client" || location.pathname.startsWith("/client/") ? "/client" : location.pathname.startsWith("/account/") || location.pathname.startsWith("/docks/") ? "/account/dashboard" : "/admin"} className="studio-brand" aria-label={owner ? "Crystal Powers private workspace" : "Crystal Powers home"}><img draggable={false} className="brand-private-emblem" src="/branding/crystal-powers-liquid-mark.svg" alt="" width={26} height={40} /><span>CRYSTAL<br />POWERS</span></NavLink> : <BrandIdentity />}
         {owner ? <p className="owner-workspace-label">Private workspace</p> : <nav className="studio-desktop-nav" aria-label="Primary navigation">{navItems.map(item => <NavLink key={item.href} to={item.href} end={item.href === "/"}>{item.label}</NavLink>)}</nav>}
         <div className="studio-header-actions">
+          {owner && !location.pathname.startsWith("/account/") && <NavLink to="/account/dashboard" className="owner-public-link">Dashboard</NavLink>}
           <div className="studio-appearance">
             <button ref={appearanceButton} type="button" className="studio-icon-button" aria-label="Choose appearance" aria-expanded={appearanceOpen} aria-controls="appearance-panel" onClick={() => { setMenuOpen(false); setAppearanceOpen(open => !open); }}><span aria-hidden="true">{light ? "◐" : "◑"}</span></button>
             {appearanceOpen && <div id="appearance-panel" className="studio-appearance-panel" role="region" aria-label="Appearance settings">
               <div className="studio-appearance-heading"><p>Make yourself at home.</p><button type="button" className="studio-appearance-close" aria-label="Close appearance" onClick={() => { setAppearanceOpen(false); appearanceButton.current?.focus(); }}><span aria-hidden="true">×</span></button></div>
-              {([{ id: "futuristic", label: "Dark" }, { id: "clean", label: "Light" }, { id: "classic", label: "Warm dark" }, { id: "fresh", label: "Fresh light" }, { id: "summer-vibes", label: "Warm light" }] as const).map((option) => <button type="button" key={option.id} aria-pressed={theme === option.id} onClick={() => setTheme(option.id)}>{option.label}<span aria-hidden="true">{theme === option.id ? "●" : "○"}</span></button>)}
+              {appearanceOptions.map((option) => <button type="button" key={option.id} aria-pressed={theme === option.id} onClick={() => setTheme(option.id)}>{option.label}<span aria-hidden="true">{theme === option.id ? "●" : "○"}</span></button>)}
               <label className="studio-effects-choice"><input type="checkbox" checked={reduceEffects} onChange={event => setReduceEffects(event.target.checked)} aria-describedby="effects-description" /><span className="studio-choice-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3 8 3 3 7-7" /></svg></span><span>Reduce effects</span></label>
               <p id="effects-description">Use still artwork and turn off decorative motion and 3D.</p>
               {tabletScreen && <AppearanceQuality value={renderQuality} onChange={setRenderQuality} disabled={reduceEffects} />}
@@ -111,11 +155,9 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
         {menuOpen && <nav id="studio-mobile-menu" className="studio-mobile-menu" aria-label="Mobile navigation"><div className="studio-menu-intro"><p>FIND YOUR NEXT CHAPTER</p><span>Explore Crystal Powers.</span></div>{navItems.map((item, index) => <NavLink key={item.href} to={item.href} end={item.href === "/"}><span className="studio-index">0{index + 1}</span><span className="studio-menu-link-copy"><span>{item.label}</span><small>{({"/":"Ideas, projects and the interactive Prism Gate", "/portfolio":"Selected projects and the thinking behind them", "/services":"Websites, apps and bespoke systems", "/about":"Meet James and explore the process", "/support":"Help, changes and aftercare", "/contact":"Tell me what you have in mind"} as Record<string,string>)[item.href]}</small></span><span className="studio-menu-link-arrow" aria-hidden="true">↗</span></NavLink>)}</nav>}
       </header>
       <main ref={main} tabIndex={-1} id="main-content" className="studio-main">{children}</main>
-      {owner ? <footer className="owner-footer"><p>Crystal Powers / Private workspace</p><p>Your projects and conversations, together.</p></footer> : <footer className="studio-footer">
-        <div className="studio-footer-top"><div className="studio-footer-identity"><BrandIdentity footer /><p>Websites, apps and bespoke systems.<br />Designed and developed by James.</p></div><div className="studio-footer-conversation"><p className="studio-eyebrow">AN IDEA / A NEW CHAPTER</p><h2>Let’s make<br />it work.</h2><NavLink to="/contact" className="studio-text-link">Start a conversation <span aria-hidden="true">↗</span></NavLink></div><nav aria-label="Footer navigation">{navItems.map(item => <NavLink key={item.href} to={item.href} end={item.href === "/"}>{item.label}<span aria-hidden="true">↗</span></NavLink>)}<NavLink to="/projects/docks">Crystal Docks<span aria-hidden="true">↗</span></NavLink><NavLink to="/account/dashboard">Product sign-in<span aria-hidden="true">↗</span></NavLink><PrivacyLink arrow/><NavLink to="/accessibility">Accessibility<span aria-hidden="true">↗</span></NavLink><NavLink to="/client">Client workspace<span aria-hidden="true">↗</span></NavLink><NavLink to="/team">Team sign-in<span aria-hidden="true">↗</span></NavLink></nav></div>
-        <div className="studio-footer-bottom"><p>© {new Date().getFullYear()} Crystal Powers</p><p>Independent studio. Direct collaboration.</p><a className="studio-text-link" href="#studio-top">Back to top <span aria-hidden="true">↑</span></a></div>
-      </footer>}
+      <SiteFooter privateWorkspace={owner} />
       {!owner && /^\/(?:|about|services|support|contact|portfolio(?:\/[^/]+)?)$/.test(location.pathname) && <Companion />}
     </MotionScope>
+    {change && <AppearanceTransition change={change} reduced={reduceEffects || reducedMotion} onCancel={cancel} />}
   </ExperienceProvider></SiteThemeContext.Provider>;
 }

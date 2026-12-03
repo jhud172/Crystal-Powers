@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -353,15 +354,88 @@ class DocksCustomerJourneyTests {
         http.perform(get("/api/client/projects/page").session(session)).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void onboardingAnswersFollowTheAccountAndRejectStaleWrites() throws Exception {
+        var path = DOCKS + "/onboarding";
+        var email = "onboarding-" + UUID.randomUUID() + "@example.invalid";
+        String first = signIn(false, email);
+        database.update("UPDATE docks_email_rate SET sent_at = ? WHERE bucket = ?",
+                OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(3), org.apache.commons.codec.digest.DigestUtils.sha256Hex(email));
+        String second = signIn(false, email);
+        String other = signIn();
+        var initial = Map.of("revision", 0, "role", "Gaming", "focus", "Something else", "customFocus", "  Track stutters  ");
+
+        http.perform(get(path)).andExpect(status().isUnauthorized());
+        http.perform(body(put(path), initial)).andExpect(status().isUnauthorized());
+        http.perform(get(path).session(owner)).andExpect(status().isUnauthorized());
+        asCustomer(get(path), first).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(0));
+        asCustomer(body(put(path), initial), first).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.revision").value(1)).andExpect(jsonPath("$.answers.customFocus").value("Track stutters"));
+        asCustomer(get(path), second).andExpect(status().isOk()).andExpect(jsonPath("$.answers.role").value("Gaming"));
+        asCustomer(get(path), other).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(0))
+                .andExpect(jsonPath("$.answers.customFocus").isEmpty());
+        asCustomer(body(put(path), initial), first).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
+        asCustomer(body(put(path), Map.of("revision", 0, "role", "Study and everyday work")), second)
+                .andExpect(status().isConflict());
+        asCustomer(body(put(path), Map.of("revision", 1, "customFocus", "x".repeat(161))), second)
+                .andExpect(status().isBadRequest());
+        asCustomer(body(put(path), Map.of("revision", 1, "role", "Leave unanswered", "focus", "Something else")), second)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.answers.role").isEmpty()).andExpect(jsonPath("$.answers.focus").isEmpty());
+        asCustomer(get(path), first).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.answers.customFocus").isEmpty());
+        asCustomer(post(DOCKS + "/auth/sign-out"), first).andExpect(status().isNoContent());
+        asCustomer(get(path), first).andExpect(status().isUnauthorized());
+    }
+
     private String signIn() throws Exception {
         return signIn(false);
     }
 
     private String signIn(boolean browser) throws Exception {
-        var email = "pilot-" + UUID.randomUUID() + "@example.invalid";
+        return signIn(browser, "pilot-" + UUID.randomUUID() + "@example.invalid");
+    }
+
+    @Test
+    void featurePoliciesAreOwnerControlledAndSpecificToOnePackageVersion() throws Exception {
+        var packageVersion = "42.1.0.0";
+        var admin = "/api/admin/docks/feature-policy/" + packageVersion;
+        var feed = DOCKS + "/releases/windows-x64/" + packageVersion + "/features";
+        http.perform(get(admin)).andExpect(status().isUnauthorized());
+        var initial = response(http.perform(get(feed)).andExpect(status().isOk()));
+        assertEquals(0, initial.get("revision").asInt());
+        assertEquals(78, initial.get("features").size());
+        var changes = new java.util.ArrayList<Map<String, Object>>();
+        var experimentalIds = new java.util.HashSet<Integer>();
+        for (var row : initial.get("features")) {
+            int id = row.get("id").asInt();
+            assertTrue(row.get("enabled").asBoolean());
+            if (row.get("experimental").asBoolean()) experimentalIds.add(id);
+            changes.add(Map.of("id", id, "enabled", id != 48, "experimental", id == 1 || experimentalIds.contains(id)));
+        }
+        assertEquals(java.util.Set.of(26, 39, 40, 47, 48, 64, 69, 71, 72), experimentalIds);
+        var change = Map.of("revision", 0, "features", changes);
+        http.perform(body(put(admin).with(csrf()), change)).andExpect(status().isUnauthorized());
+        http.perform(body(put(admin).session(owner), change)).andExpect(status().isForbidden());
+        http.perform(body(asOwner(put(admin)), Map.of("revision", 0, "features", changes.subList(1, 78))))
+                .andExpect(status().isBadRequest());
+        http.perform(body(asOwner(put(admin)), change)).andExpect(status().isOk());
+        http.perform(body(asOwner(put(admin)), change)).andExpect(status().isConflict());
+        http.perform(get(feed)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(1))
+                .andExpect(jsonPath("$.features[0].experimental").value(true))
+                .andExpect(jsonPath("$.features[47].enabled").value(false))
+                .andExpect(jsonPath("$.features[47].experimental").value(true));
+        http.perform(get(DOCKS + "/releases/windows-x64/42.2.0.0/features"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(0))
+                .andExpect(jsonPath("$.features[47].enabled").value(true));
+    }
+
+    private String signIn(boolean browser, String email) throws Exception {
         delivered.set(null);
         http.perform(body(post(DOCKS + "/auth/email/request"), Map.of("email", email))).andExpect(status().isAccepted());
-        var match = Pattern.compile("<strong>([0-9]{9})</strong>").matcher(delivered.get().html());
+        var match = Pattern.compile("<strong>([0-9]{3}-[0-9]{3}-[0-9]{3})</strong>").matcher(delivered.get().html());
         assertTrue(match.find(), "The captured fixture email contains a sign-in code");
         var exchange = DOCKS + "/auth/email/exchange";
         http.perform(body(post(exchange), Map.of("code", "01234567", "email", email)))
@@ -370,6 +444,10 @@ class DocksCustomerJourneyTests {
                 .andExpect(status().isBadRequest());
         var code = Map.of("code", match.group(1), "email", email);
         var action = post(browser ? DOCKS + "/auth/browser/exchange" : exchange).with(csrf());
+        for (String malformed : List.of("123/456/789", "123-45A-789", "12-3456-789")) {
+            var invalid = post(browser ? DOCKS + "/auth/browser/exchange" : exchange).with(csrf());
+            http.perform(body(invalid, Map.of("code", malformed, "email", email))).andExpect(status().isBadRequest());
+        }
         String token = response(http.perform(body(action, code)).andExpect(status().isOk())).get("accessToken").asText();
         http.perform(body(post(exchange), code)).andExpect(status().isUnauthorized());
         return token;

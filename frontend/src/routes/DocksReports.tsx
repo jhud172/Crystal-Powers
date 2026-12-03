@@ -1,9 +1,12 @@
+import { CopyButton } from "../components/CopyButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { DashboardNavigation, DashboardProductView } from "../features/account/ProductDashboard";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { dashboardStart, DashboardAccount, DashboardEntryLinks, DashboardNavigation, DashboardOverview, DashboardWorkspaceBilling, hasWorkspaceBilling, type DashboardArea } from "../features/account/ProductDashboard";
+import { signOutWorkspace, useWorkspaceAccess, workspaceRole } from "../features/account/useWorkspaceAccess";
 import { api } from "../features/portfolio/projectApi";
-import { PrivacyLink } from "../features/privacy/PrivacyPublication";
+import { ProductSignIn, type SignInMethods } from "../features/account/ProductSignIn";
+import { DocksConfirm, DocksWorkspaceNav, type DocksConfirmation, type DocksView } from "../features/account/DocksWorkspace";
 import "../styles/pages/product-dashboard.css";
 
 type Summary = { deviceId: string; deviceLabel: string; checkedAt: string; cpuPercent: number | null; memoryPercent: number | null };
@@ -18,8 +21,8 @@ const planLabels = {
 type Plan = keyof typeof planLabels;
 const pounds = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 type Subscription = { plan: Plan; state: string; paidUntilEpoch: number | null };
-type SessionResponse = { accessToken: string; expiresAt: string };
-type Session = { accessToken: string; expiresAt: number; pending: AbortController };
+type SessionResponse = { accessToken: string; expiresAt: string; accountId?: string };
+type Session = { accessToken: string; expiresAt: number; pending: AbortController; preferenceKey?: string };
 type AccountRequest = <T>(path: string, method?: string, value?: unknown) => Promise<T>;
 
 class SessionEnded extends Error {}
@@ -47,17 +50,22 @@ async function request<T>(path: string, method = "GET", value?: unknown, token?:
 }
 
 export default function DocksReports() {
-  const dashboardPath = useLocation().pathname.replace(/\/+$/, "");
-  const isDashboard = dashboardPath.startsWith("/account/dashboard");
-  const product = dashboardPath === "/account/dashboard" ? "powers"
-    : dashboardPath === "/account/dashboard/hub" ? "hub" : "docks";
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [requested, setRequested] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { product: name } = useParams();
+  const area: DashboardArea = name === "docks" || name === "billing" || name === "account" || name === "hub" ? name : "powers";
+  const workspace = useWorkspaceAccess();
+  const requestedView = new URLSearchParams(location.search).get("view");
+  const docksView: DocksView = area === "billing" ? "billing" : requestedView === "reports" || requestedView === "support" ? requestedView : "devices";
   const [session, setSession] = useState<Session | null>(null);
   const activeSession = useRef<Session | null>(null);
   const [view, setView] = useState<Reports | null>(null);
   const [devices, setDevices] = useState<EnrolledDevice[] | null>(null);
+  const [deviceLoad, setDeviceLoad] = useState<"loading" | "ready" | "failed">("loading");
+  const [deviceRefresh, setDeviceRefresh] = useState(0);
+  const [reportLoad, setReportLoad] = useState<"loading" | "ready" | "failed">("loading");
+  const [confirmation, setConfirmation] = useState<DocksConfirmation | null>(null);
+  useEffect(() => setConfirmation(null), [location.pathname, location.search]);
   const [supportRevision, setSupportRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -65,7 +73,8 @@ export default function DocksReports() {
   const reportsHeading = useRef<HTMLHeadingElement>(null);
   const devicesHeading = useRef<HTMLHeadingElement>(null);
   const pageHeading = useRef<HTMLHeadingElement>(null);
-  const [signInMethods, setSignInMethods] = useState<{ email: boolean; google: boolean } | null>(null);
+  const [signInMethods, setSignInMethods] = useState<SignInMethods | null>(null);
+  const [signInCheck, setSignInCheck] = useState(0);
   const googleEnabled = signInMethods?.google === true;
   const [desktopCode, setDesktopCode] = useState("");
   const handledGoogle = useRef(false);
@@ -85,17 +94,17 @@ export default function DocksReports() {
     setDesktopCode("");
     setView(null);
     setDevices(null);
+    setDeviceLoad("loading");
+    setReportLoad("loading");
+    setConfirmation(null);
     setSupportRevision(0);
-    setRequested(false);
-    setEmail("");
-    setCode("");
   }, []);
 
   const expireSession = useCallback((current: Session) => {
     if (activeSession.current !== current) return;
     clearSession();
     setNotice("");
-    setError("Your Crystal Docks session ended. Sign in again to view your reports.");
+    setError("Your Crystal Powers session ended. Sign in again to open your products.");
     pageHeading.current?.focus();
   }, [clearSession]);
 
@@ -120,11 +129,17 @@ export default function DocksReports() {
   const openSession = useCallback(async (response: SessionResponse) => {
     const expiresAt = Date.parse(response?.expiresAt);
     if (!response?.accessToken || !Number.isFinite(expiresAt) || expiresAt <= Date.now())
-      throw new Error("Crystal Docks did not return a valid sign-in session.");
-    const current = { accessToken: response.accessToken, expiresAt, pending: new AbortController() };
+      throw new Error("Crystal Powers did not return a valid sign-in session.");
+    const current = { accessToken: response.accessToken, expiresAt, pending: new AbortController(),
+      preferenceKey: typeof response.accountId === "string" && /^[0-9a-f-]{36}$/i.test(response.accountId) ? "product-" + response.accountId : undefined };
     activeSession.current = current;
     setSession(current);
-    setView(await requestForSession<Reports>(current, "reports"));
+    void requestForSession<Reports>(current, "reports").then(result => {
+      setView(result);
+      setReportLoad("ready");
+    }).catch(failure => {
+      if (!(failure instanceof SessionEnded)) setReportLoad("failed");
+    });
   }, [requestForSession]);
 
   useEffect(() => {
@@ -146,14 +161,24 @@ export default function DocksReports() {
   }, [expireSession, session]);
 
   useEffect(() => {
-    let mounted = true;
-    const available = (method: string) => request<{ enabled: boolean }>(`auth/${method}`)
-      .then(result => result?.enabled === true).catch(() => false);
-    void Promise.all([available("email"), available("google")]).then(([email, google]) => {
-      if (mounted) setSignInMethods({ email, google });
-    });
-    return () => { mounted = false; };
-  }, []);
+    const controller = new AbortController();
+    let current = true;
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    const check = async (method: string) => {
+      const result = await request<{ enabled: boolean }>("auth/" + method, "GET", undefined, undefined, false, controller.signal);
+      if (typeof result?.enabled !== "boolean") throw new Error("Invalid sign-in response.");
+      return result;
+    };
+    void Promise.allSettled([check("email"), check("google")]).then(([email, google]) => {
+      if (!current) return;
+      setSignInMethods({
+        email: email.status === "fulfilled" && email.value?.enabled === true,
+        google: google.status === "fulfilled" && google.value?.enabled === true,
+        checkFailed: email.status === "rejected" || google.status === "rejected"
+      });
+    }).finally(() => window.clearTimeout(timer));
+    return () => { current = false; controller.abort(); window.clearTimeout(timer); };
+  }, [signInCheck]);
 
   useEffect(() => {
     if (handledGoogle.current) return;
@@ -189,54 +214,56 @@ export default function DocksReports() {
     finally { setBusy(false); }
   }
 
-  function send(event: FormEvent) {
-    event.preventDefault();
-    void run(async () => {
-      await request("auth/email/request", "POST", { email });
-      setRequested(true);
-      setNotice("Check your inbox for a nine-digit Crystal Docks sign-in code. If it hasn’t arrived, wait at least two minutes after your last request before trying again.");
-    });
+  async function sendSignInCode(email: string, signal: AbortSignal) {
+    await request("auth/email/request", "POST", { email }, undefined, false, signal);
   }
 
-  function signIn(event: FormEvent) {
-    event.preventDefault();
-    void run(async () => {
-      const response = await api<SessionResponse>("/api/docks/auth/browser/exchange", {
-        method: "POST", body: JSON.stringify({ email: email.trim(), code: code.trim() }),
-      });
-      setCode("");
-      await openSession(response);
+  async function verifySignInCode(email: string, code: string, signal: AbortSignal) {
+    setError("");
+    setNotice("");
+    const response = await api<SessionResponse>("/api/docks/auth/browser/exchange", {
+      method: "POST", body: JSON.stringify({ email, code }), signal
     });
+    signal.throwIfAborted();
+    await openSession(response);
   }
 
   function signOut() {
-    if (!session) return;
     void run(async () => {
+      let failed = false;
+      const noteFailure = () => { failed = true; };
+      if (workspace.access) await signOutWorkspace(workspace.access).catch(noteFailure);
+      if (session) await request("auth/sign-out", "POST", undefined, session.accessToken).catch(noteFailure);
       clearSession();
-      try { await request("auth/sign-out", "POST", undefined, session.accessToken); }
-      catch { setNotice("Signed out of this page. The server session could not be revoked."); }
+      workspace.refresh();
+      if (failed) setNotice("One of your server sessions could not be confirmed as signed out.");
     });
   }
 
   function deleteAccount() {
-    if (!window.confirm("Permanently delete this Crystal Docks account and its uploaded data?")) return;
+    if (!window.confirm("Permanently delete your Crystal Powers product sign-in and uploaded Docks data? Any linked client workspace will be disconnected.")) return;
     void run(async () => {
       await accountRequest("account", "DELETE");
       clearSession();
-      setNotice("Your Crystal Docks account and uploaded data have been deleted.");
+      setNotice("Your product sign-in and uploaded Docks data have been deleted.");
     });
   }
 
-  function startGoogle() {
-    void run(async () => {
-      const result = await request<{ url: string }>("auth/google/start", "POST", undefined, undefined, true);
-      const destination = new URL(result.url);
-      if (destination.origin !== "https://accounts.google.com" || destination.pathname !== "/o/oauth2/v2/auth"
-          || destination.username || destination.password)
-        throw new Error("Crystal Docks could not verify the Google sign-in page.");
-      window.location.assign(destination.href);
-    });
+  async function startGoogle(signal: AbortSignal) {
+    const result = await request<{ url: string }>("auth/google/start", "POST", undefined, undefined, true, signal);
+    const destination = new URL(result.url);
+    if (destination.origin !== "https://accounts.google.com" || destination.pathname !== "/o/oauth2/v2/auth"
+        || destination.username || destination.password)
+      throw new Error("Crystal Powers could not verify the Google sign-in page.");
+    signal.throwIfAborted();
+    window.location.assign(destination.href);
   }
+
+  useEffect(() => {
+    if (!desktopCode) return;
+    const expiry = window.setTimeout(() => setDesktopCode(""), 120_000);
+    return () => window.clearTimeout(expiry);
+  }, [desktopCode]);
 
   function getDesktopCode() {
     void run(async () => {
@@ -248,7 +275,6 @@ export default function DocksReports() {
   }
 
   function disable() {
-    if (!window.confirm("Turn off report sharing and delete all of your uploaded reports?")) return;
     void run(async () => {
       await accountRequest("reports/preference", "PUT", { enabled: false });
       setView({ enabled: false, reports: [] });
@@ -257,7 +283,6 @@ export default function DocksReports() {
   }
 
   function clearReports() {
-    if (!window.confirm("Delete your uploaded device summaries and keep report sharing on?")) return;
     void run(async () => {
       await accountRequest("reports", "DELETE");
       setView(previous => previous && { ...previous, reports: [] });
@@ -266,7 +291,6 @@ export default function DocksReports() {
   }
 
   function removeSummary(report: Summary) {
-    if (!window.confirm("Delete this uploaded device summary? This also ends any current support access to your summaries.")) return;
     void run(async () => {
       const query = new URLSearchParams({ checkedAt: report.checkedAt });
       await accountRequest(`reports/devices/${encodeURIComponent(report.deviceId)}?${query}`, "DELETE");
@@ -279,16 +303,35 @@ export default function DocksReports() {
     });
   }
 
-  function refreshDevices() {
+  useEffect(() => {
+    if (!session || area !== "docks" || docksView !== "devices" || busy) return;
+    let current = true;
+    setDeviceLoad("loading");
+    void accountRequest<EnrolledDevice[]>("devices").then(result => {
+      if (!Array.isArray(result)) throw new Error("Unexpected device list.");
+      if (!current) return;
+      setDevices(result);
+      setDeviceLoad("ready");
+    }).catch(failure => {
+      if (current && !(failure instanceof SessionEnded)) setDeviceLoad("failed");
+    });
+    return () => { current = false; };
+  }, [session, area, docksView, busy, deviceRefresh, accountRequest]);
+
+  function refreshReports() {
+    if (busy) return;
+    setReportLoad("loading");
     void run(async () => {
-      const list = await accountRequest<EnrolledDevice[]>("devices");
-      if (!Array.isArray(list)) throw new Error("Crystal Docks could not load the enrolled devices.");
-      setDevices(list);
+      try {
+        setView(await accountRequest<Reports>("reports"));
+        setReportLoad("ready");
+      } catch (failure) {
+        if (!(failure instanceof SessionEnded)) setReportLoad("failed");
+      }
     });
   }
 
   function removeDevice(device: EnrolledDevice) {
-    if (!window.confirm(`Remove ${deviceName(device)} from your account? This frees any Premium place it uses and deletes its uploaded summary and diagnostic log. Saved checks stay on that computer.`)) return;
     void run(async () => {
       await accountRequest(`devices/${encodeURIComponent(device.id)}`, "DELETE");
       setDevices(previous => previous?.filter(item => item.id !== device.id) ?? null);
@@ -313,11 +356,40 @@ export default function DocksReports() {
     setNotice("Device summary download started.");
   }
 
-  return <section className="studio-section admin-studio product-dashboard" aria-labelledby="docks-reports-title" aria-busy={busy}>
-    <h1 id="docks-reports-title" ref={pageHeading} tabIndex={-1}>{isDashboard ? "Your product dashboard" : "Crystal Docks reports"}</h1>
-    {!isDashboard && <p>View the device summaries you shared from the Windows app. Each summary expires 30 days after its check.</p>}
-    {isDashboard && !session && <p>Sign in to open your dashboard and manage your Crystal Docks devices.</p>}
-    <p><Link to="/projects/docks">About Crystal Docks</Link>{" · "}<Link to="/docks/support">Get Crystal Docks support</Link></p>
+  useEffect(() => { if (session) pageHeading.current?.focus({ preventScroll: true }); }, [session]);
+
+  const preferenceKey = session?.preferenceKey ?? workspace.access?.preferenceKey;
+  const openedStart = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!preferenceKey) { openedStart.current = undefined; return; }
+    if (openedStart.current === preferenceKey) return;
+    openedStart.current = preferenceKey;
+    if (area !== "powers" || location.search || location.hash) return;
+    const start = dashboardStart(preferenceKey, Boolean(session), workspace.access);
+    if (start && start !== "/account/dashboard") void navigate(start, { replace: true });
+  }, [preferenceKey, area, location.search, location.hash, session, workspace.access, navigate]);
+
+  const access = workspace.access;
+  const signedIn = Boolean(session || access);
+  const workspaceBilling = hasWorkspaceBilling(access);
+  const productSignIn = !session && (!access || area === "docks" || area === "billing" && !workspaceBilling);
+  const privacy = session && <details>
+        <summary>Account privacy</summary>
+        <section className="admin-form" aria-label="Delete product sign-in">
+          <p>Delete your Crystal Powers product sign-in, enrolled devices and uploaded Docks data. This disconnects any client workspace. Client projects, saved checks on Windows and past billing records are kept.</p>
+          <p>To remove saved Windows checks too, use Clear saved checks in Advanced view before deleting your product sign-in.</p>
+          <p>Sign in again if your session is older than ten minutes. If you have a subscription, arrange cancellation in Stripe and wait for the paid period to end.</p>
+          <button className="admin-secondary" type="button" disabled={busy} onClick={deleteAccount}>Delete product sign-in</button>
+        </section>
+      </details>;
+
+  return <section className="studio-section admin-studio product-dashboard" data-signin={!signedIn} aria-labelledby="docks-reports-title" aria-busy={busy}>
+    <header className="product-dashboard-heading">
+      <h1 id="docks-reports-title" ref={pageHeading} tabIndex={-1}>{signedIn ? "Your Crystal Powers dashboard" : "Sign in to Crystal Powers"}</h1>
+      {signedIn && <p className="product-dashboard-role">{access ? workspaceRole(access) : "Member"}</p>}
+      {!signedIn && <p>{area === "docks" ? "Use your Crystal Powers account to manage Docks devices, reports and subscriptions." : "Open your products, workspaces and account settings."}</p>}
+    </header>
+    {workspace.unavailable && <p role="status">Some workspaces could not be checked. <button type="button" className="admin-secondary" onClick={workspace.refresh}>Check again</button></p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {checkoutReturn === "returned" && <p role="status">{session
@@ -326,93 +398,120 @@ export default function DocksReports() {
     {checkoutReturn === "cancelled" && <p role="status">You left Stripe checkout. {session
       ? "You can start again under Premium."
       : "Return to your original Crystal Docks tab or sign in here to choose a plan again."}</p>}
-    {session ? <>
-      <div className="product-dashboard-toolbar">
-        <DashboardNavigation product={product} />
-        <button className="admin-secondary" type="button" disabled={busy} onClick={signOut}>Sign out</button>
+    {signedIn && <div className="product-dashboard-toolbar">
+      <DashboardNavigation area={area} member={Boolean(session)} access={access} />
+      <button className="admin-secondary" type="button" disabled={busy} onClick={signOut}>Sign out</button>
+    </div>}
+    {signedIn && area === "powers" && <DashboardOverview token={session?.accessToken} access={access} />}
+    {signedIn && area === "account" && <DashboardAccount token={session?.accessToken} access={access} preferenceKey={preferenceKey}>{privacy}</DashboardAccount>}
+    {signedIn && area === "hub" && <section className="product-dashboard-panel">
+      <h2>CrystalHub</h2><p>CrystalHub isn’t connected to this dashboard.</p>
+      <Link to="/account/dashboard">Return to your dashboard</Link>
+    </section>}
+    {session && (area === "docks" || area === "billing") && <DocksWorkspaceNav active={docksView} />}
+    {area === "billing" && (session || workspaceBilling) && <section className="docks-workspace-panel">
+      <h2>Billing and subscriptions</h2>
+      <DashboardWorkspaceBilling access={access} />
+      {session && <>
+        <p>Manage your Crystal Docks Premium subscription and household access.</p>
+        <PremiumBilling accountRequest={accountRequest} onCheckout={checkoutReturn ? () => setCheckoutReturn(null) : undefined} />
+        <Household accountRequest={accountRequest} />
+      </>}
+    </section>}
+    {session && area === "docks" && docksView === "devices" && <section className="docks-workspace-panel" aria-labelledby="docks-devices-heading">
+      <div className="docks-workspace-heading">
+        <div><h2 id="docks-devices-heading" ref={devicesHeading} tabIndex={-1}>Your devices</h2>
+          <p>Manage the PCs connected to your Crystal Powers account.</p></div>
+        <button className="admin-secondary" type="button" disabled={busy || deviceLoad === "loading"} onClick={() => setDeviceRefresh(value => value + 1)}>Refresh devices</button>
       </div>
-      {product !== "docks" ? <DashboardProductView product={product} token={session.accessToken} /> : <>
-      {isDashboard && <div className="product-dashboard-intro">
-        <h2>Crystal Docks</h2>
-        <p>Manage the devices linked to your account and review the summaries you choose to share.</p>
-      </div>}
-      <button className="admin-secondary" type="button" disabled={busy} onClick={() => void run(async () => {
-        setView(await accountRequest<Reports>("reports"));
-      })}>Refresh reports</button>
-      {googleEnabled && <section className="admin-form" aria-label="Windows sign-in">
+      {deviceLoad === "loading" && <p role="status">Loading enrolled devices…</p>}
+      {deviceLoad === "failed" && <p role="alert">Couldn’t load your devices. Use Refresh devices to try again.</p>}
+      {deviceLoad === "ready" && devices?.length === 0 && <p className="docks-workspace-state">No PCs are enrolled. Open Crystal Docks on a Windows PC and sign in to connect it.</p>}
+      {devices && devices.length > 0 && <ul className="docks-workspace-list" aria-label="Enrolled devices">{devices.map(device => <li key={device.id}>
+        <div><h3>{device.label}</h3>
+          <p>Device reference <code>{device.installationId.slice(0, 8).toUpperCase()}</code></p>
+          <p>Enrolled <time dateTime={device.enrolledAt}>{new Date(device.enrolledAt).toLocaleDateString("en-GB")}</time></p></div>
+        <button className="admin-secondary" type="button" disabled={busy || deviceLoad !== "ready"}
+          aria-label={"Remove " + deviceName(device)} onClick={() => setConfirmation({
+            title: "Remove " + device.label + "?",
+            text: "This frees any Premium place it uses and deletes its uploaded summary and log. Saved checks stay on the PC.",
+            label: "Remove device", action: () => removeDevice(device)
+          })}>Remove device</button>
+      </li>)}</ul>}
+      {googleEnabled && <details className="docks-workspace-disclosure">
+        <summary>Connect the Windows app</summary>
+        <p>Use a one-time code to sign in to Crystal Docks on your own PC.</p>
         <button className="admin-secondary" type="button" disabled={busy} onClick={getDesktopCode}>Get a Windows sign-in code</button>
-        {desktopCode && <div>
-          <label>Windows sign-in code
-            <input readOnly autoComplete="off" value={desktopCode} aria-describedby="docks-code-help"
-              onFocus={event => event.currentTarget.select()} />
-          </label>
-          <small id="docks-code-help">Paste this code into your own Crystal Docks app within two minutes. Keep it private.</small>
+        {desktopCode && <div className="docks-workspace-copy">
+          <label>Windows sign-in code<input readOnly autoComplete="off" value={desktopCode} aria-describedby="docks-code-help"
+            onFocus={event => event.currentTarget.select()} /></label>
+          <CopyButton value={desktopCode} label="Copy Windows sign-in code" />
+          <small id="docks-code-help">Use it within two minutes. Keep it private.</small>
         </div>}
-      </section>}
-      <PremiumBilling accountRequest={accountRequest} onCheckout={checkoutReturn ? () => setCheckoutReturn(null) : undefined} />
-      <Household accountRequest={accountRequest} />
-      <details onToggle={event => { if (event.currentTarget.open && devices === null) refreshDevices(); }}>
-        <summary>Manage enrolled devices</summary>
-        <section className="admin-form" aria-labelledby="docks-devices-heading">
-          <h2 id="docks-devices-heading" ref={devicesHeading} tabIndex={-1}>Your enrolled devices</h2>
-          <p>Match the device reference in Access keys and devices in the Windows app before removing a computer.</p>
-          {devices?.length === 0 && <p>No devices are enrolled on this account.</p>}
-          {devices && devices.length > 0 && <ul>{devices.map(device => <li key={device.id}>
-            <h3>{deviceName(device)}</h3>
-            <p>Enrolled <time dateTime={device.enrolledAt}>{new Date(device.enrolledAt).toLocaleDateString("en-GB")}</time></p>
-            <button className="admin-secondary" type="button" disabled={busy}
-              aria-label={`Remove ${deviceName(device)}`} onClick={() => removeDevice(device)}>Remove device</button>
-          </li>)}</ul>}
-          <button className="admin-secondary" type="button" disabled={busy} onClick={refreshDevices}>Refresh devices</button>
-        </section>
-      </details>
+      </details>}
+    </section>}
+    {session && area === "docks" && docksView === "reports" && <section className="docks-workspace-panel" aria-labelledby="docks-reports-heading">
+      <div className="docks-workspace-heading">
+        <div><h2 id="docks-reports-heading" ref={reportsHeading} tabIndex={-1}>Shared device summaries</h2>
+          <p>Summaries stay here for 30 days after the check. Full check history stays on your PC.</p></div>
+        <button className="admin-secondary" type="button" disabled={busy || reportLoad === "loading"} onClick={refreshReports}>Refresh reports</button>
+      </div>
+      {reportLoad === "loading" && <p role="status">Loading shared summaries…</p>}
+      {reportLoad === "failed" && <p role="alert">Couldn’t load your summaries. Use Refresh reports to try again.</p>}
+      {reportLoad === "ready" && view && view.reports.length === 0 && <p className="docks-workspace-state">
+        {view.enabled ? "No summaries shared yet. You can share one from the Windows app." : "Report sharing is off. You can turn it on in the Windows app."}
+      </p>}
+      {view && view.reports.length > 0 && <ul className="docks-workspace-list" aria-label="Shared device summaries">{view.reports.map(report => <li key={report.deviceId}>
+        <div><h3>{report.deviceLabel}</h3>
+          <p>Checked <time dateTime={report.checkedAt}>{new Date(report.checkedAt).toLocaleString("en-GB")}</time></p>
+          <dl className="docks-workspace-metrics">
+            <div><dt>CPU</dt><dd>{report.cpuPercent === null ? "Unavailable" : report.cpuPercent + "%"}</dd></div>
+            <div><dt>Memory</dt><dd>{report.memoryPercent === null ? "Unavailable" : report.memoryPercent + "%"}</dd></div>
+          </dl></div>
+        <div className="docks-workspace-actions">
+          <button className="admin-secondary" type="button" aria-label={"Download summary for " + report.deviceLabel}
+            onClick={() => downloadSummary(report)}>Download JSON</button>
+          <button className="admin-secondary" type="button" disabled={busy || reportLoad !== "ready"}
+            aria-label={"Delete summary for " + report.deviceLabel} onClick={() => setConfirmation({
+              title: "Delete this summary?", text: "This removes the uploaded summary and ends any current access support has to your summaries. The saved check stays on the PC.",
+              label: "Delete summary", action: () => removeSummary(report)
+            })}>Delete summary</button>
+        </div>
+      </li>)}</ul>}
+      {view?.enabled && <details className="docks-workspace-disclosure"><summary>Manage report sharing</summary>
+        <div className="docks-workspace-actions">
+          {view.reports.length > 0 && <button className="admin-secondary" type="button" disabled={busy || reportLoad !== "ready"}
+            onClick={() => setConfirmation({ title: "Delete all uploaded summaries?", text: "Report sharing stays on. Any current summary support access ends.", label: "Delete summaries", action: clearReports })}>Delete uploaded summaries</button>}
+          <button className="admin-secondary" type="button" disabled={busy || reportLoad !== "ready"}
+            onClick={() => setConfirmation({ title: "Turn off report sharing?", text: "Your uploaded summaries will be deleted and support access will end. Saved checks stay on your PC.", label: "Turn off sharing", action: disable })}>
+            Turn off sharing and delete reports
+          </button>
+        </div>
+      </details>}
       <ResearchPreference accountRequest={accountRequest} />
-      <ReportSupport key={`log-${supportRevision}`} accountRequest={accountRequest} forLog />
-      {view && <>
-        <h2 tabIndex={-1} ref={reportsHeading}>Shared device summaries</h2>
-        {view.reports.length === 0 && <p>{view.enabled ? "You have not shared a device summary yet." : "Report sharing is turned off. You can turn it on in the Windows app."}</p>}
-        {view.reports.length > 0 && <ul>{view.reports.map(report => <li key={report.deviceId}>
-          <h3>{report.deviceLabel}</h3>
-          <p><time dateTime={report.checkedAt}>{new Date(report.checkedAt).toLocaleString("en-GB")}</time></p>
-          <p>CPU {report.cpuPercent === null ? "unavailable" : `${report.cpuPercent}%`} · Memory {report.memoryPercent === null ? "unavailable" : `${report.memoryPercent}%`}</p>
-          <button className="admin-secondary" type="button" disabled={busy}
-            aria-label={`Download summary for ${report.deviceLabel}`}
-            onClick={() => downloadSummary(report)}>Download summary</button>{" "}
-          <button className="admin-secondary" type="button" disabled={busy}
-            aria-label={`Delete summary for ${report.deviceLabel}`}
-            onClick={() => removeSummary(report)}>Delete summary</button>
-        </li>)}</ul>}
-        {view.enabled && view.reports.length > 0 && <button className="admin-secondary" type="button"
-          disabled={busy} onClick={clearReports}>Delete uploaded summaries</button>}{" "}
-        {view.enabled && <button className="admin-secondary" type="button" disabled={busy} onClick={disable}>Turn off sharing and delete reports</button>}
-        <ReportSupport key={`reports-${supportRevision}`} accountRequest={accountRequest}
-          canGrant={view.enabled && view.reports.length > 0} changingReports={busy} />
-      </>}
-      <details>
-        <summary>Account privacy</summary>
-        <section className="admin-form" aria-label="Delete Crystal Docks account">
-          <p>Delete your Docks account, enrolled devices and uploaded reports, logs and research data. Saved checks on Windows and past billing records are kept.</p>
-          <p>To remove saved Windows checks too, use Clear saved checks in Advanced view before deleting your account.</p>
-          <p>Sign in again if your session is older than ten minutes. If you have a subscription, arrange cancellation in Stripe and wait for the paid period to end.</p>
-          <button className="admin-secondary" type="button" disabled={busy} onClick={deleteAccount}>Delete Docks account</button>
-        </section>
-      </details>
-      </>}
-    </> : <>
-      <PrivacyLink className="docks-report-link" />
-      {signInMethods === null && <p role="status">Checking sign-in availability…</p>}
-      {signInMethods && !signInMethods.email && !signInMethods.google && <p role="status">Sign-in is currently unavailable. Try again later.</p>}
-      {googleEnabled && <button className="admin-secondary" type="button" disabled={busy}
-        onClick={startGoogle}>Sign in with Google</button>}
-      {signInMethods?.email && <form className="admin-form" onSubmit={send}>
-        <label>Email address<input type="email" autoComplete="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} required /></label>
-        <button className="studio-button" disabled={busy}>{requested ? "Send another code" : "Send sign-in code"}</button>
-      </form>}
-      {requested && <form className="admin-form" onSubmit={signIn}>
-        <label>Nine-digit sign-in code<input type="password" inputMode="numeric" autoComplete="one-time-code" maxLength={9} minLength={9} pattern="[0-9]{9}" value={code} onChange={event => setCode(event.target.value)} required /></label>
-        <button className="studio-button" disabled={busy}>Sign in</button>
-      </form>}
-    </>}
+    </section>}
+    {session && area === "docks" && docksView === "support" && <section className="docks-workspace-panel" aria-labelledby="docks-support-heading">
+      <div className="docks-workspace-heading">
+        <div><h2 id="docks-support-heading">Support and shared access</h2><p>Review what support can see, check recent access and end it when you need to.</p></div>
+        <Link className="admin-secondary" to="/docks/support">Contact Docks support</Link>
+      </div>
+      <ReportSupport key={"reports-" + supportRevision} accountRequest={accountRequest}
+        canGrant={reportLoad === "ready" && Boolean(view?.enabled && view.reports.length)} changingReports={busy} />
+      <ReportSupport key={"log-" + supportRevision} accountRequest={accountRequest} forLog />
+    </section>}
+    {confirmation && <DocksConfirm confirmation={confirmation} onDismiss={() => setConfirmation(null)} />}
+    {productSignIn && <div className="product-signin-layout">
+      <ProductSignIn methods={signInMethods} checkingSession={workspace.checking} completingGoogle={busy}
+        onRetry={() => { setSignInMethods(null); setSignInCheck(value => value + 1); }}
+        onSend={sendSignInCode} onVerify={verifySignInCode} onGoogle={startGoogle} />
+      {!signedIn && <aside className="product-signin-context" aria-label="Account help">
+        <img src="/branding/crystal-powers-liquid-mark.svg" width={56} height={66} alt="" />
+        <h2>New to Crystal Powers?</h2>
+        <p>Use your email or Google to create an account. The same account works in the Crystal Docks app and on this website.</p>
+        <DashboardEntryLinks />
+      </aside>}
+    </div>}
+    <div className="product-dashboard-help"><Link to="/projects/docks">About Crystal Docks</Link><Link to="/docks/support">Get Crystal Docks support</Link></div>
   </section>;
 }
 
@@ -465,6 +564,8 @@ function ReportSupport({ accountRequest, canGrant = false, changingReports = fal
   accountRequest: AccountRequest; canGrant?: boolean; changingReports?: boolean; forLog?: boolean;
 }) {
   const [state, setState] = useState<SupportState | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [confirmation, setConfirmation] = useState<DocksConfirmation | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -476,7 +577,8 @@ function ReportSupport({ accountRequest, canGrant = false, changingReports = fal
     let current = true;
     void accountRequest<SupportState>(endpoint).then(result => {
       if (current) setState(result);
-    }).catch(() => { /* Report viewing remains available. */ });
+    }).catch(() => { if (current) setError("Could not check support access. Use Refresh to try again."); })
+      .finally(() => { if (current) setChecking(false); });
     return () => { current = false; };
   }, [accountRequest, changingReports, endpoint]);
 
@@ -489,7 +591,6 @@ function ReportSupport({ accountRequest, canGrant = false, changingReports = fal
 
   async function change(method = "GET") {
     if (busy || changingReports) return;
-    if (method === "POST" && !window.confirm("Allow Crystal Powers support to view the summaries on your account for one hour?")) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -510,26 +611,33 @@ function ReportSupport({ accountRequest, canGrant = false, changingReports = fal
   }
 
   const activity = Array.isArray(state?.activity) ? state.activity : [];
-  if (!forLog && (!state || (!canGrant && !state.grant && activity.length === 0))) return null;
-  return <section className="admin-form" aria-labelledby={heading} aria-busy={busy}>
+  return <section className="docks-workspace-subpanel" aria-labelledby={heading} aria-busy={busy || checking}>
     <h2 id={heading}>{forLog ? "Diagnostic log for support" : "Support access"}</h2>
     <p>{forLog ? "Choose Reports and logs in the Windows app to review and share one check for up to an hour."
       : "Give Crystal Powers support up to an hour to view your uploaded summaries."}</p>
+    {checking && <p role="status">Checking access…</p>}
     {state?.grant ? <>
       <p>Share this reference with support before {new Date(state.grant.expiresAt).toLocaleString("en-GB")}.</p>
       <label>{forLog ? "Diagnostic log reference" : "Support reference"}<input readOnly
         className={forLog ? "docks-log-reference" : undefined} value={state.grant.reference}
         onFocus={event => event.currentTarget.select()} /></label>
-      <button className="admin-secondary" type="button" disabled={busy || changingReports}
-        onClick={() => void change("DELETE")}>{forLog ? "Delete log and end access" : "End support access"}</button>
-    </> : canGrant && <button className="admin-secondary" type="button" disabled={busy || changingReports}
-      onClick={() => void change("POST")}>Allow support for one hour</button>}
-    <button className="admin-secondary" type="button" disabled={busy || changingReports}
+      <div className="docks-workspace-actions">
+        <CopyButton value={state.grant.reference} label={forLog ? "Copy diagnostic log reference" : "Copy support reference"} />
+        <button className="admin-secondary" type="button" disabled={busy || changingReports} onClick={() => {
+          if (forLog) setConfirmation({ title: "Delete the shared diagnostic log?", text: "The uploaded log is removed and support access ends. The local check stays on your PC.", label: "Delete log", action: () => void change("DELETE") });
+          else void change("DELETE");
+        }}>{forLog ? "Delete log and end access" : "End support access"}</button>
+      </div>
+    </> : state && <p className="docks-workspace-state">{forLog ? "No diagnostic log is currently shared." : "Support doesn’t currently have access to your summaries."}</p>}
+    {!forLog && canGrant && state && !state.grant && <button className="admin-secondary" type="button" disabled={busy || changingReports}
+      onClick={() => setConfirmation({ title: "Allow support for one hour?", text: "Crystal Powers support can view the summaries currently shared with your account. You can end access sooner from this page.", label: "Allow support", action: () => void change("POST") })}>Allow support for one hour</button>}
+    {confirmation && <DocksConfirm confirmation={confirmation} onDismiss={() => setConfirmation(null)} />}
+    <button className="admin-secondary" type="button" disabled={busy || changingReports || checking}
       onClick={() => void change()}>{forLog ? "Refresh diagnostic log activity" : "Refresh support activity"}</button>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
     {activity.length > 0 && <ul aria-label={forLog ? "Recent diagnostic log activity" : "Recent support activity"}>{activity.map((item, index) =>
-      <li key={item.recordedAt + index}>{forLog && item.action === "VIEWED" ? "Support opened your diagnostic log" : supportLabels[item.action]} ·{" "}
+      <li key={item.recordedAt + index}>{forLog && item.action === "VIEWED" ? "Support opened your diagnostic log" : supportLabels[item.action] ?? "Support activity"} ·{" "}
         <time dateTime={item.recordedAt}>{new Date(item.recordedAt).toLocaleString("en-GB")}</time></li>)}</ul>}
   </section>;
 }
@@ -547,6 +655,7 @@ function PremiumBilling({ accountRequest, onCheckout }: { accountRequest: Accoun
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(true);
   const [refresh, setRefresh] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -556,7 +665,9 @@ function PremiumBilling({ accountRequest, onCheckout }: { accountRequest: Accoun
     }>(
       "billing/plans",
     ).then(result => {
-      if (!current || typeof result?.testMode !== "boolean") return;
+      if (!current) return;
+      if (typeof result?.testMode !== "boolean") throw new Error("Unexpected billing response.");
+      setLoadFailed(false);
       const available = (result.plans ?? []).filter((item): item is Plan =>
         Object.prototype.hasOwnProperty.call(planLabels, item));
       setPlans(available);
@@ -566,7 +677,7 @@ function PremiumBilling({ accountRequest, onCheckout }: { accountRequest: Accoun
       setPlan(previous => previous && available.includes(previous) ? previous : (available[0] ?? ""));
       setSubscription(result.subscription ?? null);
     }).catch(() => {
-      if (current && refresh > 0) setError("Could not check your subscription status. Try again.");
+      if (current) setLoadFailed(true);
     }).finally(() => {
       if (current) setChecking(false);
     });
@@ -607,12 +718,26 @@ function PremiumBilling({ accountRequest, onCheckout }: { accountRequest: Accoun
     } finally { setBusy(false); }
   }
 
-  if (plans.length === 0 && !subscription) return null;
+  function refreshStatus() {
+    setChecking(true);
+    setError("");
+    setLink("");
+    setPortalLink("");
+    setRefresh(value => value + 1);
+  }
+
+  if (plans.length === 0 && !subscription) return <section className="docks-workspace-subpanel" aria-label="Premium subscription">
+    <h3>Premium subscription</h3>
+    {loadFailed && !checking
+      ? <p role="alert">Couldn’t check subscription availability. Try again.</p>
+      : <p role="status">{checking ? "Checking subscription availability…" : "No Docks subscription or plans are currently available."}</p>}
+    <button className="admin-secondary" type="button" disabled={checking} onClick={refreshStatus}>Check subscription status</button>
+  </section>;
   const canPrepare = plans.length > 0 && (!subscription
     || subscription.state === "canceled" || subscription.state === "incomplete_expired");
   const title = testMode ? "Premium test checkout" : "Premium subscription";
-  return <section className="admin-form" aria-label={title} aria-busy={busy}>
-    <h2>{title}</h2>
+  return <section className="admin-form docks-workspace-subpanel" aria-label={title} aria-busy={busy}>
+    <h3>{title}</h3>
     <p>{testMode ? "Use Stripe test card details. This sandbox does not charge money."
       : "Choose one device or a household of up to five devices. Stripe confirms the total, any applicable tax and renewal terms before you pay."}</p>
     {subscription && <p>
@@ -620,12 +745,9 @@ function PremiumBilling({ accountRequest, onCheckout }: { accountRequest: Accoun
       {subscription.paidUntilEpoch !== null && <> · Paid through {new Date(subscription.paidUntilEpoch * 1000).toLocaleDateString("en-GB")}</>}
     </p>}
     {subscription?.state === "payment_review" && <p>Manage your subscription or contact support for help with the payment.</p>}
-    <button type="button" className="admin-secondary" disabled={busy || checking} onClick={() => {
-      setChecking(true);
-      setError("");
-      setRefresh(value => value + 1);
-    }}>Check subscription status</button>
-    {canPrepare && <form onSubmit={prepare}>
+    <button type="button" className="admin-secondary" disabled={busy || checking} onClick={refreshStatus}>Check subscription status</button>
+    {loadFailed && !checking && <p role="alert">Couldn’t refresh your billing status. The details shown are from the last successful check.</p>}
+    {canPrepare && !loadFailed && <form onSubmit={prepare}>
       <label>{testMode ? "Choose a test plan" : "Choose a Premium plan"}<select value={plan} disabled={busy} onChange={event => {
         setPlan(event.target.value as Plan); setLink("");
       }}>{plans.map(item => {
@@ -634,13 +756,13 @@ function PremiumBilling({ accountRequest, onCheckout }: { accountRequest: Accoun
           ? planLabels[item] + " · " + pounds.format(amount / 100) : planLabels[item];
         return <option key={item} value={item}>{label}</option>;
       })}</select></label>
-      <button className="admin-secondary" disabled={busy}>{testMode ? "Prepare test checkout" : "Prepare checkout"}</button>
+      <button className="admin-secondary" disabled={busy || checking}>{testMode ? "Prepare test checkout" : "Prepare checkout"}</button>
     </form>}
     {error && <p role="alert">{error}</p>}
     {link && <a className="studio-button" href={link} target="_blank" rel="noopener noreferrer">
       {testMode ? "Open Stripe test checkout" : "Open Stripe checkout"} (opens in a new tab)
     </a>}
-    {canManage && <button type="button" className="admin-secondary" disabled={busy} onClick={() => void manage()}>
+    {canManage && !loadFailed && <button type="button" className="admin-secondary" disabled={busy || checking} onClick={() => void manage()}>
       {testMode ? "Manage test subscription" : "Manage subscription"}
     </button>}
     {portalLink && <a className="studio-button" href={portalLink} target="_blank" rel="noopener noreferrer">
@@ -663,7 +785,7 @@ function Household({ accountRequest }: { accountRequest: AccountRequest }) {
     let current = true;
     void accountRequest<HouseholdView>("household").then(result => {
       if (current) setView(result);
-    }).catch(() => { /* The reports page is usable while household management is unavailable. */ });
+    }).catch(() => { if (current) setError("Could not load household access."); });
     return () => { current = false; };
   }, [accountRequest]);
 
@@ -682,13 +804,15 @@ function Household({ accountRequest }: { accountRequest: AccountRequest }) {
     } finally { setBusy(false); }
   }
 
-  if (!view?.available) return null;
-  return <section className="admin-form" aria-labelledby="docks-household-title">
-    <h2 id="docks-household-title">Household plan</h2>
+  if (!view?.available) return error ? <div className="docks-workspace-subpanel">
+    <p role="alert">{error}</p><button type="button" className="admin-secondary" disabled={busy} onClick={() => void change()}>Retry household check</button>
+  </div> : null;
+  return <section className="admin-form docks-workspace-subpanel" aria-labelledby="docks-household-title">
+    <h3 id="docks-household-title">Household plan</h3>
     <p>Share up to five device seats. Each adult keeps control of their devices and reports.</p>
     {view.canInvite && <form onSubmit={event => {
       event.preventDefault();
-      void change("household/invitations", "POST", { email },
+      void change("household/invitations", "POST", { email: email.trim() },
         "Invitation created. Ask the other adult to sign in here using that email address.");
     }}>
       <label>Adult’s email address<input type="email" value={email} maxLength={254} required
@@ -698,7 +822,7 @@ function Household({ accountRequest }: { accountRequest: AccountRequest }) {
     </form>}
     {view.invitations.length === 0 ? <p>No household invitations or memberships.</p> :
       <ul>{view.invitations.map(invite => {
-        const path = `household/invitations/${invite.id}`;
+        const path = `household/invitations/${encodeURIComponent(invite.id)}`;
         const remove = invite.sentByYou ? (invite.accepted ? "Remove member" : "Cancel invitation")
           : (invite.accepted ? "Leave household" : "Decline invitation");
         return <li key={invite.id}>

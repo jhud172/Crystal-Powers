@@ -55,14 +55,14 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.GET, "/api/docks/household").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/docks/household/invitations", "/api/docks/household/invitations/{id}/accept").permitAll()
                 .requestMatchers(HttpMethod.DELETE, "/api/docks/household/invitations/{id}").permitAll()
-                .requestMatchers(HttpMethod.PUT, "/api/docks/reports/preference", "/api/docks/reports/latest").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/docks/research").permitAll()
+                .requestMatchers(HttpMethod.PUT, "/api/docks/reports/preference", "/api/docks/reports/latest", "/api/docks/onboarding").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/docks/research", "/api/docks/onboarding").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/docks/diagnostic-log").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/docks/diagnostic-log").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/docks/diagnostic-log", "/api/docks/bug-reports").permitAll()
                 .requestMatchers(HttpMethod.DELETE, "/api/docks/diagnostic-log").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/docks/explanations/online").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/docks/releases/windows-x64",
-                        "/api/docks/releases/windows-x64/{version}/download").permitAll()
+                        "/api/docks/releases/windows-x64/{version}/download", "/api/docks/releases/windows-x64/{version}/features").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/docks/explanations/online").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/docks/auth/google", "/api/docks/auth/google/callback").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/docks/auth/google/start", "/api/docks/auth/google/exchange",
@@ -86,8 +86,8 @@ public class SecurityConfiguration {
                             "/api/docks/access-key/redeem", "/api/docks/devices/{id}", "/api/docks/account",
                             "/api/docks/reports", "/api/docks/reports/preference", "/api/docks/reports/latest",
                             "/api/docks/reports/support-access", "/api/docks/reports/devices/{deviceId}",
-                            "/api/docks/research/preference", "/api/docks/research/contribution",
-                            "/api/docks/diagnostic-log",
+                            "/api/docks/research/preference", "/api/docks/research/contribution", "/api/docks/onboarding",
+                            "/api/docks/diagnostic-log", "/api/docks/bug-reports",
                             "/api/docks/explanations/online",
                             "/api/docks/auth/google/start", "/api/docks/auth/google/exchange",
                             "/api/docks/auth/google/desktop-code", "/api/docks/auth/google/desktop-exchange",

@@ -84,21 +84,24 @@ public class DocksEmailSignIn {
         if (!Boolean.TRUE.equals(reserved)) return;
 
         try {
-            mail.send(new EmailTransport.Message(email, null, "Your Crystal Docks sign-in code",
-                    "<p>Enter this nine-digit code in Crystal Docks to sign in. It expires in 10 minutes.</p><p><strong>"
-                            + code + "</strong></p><p>If you did not request this code, you can ignore this email.</p>",
-                    List.of()));
+            mail.send(new EmailTransport.Message(email, null, "Crystal Powers sign-in code",
+                    EmailContent.signInCode(code), List.of(), EmailTransport.Product.DOCKS));
         } catch (EmailTransport.DeliveryException error) {
             db.update("DELETE FROM docks_email_challenge WHERE token_hash = ?", hash);
             throw error;
         }
     }
 
+    public static String normaliseCode(String code) {
+        return code != null && code.matches("[0-9]{3}-[0-9]{3}-[0-9]{3}") ? code.replace("-", "") : code;
+    }
+
     public Optional<Session> exchange(String address, String code) {
-        return exchange(address, code, false);
+        return exchange(address, normaliseCode(code), false);
     }
 
     public Optional<Session> exchangeBrowser(String address, String code) {
+        code = normaliseCode(code);
         if (code == null || !code.matches("[0-9]{9}")) return Optional.empty();
         return exchange(address, code, true);
     }

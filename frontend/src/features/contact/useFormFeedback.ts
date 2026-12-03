@@ -1,10 +1,19 @@
-import { useEffect } from "react";
-export function useFormFeedback(status: { success: boolean; fieldErrors?: Record<string, string> } | null) {
+import { useEffect, type RefObject } from "react";
+
+export function focusEnquiryTarget(target: HTMLElement | null | undefined) {
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start", inline: "nearest" });
+}
+
+export function useFormFeedback(
+  status: { success: boolean } | null,
+  form: RefObject<HTMLFormElement | null>,
+  feedback: RefObject<HTMLElement | null>,
+) {
   useEffect(() => {
     if (!status) return;
-    const firstInvalid = document.querySelector<HTMLElement>('.studio-interior [aria-invalid="true"]');
-    const feedback = document.querySelector<HTMLElement>(".studio-interior .form-status");
-    if (!status.success && firstInvalid) firstInvalid.focus();
-    else { feedback?.setAttribute("tabindex", "-1"); feedback?.focus(); }
-  }, [status]);
+    const firstInvalid = !status.success ? form.current?.querySelector<HTMLElement>('[aria-invalid="true"]') : null;
+    focusEnquiryTarget(firstInvalid ?? feedback.current);
+  }, [status, form, feedback]);
 }

@@ -86,7 +86,6 @@
 @media(hover:hover) {
   .opening-actions button:enabled:hover,.prism-hologram .prism-tabs button:hover {
     border-color:#8ce7ff; box-shadow:inset 0 1px 0 #c9f6ff44,0 0 20px #67dfff26;
-    transform:translateY(-2px);
   }
 }
 .opening-actions button:enabled:active,.prism-tabs button:active { transform:translateY(1px) scale(.98); }

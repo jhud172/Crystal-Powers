@@ -6,11 +6,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.HtmlUtils;
+import org.springframework.web.util.UriUtils;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class InquiryEmailService {
@@ -37,8 +40,8 @@ public class InquiryEmailService {
         this.generalAddress = generalAddress;
     }
 
-    private String recipient(ContactForm form) {
-        String address = switch (form.getIntent() == null ? "" : form.getIntent()) {
+    private String recipient(String intent) {
+        String address = switch (intent == null ? "" : intent) {
             case "support" -> supportAddress;
             case "website", "app", "system" -> salesAddress;
             case "general" -> generalAddress;
@@ -48,58 +51,81 @@ public class InquiryEmailService {
     }
 
     public void sendInquiry(ContactForm form, MultipartFile[] referenceFiles, String sourceLabel) {
-        deliver(form, referenceFiles, sourceLabel, null);
+        deliver(form, referenceFiles, sourceLabel, null, List.of(), null);
     }
     public void sendInquiry(ContactForm form, MultipartFile[] referenceFiles, String sourceLabel, String idempotencyKey) {
-        deliver(form, referenceFiles, sourceLabel, idempotencyKey);
+        deliver(form, referenceFiles, sourceLabel, idempotencyKey, List.of(), null);
     }
-    private void deliver(ContactForm form, MultipartFile[] referenceFiles, String sourceLabel, String idempotencyKey) {
+    public void sendSavedInquiry(ContactForm form, String sourceLabel, UUID request, List<String> savedFilenames) {
+        deliver(form, null, sourceLabel, "enquiry-" + request, savedFilenames, request);
+    }
+
+    private void deliver(ContactForm form, MultipartFile[] referenceFiles, String sourceLabel, String idempotencyKey,
+                         List<String> savedFilenames, UUID request) {
         try {
             List<EmailTransport.Attachment> attachments = new ArrayList<>();
             for (MultipartFile file : getPopulatedFiles(referenceFiles)) {
                 attachments.add(new EmailTransport.Attachment(file.getOriginalFilename(), file.getContentType(), file.getBytes()));
             }
-            var message = new EmailTransport.Message(recipient(form), form.getEmail().trim(),
-                    buildSubject(form, sourceLabel).replaceAll("[\\r\\n]", " "), buildHtmlBody(form, sourceLabel, referenceFiles), attachments);
+            var product = product(form.getIntent(), form.getWebsiteAddress());
+            var message = new EmailTransport.Message(recipient(form.getIntent()), form.getEmail().trim(),
+                    subject(form), buildHtmlBody(form, sourceLabel, referenceFiles, savedFilenames, request), attachments, product);
             if (idempotencyKey == null) transport.send(message); else transport.send(message, idempotencyKey);
         } catch (EmailTransport.DeliveryException | IOException exception) {
             throw new InquiryEmailException("Your enquiry could not be delivered right now. Please try again later.", exception);
         }
     }
-    private String buildSubject(ContactForm form, String sourceLabel) {
-        String packageSelection = StringUtils.hasText(form.getPackageSelection())
-                ? packageLabel(form.getPackageSelection())
-                : "Unspecified package";
-        String fullName = buildFullName(form);
-
-        if (!StringUtils.hasText(fullName)) {
-            fullName = "New enquiry";
-        }
-
-        return String.format("Crystal Powers | %s | %s | %s", intentLabel(form),
-                "website".equals(form.getIntent()) ? packageSelection : sourceLabel, fullName);
+    private String subject(ContactForm form) {
+        if (isDocksEnquiry(form)) return "Crystal Docks support request";
+        return switch (valueOrEmpty(form.getIntent())) {
+            case "app" -> "App enquiry";
+            case "system" -> "System enquiry";
+            case "general" -> "General enquiry";
+            case "support" -> "Support request";
+            default -> "Website enquiry";
+        };
     }
 
-    private String buildHtmlBody(ContactForm form, String sourceLabel, MultipartFile[] referenceFiles) {
+    private boolean isDocksEnquiry(ContactForm form) {
+        // The Docks support form fills this canonical URL in the existing support payload.
+        return product(form.getIntent(), form.getWebsiteAddress()) == EmailTransport.Product.DOCKS;
+    }
+
+    static EmailTransport.Product product(String intent, String websiteAddress) {
+        return "support".equals(intent) && websiteAddress != null
+                && "https://crystal-powers.com/docks".equalsIgnoreCase(websiteAddress.strip())
+                ? EmailTransport.Product.DOCKS : EmailTransport.Product.CRYSTAL_POWERS;
+    }
+
+    void sendApprovedAttachments(SupportRequestService.AttachmentEmail delivery) {
+        var filenames = new StringBuilder("<ul class=\"cp-file-list\">");
+        for (var file : delivery.files()) filenames.append("<li>").append(escape(file.filename())).append("</li>");
+        filenames.append("</ul>");
+        String body = """
+                <h1>Approved support attachments</h1>
+                <p>The support team approved these files after scanning. The originals are attached to this email.</p>
+                %s
+                <div class="cp-section"><h2>Attached files</h2>%s</div>
+                <p class="cp-note"><a href="https://crystal-powers.com/team">Open the team workspace</a> for the request and its previews.</p>
+                """.formatted(EmailContent.requestReference(delivery.request()), filenames);
+        var message = new EmailTransport.Message(recipient(delivery.intent()), null,
+                "Approved support attachments", body, delivery.files(), delivery.product());
+        transport.send(message, "support-attachments-" + delivery.id());
+    }
+
+    private String buildHtmlBody(ContactForm form, String sourceLabel, MultipartFile[] referenceFiles,
+                                 List<String> savedFilenames, UUID request) {
         List<String> additions = getSelectedAdditions(form);
         List<MultipartFile> attachments = getPopulatedFiles(referenceFiles);
 
-        StringBuilder html = new StringBuilder();
-        html.append("<!DOCTYPE html><html><body style=\"margin:0;padding:16px;background:#0b1020;color:#e5edf9;font-family:'Segoe UI',Arial,sans-serif;\">");
-        html.append("<div style=\"max-width:760px;margin:0 auto;border:1px solid rgba(255,255,255,0.08);border-radius:28px;overflow:hidden;background:linear-gradient(180deg,#10172d,#0b1020);box-shadow:0 32px 80px rgba(2,6,23,0.45);\">");
-        html.append("<div style=\"padding:24px;border-bottom:1px solid rgba(255,255,255,0.08);background:radial-gradient(circle at top right, rgba(103,232,249,0.16), transparent 240px),linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));\">");
-        html.append("<div style=\"font-size:12px;letter-spacing:0.32em;text-transform:uppercase;color:#67e8f9;font-weight:700;\">Crystal Powers</div>");
-        html.append("<h1 style=\"margin:14px 0 0;font-size:32px;line-height:1.08;color:#ffffff;\">New ")
-                .append(escape(intentLabel(form))).append(" enquiry</h1>");
-        html.append("<p style=\"margin:14px 0 0;font-size:15px;line-height:1.8;color:#c7d2e5;\">");
-        html.append(escape(sourceLabel)).append(" enquiry. Reply to this email to contact the sender.");
-        html.append("</p></div>");
-
-        html.append("<div style=\"padding:24px;\">");
+        var html = new StringBuilder("<h1>").append(escape(subject(form))).append("</h1>")
+                .append("<p>Submitted via the ").append(escape(isDocksEnquiry(form) ? "Docks support form" : sourceLabel))
+                .append(". Reply to this email to contact the sender.</p>");
+        html.append(textSection("Message", form.getMessage()));
         html.append(section("Contact details", rows(
                 row("Name", buildFullName(form)),
                 row("Email", form.getEmail()),
-                row("Phone", defaultText(form.getPhoneNumber())),
+                optionalRow("Phone number", form.getPhoneNumber()),
                 row("Preferred contact", form.getPreferredContactPoint())
         )));
 
@@ -112,60 +138,47 @@ public class InquiryEmailService {
         )));
 
         if ("support".equals(form.getIntent())) {
-            html.append(section("Support details", rows(row("Website address", form.getWebsiteAddress()))));
-            html.append(textSection("Expected result", form.getExpectedResult()));
-            html.append(textSection("Steps to reproduce", form.getReproductionSteps()));
+            if (!isDocksEnquiry(form) && StringUtils.hasText(form.getWebsiteAddress())) {
+                html.append(section("Support details", row("Website address", form.getWebsiteAddress())));
+            }
+            if (StringUtils.hasText(form.getExpectedResult())) html.append(textSection("Expected result", form.getExpectedResult()));
+            if (StringUtils.hasText(form.getReproductionSteps())) html.append(textSection("Steps to reproduce", form.getReproductionSteps()));
         }
+        if (StringUtils.hasText(form.getExtraInformation())) html.append(textSection("Extra information", form.getExtraInformation()));
 
-        html.append(textSection("Message", form.getMessage()));
-        html.append(textSection("Extra information", defaultText(form.getExtraInformation())));
-
-        html.append(section("Uploads", rows(
-                row("Attached files", attachments.isEmpty() ? "No files attached" : joinAttachmentNames(attachments))
-        )));
-        html.append("</div></div></body></html>");
-
+        if (request != null) {
+            var files = new StringBuilder("<ul class=\"cp-file-list\">");
+            for (String filename : savedFilenames) files.append("<li>").append(escape(filename)).append("</li>");
+            files.append("</ul><p>The files are stored in the private support workspace. Preview or download them there once they are cleared for access.</p>")
+                 .append("<p><a href=\"https://crystal-powers.com/team\">Open the team workspace</a></p>")
+                 .append(EmailContent.requestReference(request));
+            html.append(section("Reference files", files.toString()));
+        } else if (!attachments.isEmpty()) {
+            html.append(section("Attachments", row("Files", joinAttachmentNames(attachments))));
+        }
         return html.toString();
     }
 
     private String section(String title, String body) {
-        return "<section style=\"border:1px solid rgba(255,255,255,0.08);border-radius:22px;padding:18px;margin-bottom:18px;background:#171e33;\">"
-                + "<div style=\"font-size:11px;letter-spacing:0.28em;text-transform:uppercase;color:#7dd3fc;font-weight:700;\">"
-                + escape(title)
-                + "</div>"
-                + body
-                + "</section>";
+        return "<div class=\"cp-section\"><h2>" + escape(title) + "</h2>" + body + "</div>";
     }
 
     private String rows(String... rows) {
-        StringBuilder html = new StringBuilder("<div style=\"margin-top:18px;\">");
-        for (String row : rows) {
-            html.append(row);
-        }
-        html.append("</div>");
-        return html.toString();
+        return String.join("", rows);
     }
 
     private String row(String label, String value) {
-        return "<div style=\"margin-bottom:12px;padding:14px 16px;border-radius:16px;background:#0e1427;\">"
-                + "<div style=\"font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:#8fa6c8;font-weight:700;\">"
-                + escape(label)
-                + "</div>"
-                + "<div style=\"margin-top:6px;font-size:15px;line-height:1.7;color:#ffffff;overflow-wrap:anywhere;word-break:break-word;\">"
-                + ("Email".equals(label) ? emailLink(value) : escape(defaultText(value)))
-                + "</div>"
-                + "</div>";
+        return "<div class=\"cp-row\"><span class=\"cp-label\">" + escape(label) + ":</span> "
+                + ("Email".equals(label) ? emailLink(value) : escape(defaultText(value))) + "</div>";
+    }
+
+    private String optionalRow(String label, String value) {
+        return StringUtils.hasText(value) ? row(label, value) : "";
     }
 
     private String textSection(String title, String value) {
-        return "<section style=\"border:1px solid rgba(255,255,255,0.08);border-radius:22px;padding:18px;margin-bottom:18px;background:#171e33;\">"
-                + "<div style=\"font-size:11px;letter-spacing:0.28em;text-transform:uppercase;color:#7dd3fc;font-weight:700;\">"
-                + escape(title)
-                + "</div>"
-                + "<div style=\"margin-top:18px;padding:18px 20px;border-radius:18px;background:#0e1427;font-size:15px;line-height:1.8;color:#ffffff;overflow-wrap:anywhere;word-break:break-word;\">"
-                + escape(defaultText(value)).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
-                + "</div>"
-                + "</section>";
+        return section(title, escape(defaultText(value))
+                .replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>"));
     }
 
     private String buildFullName(ContactForm form) {
@@ -214,20 +227,10 @@ public class InquiryEmailService {
     }
 
     private String emailLink(String value) {
-        String email = escape(value);
-        return "<a href=\"mailto:" + email + "\" style=\"color:#7dd3fc;text-decoration:underline;\">" + email + "</a>";
+        if (!StringUtils.hasText(value)) return escape(value);
+        String address = UriUtils.encode(value.trim(), StandardCharsets.UTF_8).replace("%40", "@");
+        return "<a href=\"mailto:" + escape(address) + "\">" + escape(value) + "</a>";
     }
-
-    private String intentLabel(ContactForm form) {
-        return switch (valueOrEmpty(form.getIntent())) {
-            case "app" -> "app";
-            case "system" -> "bespoke system";
-            case "general" -> "general question";
-            case "support" -> "existing-client support";
-            default -> "website";
-        };
-    }
-
     // Keep the established API values; match the titles shown by the website.
     private String packageLabel(String value) {
         return switch (valueOrEmpty(value)) {
