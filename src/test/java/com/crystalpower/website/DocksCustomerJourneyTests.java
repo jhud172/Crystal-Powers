@@ -397,6 +397,41 @@ class DocksCustomerJourneyTests {
         return signIn(browser, "pilot-" + UUID.randomUUID() + "@example.invalid");
     }
 
+    @Test
+    void featurePoliciesAreOwnerControlledAndSpecificToOnePackageVersion() throws Exception {
+        var packageVersion = "42.1.0.0";
+        var admin = "/api/admin/docks/feature-policy/" + packageVersion;
+        var feed = DOCKS + "/releases/windows-x64/" + packageVersion + "/features";
+        http.perform(get(admin)).andExpect(status().isUnauthorized());
+        var initial = response(http.perform(get(feed)).andExpect(status().isOk()));
+        assertEquals(0, initial.get("revision").asInt());
+        assertEquals(78, initial.get("features").size());
+        var changes = new java.util.ArrayList<Map<String, Object>>();
+        var experimentalIds = new java.util.HashSet<Integer>();
+        for (var row : initial.get("features")) {
+            int id = row.get("id").asInt();
+            assertTrue(row.get("enabled").asBoolean());
+            if (row.get("experimental").asBoolean()) experimentalIds.add(id);
+            changes.add(Map.of("id", id, "enabled", id != 48, "experimental", id == 1 || experimentalIds.contains(id)));
+        }
+        assertEquals(java.util.Set.of(26, 39, 40, 47, 48, 64, 69, 71, 72), experimentalIds);
+        var change = Map.of("revision", 0, "features", changes);
+        http.perform(body(put(admin).with(csrf()), change)).andExpect(status().isUnauthorized());
+        http.perform(body(put(admin).session(owner), change)).andExpect(status().isForbidden());
+        http.perform(body(asOwner(put(admin)), Map.of("revision", 0, "features", changes.subList(1, 78))))
+                .andExpect(status().isBadRequest());
+        http.perform(body(asOwner(put(admin)), change)).andExpect(status().isOk());
+        http.perform(body(asOwner(put(admin)), change)).andExpect(status().isConflict());
+        http.perform(get(feed)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(1))
+                .andExpect(jsonPath("$.features[0].experimental").value(true))
+                .andExpect(jsonPath("$.features[47].enabled").value(false))
+                .andExpect(jsonPath("$.features[47].experimental").value(true));
+        http.perform(get(DOCKS + "/releases/windows-x64/42.2.0.0/features"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(0))
+                .andExpect(jsonPath("$.features[47].enabled").value(true));
+    }
+
     private String signIn(boolean browser, String email) throws Exception {
         delivered.set(null);
         http.perform(body(post(DOCKS + "/auth/email/request"), Map.of("email", email))).andExpect(status().isAccepted());

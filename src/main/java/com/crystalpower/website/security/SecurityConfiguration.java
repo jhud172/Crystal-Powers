@@ -62,7 +62,7 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.DELETE, "/api/docks/diagnostic-log").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/docks/explanations/online").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/docks/releases/windows-x64",
-                        "/api/docks/releases/windows-x64/{version}/download").permitAll()
+                        "/api/docks/releases/windows-x64/{version}/download", "/api/docks/releases/windows-x64/{version}/features").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/docks/explanations/online").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/docks/auth/google", "/api/docks/auth/google/callback").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/docks/auth/google/start", "/api/docks/auth/google/exchange",

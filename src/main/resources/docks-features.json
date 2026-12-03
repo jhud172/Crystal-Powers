@@ -1,0 +1,548 @@
+[
+  {
+    "id": 1,
+    "title": "Health check",
+    "group": "Home",
+    "description": "Run quick, deep or selected read-only checks. Cancel while preserving completed results.",
+    "experimental": false
+  },
+  {
+    "id": 2,
+    "title": "Drive-event correlation",
+    "group": "Health",
+    "description": "Join Windows I/O evidence to the right drive. Keep ambiguous historical events unassigned.",
+    "experimental": false
+  },
+  {
+    "id": 3,
+    "title": "Stale startup detection",
+    "group": "Health",
+    "description": "Recognise confirmed missing targets and distinguish inaccessible or offline targets.",
+    "experimental": false
+  },
+  {
+    "id": 4,
+    "title": "Health history and comparison",
+    "group": "History",
+    "description": "Save evidence and compare checks, including older snapshots and incomplete results.",
+    "experimental": false
+  },
+  {
+    "id": 5,
+    "title": "Prioritised action centre",
+    "group": "Home",
+    "description": "Rank verified findings and offer a useful action without hiding duplicate evidence sources.",
+    "experimental": false
+  },
+  {
+    "id": 6,
+    "title": "What changed?",
+    "group": "History",
+    "description": "Show changes between observations, including absent evidence and uncertain timing.",
+    "experimental": false
+  },
+  {
+    "id": 7,
+    "title": "Reliability timeline",
+    "group": "Troubleshoot",
+    "description": "Group crashes, unexpected shutdowns and hardware or update warnings by time.",
+    "experimental": false
+  },
+  {
+    "id": 8,
+    "title": "Redacted support export",
+    "group": "Settings & support",
+    "description": "Preview and save a local report with the selected sections and sensitive fields excluded.",
+    "experimental": false
+  },
+  {
+    "id": 9,
+    "title": "Process CPU sample",
+    "group": "Troubleshoot",
+    "description": "Show measured CPU use per process with sample duration and handling for disappearing processes.",
+    "experimental": false
+  },
+  {
+    "id": 10,
+    "title": "Guided slowdown diagnosis",
+    "group": "Home",
+    "description": "Sample CPU, disk and memory, then offer a targeted recheck based on available evidence.",
+    "experimental": false
+  },
+  {
+    "id": 11,
+    "title": "Network link review",
+    "group": "Devices",
+    "description": "Show active adapter and negotiated speed, with conditional cable and port guidance.",
+    "experimental": false
+  },
+  {
+    "id": 12,
+    "title": "Connection troubleshooting",
+    "group": "Devices",
+    "description": "Separate gateway, DNS and external reachability using declared probes. Show inconclusive cases.",
+    "experimental": false
+  },
+  {
+    "id": 13,
+    "title": "Startup-speed trends",
+    "group": "History",
+    "description": "Compare like-for-like boot and sign-in timings while identifying unavailable logs.",
+    "experimental": false
+  },
+  {
+    "id": 14,
+    "title": "Windows Update health",
+    "group": "Maintenance",
+    "description": "Explain failed, pending and completed updates with links to Windows.",
+    "experimental": false
+  },
+  {
+    "id": 15,
+    "title": "Security essentials",
+    "group": "Health",
+    "description": "Surface protection, encryption and support status with managed and unknown states.",
+    "experimental": false
+  },
+  {
+    "id": 16,
+    "title": "Backup readiness",
+    "group": "Maintenance",
+    "description": "Distinguish configuration, recent backup evidence, reachable destination and recovery testing.",
+    "experimental": false
+  },
+  {
+    "id": 17,
+    "title": "Restart and unfinished work",
+    "group": "Maintenance",
+    "description": "Explain pending work, postpone it and resume verification after reopening Windows.",
+    "experimental": false
+  },
+  {
+    "id": 18,
+    "title": "Stale startup removal and undo",
+    "group": "Maintenance",
+    "description": "Back up the exact current-user entry, remove only after approval and verify safe restore.",
+    "experimental": false
+  },
+  {
+    "id": 19,
+    "title": "Storage explorer",
+    "group": "Devices",
+    "description": "Inspect sizes in a chosen folder and disclose skipped items without following junctions or hydrating files.",
+    "experimental": false
+  },
+  {
+    "id": 20,
+    "title": "Supported cache cleanup",
+    "group": "Maintenance",
+    "description": "Preview eligible temporary files, revalidate before cleanup and report verified space reclaimed.",
+    "experimental": false
+  },
+  {
+    "id": 21,
+    "title": "Supported software maintenance",
+    "group": "Maintenance",
+    "description": "Review the official source and verify the installed version after an approved supported update.",
+    "experimental": false
+  },
+  {
+    "id": 22,
+    "title": "Administrator approval and restricted worker",
+    "group": "Maintenance",
+    "description": "Show Windows approval when needed and prove that refusal, tampering and duplicate launches do not start an operation.",
+    "experimental": false
+  },
+  {
+    "id": 23,
+    "title": "Windows integrity check",
+    "group": "Maintenance",
+    "description": "Run read-only DISM and SFC stages and compare results with native Windows checks.",
+    "experimental": false
+  },
+  {
+    "id": 24,
+    "title": "Verified Windows Repair",
+    "group": "Maintenance",
+    "description": "Review, repair and independently recheck known corruption in a disposable Windows image.",
+    "experimental": false
+  },
+  {
+    "id": 25,
+    "title": "Device diagnostics",
+    "group": "Devices",
+    "description": "See the exact failing function, parent, siblings and Windows problem code.",
+    "experimental": false
+  },
+  {
+    "id": 26,
+    "title": "Targeted device disable and re-enable",
+    "group": "Devices",
+    "description": "Change only a supported approved function and verify sibling operation and recovery on spare hardware.",
+    "experimental": true
+  },
+  {
+    "id": 27,
+    "title": "Installed-driver review",
+    "group": "Devices",
+    "description": "Show binding, version, provider, INF and signing information supplied by Windows.",
+    "experimental": false
+  },
+  {
+    "id": 28,
+    "title": "Compatible driver discovery",
+    "group": "Devices",
+    "description": "Distinguish offers, official manufacturer links and offline or unavailable results on a representative pilot.",
+    "experimental": false
+  },
+  {
+    "id": 29,
+    "title": "Battery and power health",
+    "group": "Devices",
+    "description": "Compare reliable measurements of the same battery and separate charge from wear.",
+    "experimental": false
+  },
+  {
+    "id": 30,
+    "title": "Sleep and wake review",
+    "group": "Devices",
+    "description": "Show attribution and supported sleep modes. Generate each eligible local report only on request.",
+    "experimental": false
+  },
+  {
+    "id": 31,
+    "title": "Display and playback audio checks",
+    "group": "Devices",
+    "description": "Diagnose connections and endpoints. Play and stop a test sound on a verified output.",
+    "experimental": false
+  },
+  {
+    "id": 32,
+    "title": "Thermal and throttling evidence",
+    "group": "Health",
+    "description": "Report supported readings with sources and explain unsupported telemetry.",
+    "experimental": false
+  },
+  {
+    "id": 33,
+    "title": "Capacity and upgrade guidance",
+    "group": "Health",
+    "description": "Use comparable repeated observations to explain resource pressure and disclose uncertain compatibility.",
+    "experimental": false
+  },
+  {
+    "id": 34,
+    "title": "Issue journal and follow-up",
+    "group": "Troubleshoot",
+    "description": "Record symptoms locally and distinguish recurring, resolved and unverified outcomes.",
+    "experimental": false
+  },
+  {
+    "id": 35,
+    "title": "Pause for gaming or work",
+    "group": "Settings & support",
+    "description": "Pause Docks jobs and honour quiet hours, battery and metered-network rules.",
+    "experimental": false
+  },
+  {
+    "id": 36,
+    "title": "Selected scheduled checks",
+    "group": "Settings & support",
+    "description": "Run opted-in read-only modules and show completed and missed runs across upgrades.",
+    "experimental": false
+  },
+  {
+    "id": 37,
+    "title": "Quiet actionable alerts",
+    "group": "Home",
+    "description": "Notify on meaningful changes, respecting quiet hours and per-source preferences.",
+    "experimental": false
+  },
+  {
+    "id": 38,
+    "title": "Local data controls",
+    "group": "Settings & support",
+    "description": "Show saved data, manage its retention and protect undo records during ordinary cleanup.",
+    "experimental": false
+  },
+  {
+    "id": 39,
+    "title": "Approved driver installation",
+    "group": "Devices",
+    "description": "Approve one exact supported offer and verify version, status, restart and recovery on eligible spare hardware.",
+    "experimental": true
+  },
+  {
+    "id": 40,
+    "title": "Module-wide acceptance and help",
+    "group": "Settings & support",
+    "description": "Document availability and verify installed flows, accessibility, privacy and recovery against the final build.",
+    "experimental": true
+  },
+  {
+    "id": 41,
+    "title": "Catch a problem as it happens",
+    "group": "Troubleshoot",
+    "description": "Start a time-limited local recording and mark a symptom. Join available evidence to the marker and disclose missing sources.",
+    "experimental": false
+  },
+  {
+    "id": 42,
+    "title": "Pin a known-good check",
+    "group": "History",
+    "description": "Keep a chosen comparison baseline through ordinary history rotation. Verify unpinning, account isolation and deletion.",
+    "experimental": false
+  },
+  {
+    "id": 43,
+    "title": "Troubleshoot one app",
+    "group": "Troubleshoot",
+    "description": "Pick an app, see its failures and changes, then verify a guided recheck against that app.",
+    "experimental": false
+  },
+  {
+    "id": 44,
+    "title": "Test a backup restore",
+    "group": "Maintenance",
+    "description": "Restore one selected item into a separate location. Confirm it is usable or show the failure without replacing the original.",
+    "experimental": false
+  },
+  {
+    "id": 45,
+    "title": "Startup folders and scheduled app launches",
+    "group": "Maintenance",
+    "description": "Inventory the extra startup locations and distinguish disabled, unavailable and unresolved entries.",
+    "experimental": false
+  },
+  {
+    "id": 46,
+    "title": "Folder growth over time",
+    "group": "Devices",
+    "description": "Compare selected folders across scans and show growth only where scan scopes match.",
+    "experimental": false
+  },
+  {
+    "id": 47,
+    "title": "Cable or port retest",
+    "group": "Devices",
+    "description": "Save a before reading, guide one physical change, then compare the same device or link.",
+    "experimental": true
+  },
+  {
+    "id": 48,
+    "title": "Microphone and camera check",
+    "group": "Devices",
+    "description": "Show an input meter and local preview, guide permission recovery and release both devices on close.",
+    "experimental": true
+  },
+  {
+    "id": 49,
+    "title": "Recovery readiness",
+    "group": "Maintenance",
+    "description": "Check Windows Recovery Environment availability and explain how to locate a recovery key without collecting it.",
+    "experimental": false
+  },
+  {
+    "id": 50,
+    "title": "Gaming stutter preset",
+    "group": "Troubleshoot",
+    "description": "Compare supported frame-time data with resource readings near a marker. Show missing telemetry explicitly.",
+    "experimental": false
+  },
+  {
+    "id": 51,
+    "title": "Replacement PC checklist",
+    "group": "Devices",
+    "description": "Export selected app and hardware metadata and compare safely with the replacement PC’s inventory.",
+    "experimental": false
+  },
+  {
+    "id": 52,
+    "title": "Per-app connection use",
+    "group": "Devices",
+    "description": "Sample traffic by process and verify totals and coverage with exited apps and unavailable counters.",
+    "experimental": false
+  },
+  {
+    "id": 53,
+    "title": "Guided Windows memory test",
+    "group": "Troubleshoot",
+    "description": "Explain restart requirements, open the Windows tool on request and locate its recorded result after reboot.",
+    "experimental": false
+  },
+  {
+    "id": 54,
+    "title": "Find a tool",
+    "group": "Home",
+    "description": "Search available tools by task or symptom, preview each tool and open its existing route. Verify access constraints and empty results.",
+    "experimental": false
+  },
+  {
+    "id": 55,
+    "title": "Send a bug report manually",
+    "group": "Settings & support",
+    "description": "Add optional notes, preview exact redacted fields, send after approval and show a real receipt or retry.",
+    "experimental": false
+  },
+  {
+    "id": 56,
+    "title": "Automatic bug reports",
+    "group": "Settings & support",
+    "description": "Queue allowlisted app failures only after consent. Verify restart, offline retry, deduplication and deletion on opt-out.",
+    "experimental": false
+  },
+  {
+    "id": 57,
+    "title": "Bug-report outbox and receipts",
+    "group": "Settings & support",
+    "description": "See local, pending, sent and failed reports. Verify cancel, manual retry and receipt matching.",
+    "experimental": false
+  },
+  {
+    "id": 58,
+    "title": "Problem details and alternatives",
+    "group": "Troubleshoot",
+    "description": "When a route stops, explain the completed steps and offer a safe supported alternative or handoff with a recheck.",
+    "experimental": false
+  },
+  {
+    "id": 59,
+    "title": "Recheck a single finding",
+    "group": "Health",
+    "description": "Refresh only the relevant evidence and show whether the finding cleared, changed or remained unknown.",
+    "experimental": false
+  },
+  {
+    "id": 60,
+    "title": "Undo centre",
+    "group": "Maintenance",
+    "description": "Collect actionable undo paths from local receipts. Show conflicts and missing backups, then open the original operation-specific approval when available.",
+    "experimental": false
+  },
+  {
+    "id": 61,
+    "title": "Quick check presets",
+    "group": "Home",
+    "description": "Choose a read-only preset such as Before a call or After a hardware change. Preview the selected checks and settings.",
+    "experimental": false
+  },
+  {
+    "id": 62,
+    "title": "Process and disk-activity sample",
+    "group": "Troubleshoot",
+    "description": "Compare Windows-volume activity with the busiest accessible processes. Show duration and missing coverage. Open Resource Monitor for disk-specific attribution.",
+    "experimental": false
+  },
+  {
+    "id": 63,
+    "title": "GPU and graphics-memory sample",
+    "group": "Troubleshoot",
+    "description": "Show supported engines, activity and dedicated or shared memory with valid adapter attribution.",
+    "experimental": false
+  },
+  {
+    "id": 64,
+    "title": "Compare AC and battery behaviour",
+    "group": "Devices",
+    "description": "Compare equivalent sessions on battery and mains and disclose mismatched conditions.",
+    "experimental": true
+  },
+  {
+    "id": 65,
+    "title": "Storage wear and temperature trends",
+    "group": "Devices",
+    "description": "Plot available drive wear and temperature with source and identity continuity. Unsupported fields stay unavailable.",
+    "experimental": false
+  },
+  {
+    "id": 66,
+    "title": "Before-update checklist",
+    "group": "Maintenance",
+    "description": "Surface pending restarts, free space, backup readiness and pinned baseline before an update.",
+    "experimental": false
+  },
+  {
+    "id": 67,
+    "title": "System volume file-system check",
+    "group": "Maintenance",
+    "description": "Review Windows file-system evidence and offer a bounded native check or handoff. Verify interrupted and unavailable outcomes.",
+    "experimental": false
+  },
+  {
+    "id": 68,
+    "title": "Peripheral disconnect history",
+    "group": "Devices",
+    "description": "Show recurring connect/disconnect evidence for one selected peripheral and distinguish an ambiguous device identity.",
+    "experimental": false
+  },
+  {
+    "id": 69,
+    "title": "Wi‑Fi quality check",
+    "group": "Devices",
+    "description": "Show available signal and loss, then compare two measurements after a placement change.",
+    "experimental": true
+  },
+  {
+    "id": 70,
+    "title": "Network change history",
+    "group": "Devices",
+    "description": "Show changes to the active adapter, VPN and DNS configuration over time. Keep raw addressing out of routine history.",
+    "experimental": false
+  },
+  {
+    "id": 71,
+    "title": "Bluetooth pairing diagnosis",
+    "group": "Devices",
+    "description": "Identify adapter availability, connection state and likely handoffs in Windows. Test paired and disconnected devices.",
+    "experimental": true
+  },
+  {
+    "id": 72,
+    "title": "Monitor mode comparison",
+    "group": "Devices",
+    "description": "Compare active display resolution, refresh rate and HDR state across reconnects. Flag unknown EDID or mode data.",
+    "experimental": true
+  },
+  {
+    "id": 73,
+    "title": "Notifications and tray accessibility",
+    "group": "Settings & support",
+    "description": "Offer an opt-in tray entry into alerts and issue marking with keyboard, screen-reader and restart tests.",
+    "experimental": false
+  },
+  {
+    "id": 74,
+    "title": "Search saved device history",
+    "group": "History",
+    "description": "Filter checks and repairs by time, category and status without exposing another profile’s data.",
+    "experimental": false
+  },
+  {
+    "id": 75,
+    "title": "Maintenance review list",
+    "group": "Maintenance",
+    "description": "Save findings for later review, revalidate each and request individual approval for each supported mutation.",
+    "experimental": false
+  },
+  {
+    "id": 76,
+    "title": "Device health dashboard across PCs",
+    "group": "Settings & support",
+    "description": "Compare freshness and explicitly shared summaries across enrolled PCs. Keep controls view-only and test unlinking.",
+    "experimental": false
+  },
+  {
+    "id": 77,
+    "title": "Keyboard and mouse input test",
+    "group": "Devices",
+    "description": "Test individual keys and pointer controls in a focused window. Show missed or repeated input without recording typed text or monitoring other apps.",
+    "experimental": false
+  },
+  {
+    "id": 78,
+    "title": "Essential runtime check",
+    "group": "Troubleshoot",
+    "description": "For an explicitly supported app, check documented runtime prerequisites and show official recovery links for a verified mismatch.",
+    "experimental": false
+  }
+]

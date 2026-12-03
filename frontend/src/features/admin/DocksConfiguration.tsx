@@ -1,3 +1,4 @@
+import { DocksFeaturePolicy } from "./DocksFeaturePolicy";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../portfolio/projectApi";
 import { OwnerError } from "./OwnerError";
@@ -62,6 +63,7 @@ export function DocksConfiguration({ onSessionExpired }: { onSessionExpired: () 
           {configuration.onlineAiBudget && <BudgetRows budget={configuration.onlineAiBudget} />}
           <div><dt>Windows release feed</dt><dd>{configuration.windowsVersion ? `Version ${configuration.windowsVersion} listed` : "No installer listed"}</dd></div>
         </dl>
+        <DocksFeaturePolicy listedVersion={configuration.windowsVersion} onSessionExpired={onSessionExpired} />
       </>}
     </>}
   </details>;

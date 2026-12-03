@@ -108,8 +108,8 @@ export default function Docks() {
       <div className="docks-hero-inner docks-width">
         <header className="docks-copy">
           <p className="docks-product-name"><img src="/branding/crystal-powers-liquid-mark.svg" alt="" width={20} height={24} /> Crystal Docks for Windows</p>
-          <h1 id="docks-product-title">Know what’s happening on your PC.</h1>
-          <p className="docks-lede">Check performance, storage and drive health in one place. See what Windows reports and decide what to do next.</p>
+          <h1 id="docks-product-title">Find out why your PC is struggling.</h1>
+          <p className="docks-lede">Check performance, storage and hardware on your Windows 11 PC. Compare what changed, troubleshoot common problems and review a fix when Docks can verify one.</p>
           <div className="docks-actions">
             <Link className="docks-primary" to={{ hash: "#get-docks", search: location.search }} preventScrollReset
               onClick={event => {
@@ -135,9 +135,9 @@ export default function Docks() {
               <p className="docks-section-intro">See how your PC is doing and save a baseline to compare with later checks.</p>
             </div>
             <ol className="docks-steps">
-              <li><h3>Install for Windows 11</h3><p>Download the Windows x64 installer when it’s available, then follow the Windows installation prompts.</p></li>
-              <li><h3>Sign in to Crystal Docks</h3><p>Open Docks and sign in with your Crystal Powers account. You can also sign in on the website to manage enrolled devices and shared reports.</p></li>
-              <li><h3>Check this PC</h3><p>Run a device check, then open your overview. Use Advanced view when you want to see findings, saved checks or installed software.</p></li>
+              <li><h3>Install for Windows 11</h3><p>Choose Download for Windows once a signed installer is listed. Open the MSIX in Windows App Installer and follow the prompts.</p></li>
+              <li><h3>Sign in to Crystal Docks</h3><p>Open Docks and sign in or create a Crystal Powers account. Use the nine-digit code from your email, then answer or skip the setup questions.</p></li>
+              <li><h3>Check this PC</h3><p>Choose Check my device for quick readings or Run health check to choose what to inspect. Use Advanced view for findings, history and installed software.</p></li>
             </ol>
           </div> },
         { id: "device-checks", label: "What it checks", icon: <DocksGuideIcon section="device-checks" />,
@@ -150,15 +150,16 @@ export default function Docks() {
               <div><dt>Processor and memory</dt><dd>See processor activity and memory use when you run a check.</dd></div>
               <div><dt>Storage and drive health</dt><dd>See available space and drive warnings Windows reports.</dd></div>
               <div><dt>Findings and history</dt><dd>Review the findings from a check and compare with earlier results on this PC.</dd></div>
-              <div><dt>Installed software</dt><dd>Open Advanced view to look through the software Docks found.</dd></div>
+              <div><dt>Installed software and startup</dt><dd>Find the apps Windows reports, see what starts with the PC and review supported maintenance.</dd></div>
+              <div><dt>Common problems</dt><dd>Find checks for slowdowns, crashes, Wi-Fi, Bluetooth, displays and call devices. Available readings depend on your PC and Windows permissions.</dd></div>
             </dl>
           </div> },
         { id: "docks-plans", label: "Free and Premium", icon: <DocksGuideIcon section="docks-plans" />,
           content: <div className="docks-slide docks-slide-plans">
             <h2>Choose the right level of care</h2>
             <div className="docks-plan-grid">
-              <div><h3>Free checks</h3><p>Run device checks, review the results and keep a history on your PC.</p></div>
-              <div><h3>Premium maintenance</h3><p>Review supported repairs before approving them. Crystal Docks checks your Premium access online when you run a repair.</p></div>
+              <div><h3>Free diagnostics</h3><p>Run device and health checks, compare local history, find large folders, review installed apps and troubleshoot common device problems.</p></div>
+              <div><h3>Premium maintenance</h3><p>Approve supported actions such as eligible cache cleanup, startup changes, software updates and Windows Repair. Docks verifies Premium access online before a supported repair. Some actions also need Windows administrator approval.</p></div>
             </div>
             <aside className="docks-privacy">
               <div><h3>Your history stays on your PC</h3><p>You can choose to share device summaries to see them online, or grant support access when you need help.</p></div>
@@ -173,7 +174,7 @@ export default function Docks() {
             </div>
             <div className="docks-download">
               <h3>Download for Windows</h3>
-              <p className="docks-requirements">The download is open to everyone with Windows 11 (x64). Sign in with your Crystal Powers account to use the app.</p>
+              <p className="docks-requirements">Requires Windows 11 (x64). You can download without an account once the public installer is available. A free Crystal Powers account is required to use the app.</p>
               <p className="docks-release" role="status">
                 {release.state === "loading" && "Checking download availability…"}
                 {release.state === "unlisted" && "The public download is not available yet."}
