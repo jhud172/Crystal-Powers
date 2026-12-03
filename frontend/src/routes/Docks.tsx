@@ -1,5 +1,5 @@
 import { useSiteTheme } from "../app/Layout";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SectionSlider } from "../components/SectionSlider";
 import { useExperience } from "../features/experience/ExperienceContext";
@@ -74,10 +74,18 @@ export default function Docks() {
     if (id !== activeId) void navigate({ hash: "#" + id, search: location.search }, { preventScrollReset: true });
   }
 
+  function scrollToGuide(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    guide.current?.focus({ preventScroll: true });
+    guide.current?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "start" });
+  }
+
+  const getDocks = { hash: "#get-docks", search: location.search };
+  const plans = { hash: "#docks-plans", search: location.search };
   const [release, setRelease] = useState<Release>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   usePageMetadata("Crystal Docks for Windows | Crystal Powers",
-    "Check your Windows 11 PC, understand what Crystal Docks finds and review supported repairs.", "/projects/docks", preview);
+    "Start with free Windows 11 diagnostics. Find what changed on your PC and unlock supported maintenance with Crystal Docks Premium.", "/projects/docks", preview);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -108,20 +116,26 @@ export default function Docks() {
       <div className="docks-hero-inner docks-width">
         <header className="docks-copy">
           <p className="docks-product-name"><img src="/branding/crystal-powers-liquid-mark.svg" alt="" width={20} height={24} /> Crystal Docks for Windows</p>
-          <h1 id="docks-product-title">Find out why your PC is struggling.</h1>
-          <p className="docks-lede">Check performance, storage and hardware on your Windows 11 PC. Compare what changed, troubleshoot common problems and review a fix when Docks can verify one.</p>
+          <h1 id="docks-product-title">Find out what’s slowing down your PC.</h1>
+          <p className="docks-lede">Run a free check to see what’s using memory, how much storage you have left and which warnings need attention. Save your results so you can spot what changes over time.</p>
           <div className="docks-actions">
-            <Link className="docks-primary" to={{ hash: "#get-docks", search: location.search }} preventScrollReset
-              onClick={event => {
-                if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-                  guide.current?.focus({ preventScroll: true });
-                  guide.current?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "start" });
-                }
-              }}>Get Crystal Docks <DocksActionIcon action="download" /></Link>
-            <Link className="docks-secondary" to="/account/dashboard/docks">Sign in <DocksActionIcon action="sign-in" /></Link>
+            {release.state === "available"
+              ? <a className="docks-primary" href={releasePath + "/" + release.version + "/download"}>Download Docks for free <DocksActionIcon action="download" /></a>
+              : <Link className="docks-primary" to={getDocks} onClick={scrollToGuide} preventScrollReset>Get Crystal Docks <DocksActionIcon action="download" /></Link>}
+            <Link className="docks-secondary" to={plans} onClick={scrollToGuide} preventScrollReset>Compare Free and Premium</Link>
           </div>
+          <p className="docks-hero-note">Windows 11 (x64). Already use Docks? <Link className="docks-report-link" to="/account/dashboard/docks">Sign in</Link></p>
         </header>
         <DocksPreview />
+      </div>
+    </section>
+
+    <section className="docks-benefits docks-width" aria-labelledby="docks-benefits-title">
+      <h2 id="docks-benefits-title">Know what to check next.</h2>
+      <div className="docks-benefit-grid">
+        <div><DocksGuideIcon section="device-checks" /><h3>PC feels slower?</h3><p>Check processor and memory use and look back at earlier results to see what changed.</p></div>
+        <div><DocksGuideIcon section="get-docks" /><h3>Running out of space?</h3><p>Find large folders and see what’s using your storage before deciding what to keep.</p></div>
+        <div><DocksGuideIcon section="first-check" /><h3>Something stopped working?</h3><p>Find focused checks for Wi-Fi, Bluetooth, displays, microphones and cameras.</p></div>
       </div>
     </section>
 
@@ -156,10 +170,19 @@ export default function Docks() {
           </div> },
         { id: "docks-plans", label: "Free and Premium", icon: <DocksGuideIcon section="docks-plans" />,
           content: <div className="docks-slide docks-slide-plans">
-            <h2>Choose the right level of care</h2>
+            <h2>Start free. Upgrade for maintenance.</h2>
             <div className="docks-plan-grid">
-              <div><h3>Free diagnostics</h3><p>Run device and health checks, compare local history, find large folders, review installed apps and troubleshoot common device problems.</p></div>
-              <div><h3>Premium maintenance</h3><p>Approve supported actions such as eligible cache cleanup, startup changes, software updates and Windows Repair. Docks verifies Premium access online before a supported repair. Some actions also need Windows administrator approval.</p></div>
+              <div>
+                <h3>Free diagnostics</h3>
+                <p>Find out what needs attention with device and health checks, local history, storage breakdowns and tools for common problems.</p>
+                <Link className="docks-secondary" to={getDocks} onClick={scrollToGuide} preventScrollReset>Get Docks for free <DocksActionIcon action="download" /></Link>
+              </div>
+              <div>
+                <h3>Premium maintenance</h3>
+                <p>Approve supported actions such as eligible cache cleanup, startup changes, software updates and Windows Repair. Some actions also need Windows administrator approval.</p>
+                <Link className="docks-primary" to="/account/dashboard/billing">View Premium plans <DocksActionIcon action="sign-in" /></Link>
+                <p className="docks-plan-note">Sign in to see available plans before subscribing.</p>
+              </div>
             </div>
             <aside className="docks-privacy">
               <div><h3>Your history stays on your PC</h3><p>You can choose to share device summaries to see them online, or grant support access when you need help.</p></div>
@@ -206,6 +229,11 @@ export default function Docks() {
         <details><summary>Do I have to share my reports?</summary><p>No. You can keep your check history on this PC. Sharing a device summary is optional.</p></details>
         <div className="docks-help-links"><Link className="docks-report-link" to="/docks/support">Get Crystal Docks support</Link><Link className="docks-report-link" to="/projects/docks/terms">Read the Crystal Docks terms</Link></div>
       </div>
+    </section>
+
+    <section className="docks-close docks-width" aria-labelledby="docks-close-title">
+      <div><h2 id="docks-close-title">Get to know this PC.</h2><p>Start with a free device check and save a result you can come back to.</p></div>
+      <Link className="docks-primary" to={getDocks} onClick={scrollToGuide} preventScrollReset>Get Crystal Docks <DocksActionIcon action="download" /></Link>
     </section>
   </article>;
 }
