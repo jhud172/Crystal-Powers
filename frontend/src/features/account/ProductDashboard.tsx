@@ -13,7 +13,31 @@ const areas = [
 ] as const;
 
 export type DashboardArea = typeof areas[number]["id"] | "hub";
-type WorkspaceLink = { connected: boolean };
+type WorkspaceLink = { connected: boolean; products?: readonly { id: string }[] };
+type DashboardProduct = {
+  id: "docks" | "powers"; name: string; role: string; description: string;
+  route?: string; action?: string; ownerStudio?: boolean; linkedClient?: boolean;
+};
+
+function dashboardProducts(member: boolean, access: WorkspaceAccess | null, link: WorkspaceLink | null): DashboardProduct[] {
+  const products: DashboardProduct[] = [];
+  // Older servers omit products. The existing verified Docks session remains the fallback.
+  if (member && (!Array.isArray(link?.products) || link.products.some(product => product?.id === "docks"))) {
+    products.push({ id: "docks", name: "Crystal Docks", role: "Product account",
+      description: "Manage your devices, reports and support access.", route: "/account/dashboard/docks", action: "Open Docks" });
+  }
+  if (access) {
+    products.push({ id: "powers", name: "Crystal Powers", role: workspaceRole(access) + " workspace",
+      description: access.kind === "client" ? "Follow your projects, files and conversations with Crystal Powers."
+        : "Open your team workspace with your current role and permissions.",
+      route: access.kind === "client" ? "/client" : "/team",
+      action: access.kind === "client" ? "Open client workspace" : "Open team workspace",
+      ownerStudio: access.kind === "team" && access.role === "OWNER" });
+  } else if (member && link?.connected) {
+    products.push({ id: "powers", name: "Crystal Powers", role: "Connected client workspace", description: "", linkedClient: true });
+  }
+  return products;
+}
 const endpoint = "/api/client/auth/product-link";
 
 export function hasWorkspaceBilling(access: WorkspaceAccess | null) {
@@ -69,26 +93,37 @@ export function DashboardEntryLinks() {
 }
 
 export function DashboardOverview({ token, access }: { token?: string; access: WorkspaceAccess | null }) {
+  const productLink = useProductLink(token);
+  const products = dashboardProducts(Boolean(token), access, productLink.link);
   return <div className="product-dashboard-overview">
     <section className="product-dashboard-panel" aria-labelledby="dashboard-overview-title">
       <h2 id="dashboard-overview-title">{access ? "Welcome, " + access.displayName : "Your overview"}</h2>
       <p>Open your products and workspaces, and manage your account from here.</p>
-      {access?.kind === "client" && <Link className="studio-button" to="/client">Open your client workspace</Link>}
-      {access?.kind === "team" && <div className="product-dashboard-workspaces">
-        <Link className="studio-button" to="/team">Open team workspace</Link>
-        {access.role === "OWNER" && <Link className="studio-button" to="/admin">Open owner studio</Link>}
-        {access.permissions.includes("READ_SUPPORT") && <p>
-          Your team workspace includes client requests{access.permissions.includes("MANAGE_BILLING") ? " and client billing" : ""}.
-        </p>}
-      </div>}
+      <nav className="product-dashboard-products" aria-labelledby="dashboard-products-title">
+        <h3 id="dashboard-products-title">Your products</h3>
+        <ul className="product-dashboard-product-list">
+          {products.map(product => <li key={product.id} className="product-dashboard-product" data-product-id={product.id}>
+            {product.linkedClient && token ? <ClientWorkspacePanel token={token} resource={productLink} compact /> : <>
+              <p className="product-dashboard-product-role">{product.role}</p>
+              <h4>{product.name}</h4>
+              <p>{product.description}</p>
+              <div className="product-dashboard-product-actions">
+                {product.route && <Link className="studio-button" to={product.route}>{product.action}</Link>}
+                {product.ownerStudio && <Link to="/admin">Open owner studio</Link>}
+              </div>
+            </>}
+          </li>)}
+        </ul>
+      </nav>
+      {token && productLink.link && products.length === 0 && <p role="status">No connected products are available. Check your connections in account settings.</p>}
       {!token && <p><Link to="/account/dashboard/docks">Sign in to use Crystal Docks</Link></p>}
-      {token && <div className="product-dashboard-cards">
-        <Link to="/account/dashboard/docks"><strong>Crystal Docks</strong><span>Manage your devices, reports and support access.</span></Link>
-        <Link to="/account/dashboard/billing"><strong>Billing</strong><span>Review Docks Premium, payments and household access.</span></Link>
-        <Link to="/account/dashboard/account"><strong>Account</strong><span>Manage your linked workspace and Docks data.</span></Link>
-      </div>}
+      {token && productLink.error && <p role="status">Your connected products could not be checked. <button className="admin-secondary" type="button" onClick={productLink.retry}>Check products again</button></p>}
+      {token && !access && !productLink.link && !productLink.error && <p role="status">Checking your connected products…</p>}
+      <div className="product-dashboard-account-links" aria-label="Dashboard management">
+        {(token || hasWorkspaceBilling(access)) && <Link to="/account/dashboard/billing">Billing</Link>}
+        <Link to="/account/dashboard/account">Account settings</Link>
+      </div>
     </section>
-    {token && !access && <ClientWorkspaceLink token={token} connectedOnly />}
   </div>;
 }
 
@@ -120,23 +155,41 @@ export function DashboardAccount({ token, access, children, preferenceKey }: {
   </div>;
 }
 
-function ClientWorkspaceLink({ token, connectedOnly = false }: { token: string; connectedOnly?: boolean }) {
-  const navigate = useNavigate();
-  const [link, setLink] = useState<WorkspaceLink | null>(null);
+function useProductLink(token?: string) {
+  const [result, setResult] = useState<{ token: string; value: WorkspaceLink } | null>(null);
   const [refresh, setRefresh] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-
+  const [failure, setFailure] = useState<{ token: string; message: string } | null>(null);
+  const link = result && result.token === token ? result.value : null;
+  const error = failure && failure.token === token ? failure.message : "";
+  function setLink(value: WorkspaceLink) { if (token) setResult({ token, value }); }
+  function setError(message: string) { setFailure(token && message ? { token, message } : null); }
+  function retry() { setError(""); setRefresh(value => value + 1); }
   useEffect(() => {
+    if (!token) return;
     const controller = new AbortController();
     void api<WorkspaceLink>(endpoint, {
       headers: { Authorization: "Bearer " + token }, signal: controller.signal,
-    }).then(setLink).catch(failure => {
-      if (!controller.signal.aborted) setError((failure as Error).message);
+    }).then(value => { if (!controller.signal.aborted) setResult({ token, value }); }).catch(failure => {
+      if (!controller.signal.aborted) setFailure({ token, message: (failure as Error).message });
     });
     return () => controller.abort();
   }, [token, refresh]);
+  return { link, error, setLink, setError, retry };
+}
+
+type ProductLinkResource = ReturnType<typeof useProductLink>;
+function ClientWorkspaceLink({ token }: { token: string }) {
+  const resource = useProductLink(token);
+  return <ClientWorkspacePanel token={token} resource={resource} />;
+}
+
+function ClientWorkspacePanel({ token, resource, compact = false }: {
+  token: string; resource: ProductLinkResource; compact?: boolean;
+}) {
+  const navigate = useNavigate();
+  const { link, error, setLink, setError } = resource;
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
 
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -163,9 +216,9 @@ function ClientWorkspaceLink({ token, connectedOnly = false }: { token: string; 
     });
   }
 
-  if (connectedOnly && !link?.connected) return null;
-  return <section className="product-dashboard-panel" aria-labelledby="powers-title">
-    <h2 id="powers-title">Client workspace</h2>
+  return <section className={compact ? "product-dashboard-product-content" : "product-dashboard-panel"} aria-labelledby="powers-title">
+    {compact ? <><p className="product-dashboard-product-role">Connected client workspace</p><h4 id="powers-title">Crystal Powers</h4></>
+      : <h2 id="powers-title">Client workspace</h2>}
     <p>See project progress, files and conversations in your client workspace.</p>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
@@ -191,7 +244,7 @@ function ClientWorkspaceLink({ token, connectedOnly = false }: { token: string; 
       </fieldset>
       <Link to="/contact">Contact Crystal Powers</Link>
     </form> : error ? <button className="admin-secondary" type="button" onClick={() => {
-      setError(""); setRefresh(value => value + 1);
+      resource.retry();
     }}>Retry workspace check</button> : <p role="status">Checking your workspace…</p>}
   </section>;
 }

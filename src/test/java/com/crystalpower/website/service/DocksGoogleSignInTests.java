@@ -28,7 +28,8 @@ class DocksGoogleSignInTests {
                         "classpath:db/migration/V88__docks_email_sign_in.sql",
                         "classpath:db/migration/V106__docks_account_deletion.sql",
                         "classpath:db/migration/V99__docks_google_sign_in.sql",
-                        "classpath:db/migration/V111__docks_browser_sessions.sql").build();
+                        "classpath:db/migration/V111__docks_browser_sessions.sql",
+                        "classpath:db/migration/V138__shared_product_accounts.sql").build();
         try {
             var db = new JdbcTemplate(database);
             var tx = new TransactionTemplate(new DataSourceTransactionManager(database));

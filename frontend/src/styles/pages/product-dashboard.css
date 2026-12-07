@@ -106,3 +106,56 @@
   color: var(--studio-text);
   font: inherit;
 }
+/* Product access is separate from account-management destinations. */
+.product-dashboard-products { margin-block: 1.75rem; }
+.product-dashboard-products > h3 { margin-block: 0 .85rem; font-size: 1.15rem; line-height: 1.4; }
+.product-dashboard-product-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.product-dashboard-product {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1rem, 2.8vw, 1.5rem);
+  border: 1px solid var(--studio-control-line);
+  border-radius: var(--studio-panel-radius);
+  background: var(--studio-bg);
+}
+.product-dashboard-product h4 { margin-block: .35rem .65rem; font-size: 1.4rem; line-height: 1.35; }
+.product-dashboard-product p { margin-block: 0 .85rem; }
+.product-dashboard-product .product-dashboard-product-role {
+  margin: 0;
+  color: var(--studio-muted);
+  font-size: .85rem;
+  font-weight: 650;
+}
+.product-dashboard-product-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .8rem 1rem;
+  margin-top: auto;
+  padding-top: .5rem;
+}
+.product-dashboard-product-content { height: 100%; }
+.product-dashboard-product-content .product-dashboard-toolbar { margin-bottom: 0; }
+.product-dashboard-product a, .product-dashboard-account-links a { overflow-wrap: anywhere; }
+.product-dashboard-product a:focus-visible,
+.product-dashboard-product button:focus-visible,
+.product-dashboard-account-links a:focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 4px;
+}
+.product-dashboard-account-links { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; }
+.product-dashboard-account-links a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: .23em; }
+@media (forced-colors: active) {
+  .product-dashboard-product { border-color: CanvasText; }
+  .product-dashboard-product a:focus-visible,
+  .product-dashboard-product button:focus-visible,
+  .product-dashboard-account-links a:focus-visible { outline-color: Highlight; }
+}

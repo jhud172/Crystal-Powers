@@ -15,7 +15,8 @@ class CombinedSchemaUpgradeTests {
             "automation_output", "automation_provider_health", "support_agreement", "support_mail_receipt",
             "support_mail_connection", "support_mail_poll", "support_mail_poll_event",
             "automation_engineering_input", "communication_control", "communication_action",
-            "communication_event", "automation_conversation_input");
+            "communication_event", "automation_conversation_input", "platform_account", "platform_product",
+            "platform_membership", "platform_docks_identity");
 
     @Test
     void upgradesPopulatedReleasedSchemaWithoutChangingExistingHistoryOrLinks() {
@@ -63,9 +64,9 @@ class CombinedSchemaUpgradeTests {
                 docks, client);
 
         // Rehearse this release boundary independently of later migrations.
-        var upgraded = Flyway.configure().dataSource(dataSource).target("137").load();
-        assertEquals(22, upgraded.migrate().migrationsExecuted);
-        assertEquals("137", upgraded.info().current().getVersion().getVersion());
+        var upgraded = Flyway.configure().dataSource(dataSource).target("139").load();
+        assertEquals(24, upgraded.migrate().migrationsExecuted);
+        assertEquals("139", upgraded.info().current().getVersion().getVersion());
         assertEquals(releasedHistory, db.queryForList("""
                 SELECT version, description, script, checksum, success FROM flyway_schema_history
                 WHERE installed_rank <= ? ORDER BY installed_rank
@@ -76,6 +77,10 @@ class CombinedSchemaUpgradeTests {
                 SELECT client_credentials_version FROM docks_client_link
                 WHERE docks_account_id = ? AND client_account_id = ?
                 """, Integer.class, docks, client));
+        assertEquals(docks, db.queryForObject(
+                "SELECT account_id FROM platform_docks_identity WHERE docks_account_id = ?", UUID.class, docks));
+        assertEquals(List.of("docks"), db.queryForList(
+                "SELECT product_key FROM platform_membership WHERE account_id = ?", String.class, docks));
         assertEquals("Fixture request", db.queryForObject("SELECT subject FROM support_request WHERE id = ?", String.class, request));
         assertEquals(1, db.queryForObject("""
                 SELECT COUNT(*) FROM client_request WHERE request_id = ? AND account_id = ?
@@ -85,7 +90,8 @@ class CombinedSchemaUpgradeTests {
                 """, Integer.class, request, client));
 
         for (String table : PRIVATE_TABLES) {
-            assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class), table);
+            assertEquals(table.startsWith("platform_") ? 1 : 0,
+                    db.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class), table);
             if (postgresUrl != null) {
                 assertTrue(db.queryForObject("""
                         SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass(?)

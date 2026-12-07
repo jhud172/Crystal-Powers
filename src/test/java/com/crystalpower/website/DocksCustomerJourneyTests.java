@@ -335,7 +335,8 @@ class DocksCustomerJourneyTests {
                 client, workspace, email, "Synthetic linked client", passwords.encode(password));
 
         asCustomer(get(path), desktop).andExpect(status().isUnauthorized());
-        asCustomer(get(path), browser).andExpect(status().isOk()).andExpect(jsonPath("$.connected").value(false));
+        asCustomer(get(path), browser).andExpect(status().isOk()).andExpect(jsonPath("$.connected").value(false))
+                .andExpect(jsonPath("$.products.length()").value(1)).andExpect(jsonPath("$.products[0].id").value("docks"));
         asCustomer(body(post(path), Map.of("email", email, "password", password)), browser).andExpect(status().isForbidden());
         asCustomer(body(post(path).with(csrf()), Map.of("email", email, "password", "incorrect")), browser)
                 .andExpect(status().isUnauthorized());

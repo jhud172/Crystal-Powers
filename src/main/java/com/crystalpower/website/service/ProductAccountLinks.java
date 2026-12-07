@@ -1,6 +1,7 @@
 package com.crystalpower.website.service;
 
 import com.crystalpower.website.security.ClientPrincipal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -12,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class ProductAccountLinks {
+    public record Product(String id) {}
     public static final String BROWSER_GRANT = ProductAccountLinks.class.getName() + ".browserGrant";
     private final DocksEmailSignIn docks;
     private final JdbcTemplate db;
@@ -30,6 +32,12 @@ public class ProductAccountLinks {
                 """, (row, i) -> new ClientPrincipal(row.getObject("id", UUID.class),
                 row.getObject("workspace_id", UUID.class), row.getString("display_name"),
                 row.getInt("credentials_version")), account).stream().findFirst());
+    }
+
+    public List<Product> products(String grant) {
+        return docks.browserAccount(grant).flatMap(account -> DocksPlatformIdentity.sharedAccount(db, account))
+                // A Docks-scoped browser grant can only disclose its own product today.
+                .map(ignored -> List.of(new Product("docks"))).orElseGet(List::of);
     }
 
     public boolean valid(String grant, ClientPrincipal principal) {

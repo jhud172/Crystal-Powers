@@ -33,7 +33,8 @@ COMMERCIAL_TABLES = (
     "support_mail_connection", "support_mail_poll", "support_mail_poll_event", "automation_engineering_input",
     "communication_control", "communication_action", "communication_event", "automation_conversation_input",
 )
-TABLES = CORE_TABLES + ("project_media_budget", "team_workspace", "team_account", "team_invitation", "team_audit", "team_channel", "team_message", "team_message_attachment", "support_request", "support_message", "support_event", "support_attachment", "billing_payment_request", "client_account", "client_invitation", "client_request", "client_reply", "billing_customer", "billing_intent", "billing_checkout_attempt", "billing_stripe_event", "team_group", "team_group_member", "team_channel_read", "team_mention", "team_role_profile", "team_preferences", "team_channel_preferences", "billing_observation", "billing_provider_payment", "billing_payment_link", "billing_provider_adjustment", "billing_payment_mutex", "billing_invoice_sync", "billing_invoice_allocation", "billing_client_invoice", "billing_refund_request", "assistant_budget") + DOCKS_TABLES + COMMERCIAL_TABLES
+PLATFORM_TABLES = ("platform_account", "platform_product", "platform_membership", "platform_docks_identity")
+TABLES = CORE_TABLES + ("project_media_budget", "team_workspace", "team_account", "team_invitation", "team_audit", "team_channel", "team_message", "team_message_attachment", "support_request", "support_message", "support_event", "support_attachment", "billing_payment_request", "client_account", "client_invitation", "client_request", "client_reply", "billing_customer", "billing_intent", "billing_checkout_attempt", "billing_stripe_event", "team_group", "team_group_member", "team_channel_read", "team_mention", "team_role_profile", "team_preferences", "team_channel_preferences", "billing_observation", "billing_provider_payment", "billing_payment_link", "billing_provider_adjustment", "billing_payment_mutex", "billing_invoice_sync", "billing_invoice_allocation", "billing_client_invoice", "billing_refund_request", "assistant_budget") + DOCKS_TABLES + COMMERCIAL_TABLES + PLATFORM_TABLES
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -170,7 +171,7 @@ def restore_local(args):
         raise ValueError("Unexpected browser role.")
     grantees = ",".join(["PUBLIC", *(role for role in restricted_roles if role != "service_role")])
     sql("REVOKE ALL ON TABLE " + ",".join("public." + table for table in tables) + " FROM " + grantees)
-    restricted_tables = [table for table in tables if table in DOCKS_TABLES or table in COMMERCIAL_TABLES]
+    restricted_tables = [table for table in tables if table in DOCKS_TABLES or table in COMMERCIAL_TABLES or table in PLATFORM_TABLES]
     if "service_role" in restricted_roles and restricted_tables:
         sql("REVOKE ALL ON TABLE " + ",".join("public." + table for table in restricted_tables) + " FROM service_role")
     if sequences:

@@ -36,7 +36,8 @@ class DocksAccountDeletionTests {
                         "classpath:db/migration/V106__docks_account_deletion.sql",
                         "classpath:db/migration/V107__detach_closed_docks_billing.sql",
                         "classpath:db/migration/V111__docks_browser_sessions.sql",
-                        "classpath:db/migration/V114__docks_onboarding_preferences.sql").build();
+                        "classpath:db/migration/V114__docks_onboarding_preferences.sql",
+                        "classpath:db/migration/V138__shared_product_accounts.sql").build();
         try {
             var db = new JdbcTemplate(database);
             var tx = new TransactionTemplate(new DataSourceTransactionManager(database));
@@ -48,6 +49,12 @@ class DocksAccountDeletionTests {
             UUID device = UUID.randomUUID(), otherDevice = UUID.randomUUID(), terminal = UUID.randomUUID(), abandoned = UUID.randomUUID();
             var now = OffsetDateTime.now(ZoneOffset.UTC);
             db.update("INSERT INTO docks_account(id, display_name) VALUES (?, 'Fixture'), (?, 'Other')", account, other);
+            tx.executeWithoutResult(status -> {
+                DocksPlatformIdentity.enrolVerified(db, account);
+                DocksPlatformIdentity.enrolVerified(db, other);
+            });
+            db.update("INSERT INTO platform_product(product_key) VALUES ('fixture-other-product')");
+            db.update("INSERT INTO platform_membership(account_id, product_key) VALUES (?, 'fixture-other-product')", account);
             db.update("INSERT INTO docks_identity(issuer, subject, account_id) VALUES (?, ?, ?)",
                     DocksEmailSignIn.ISSUER, "fixture@example.invalid", account);
             db.update("INSERT INTO docks_device(id, account_id, installation_id, label) VALUES (?, ?, ?, 'Fixture')",
@@ -95,6 +102,10 @@ class DocksAccountDeletionTests {
             assertEquals(DocksAccountDeletion.Result.BILLING_OPEN, service.delete(token));
             checkout.put("status", "expired");
             assertEquals(DocksAccountDeletion.Result.DELETED, service.delete(token));
+            assertTrue(DocksPlatformIdentity.sharedAccount(db, account).isEmpty());
+            assertEquals(java.util.List.of("fixture-other-product"), db.queryForList(
+                    "SELECT product_key FROM platform_membership WHERE account_id = ?", String.class, account));
+            assertEquals(other, DocksPlatformIdentity.sharedAccount(db, other).orElseThrow());
             assertTrue(signIn.account(token).isEmpty());
             assertTrue(signIn.account(oldToken).isEmpty());
             assertEquals(other, signIn.account(otherToken).orElseThrow());

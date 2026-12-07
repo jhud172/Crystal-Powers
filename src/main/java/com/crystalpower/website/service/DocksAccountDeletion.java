@@ -103,6 +103,7 @@ public class DocksAccountDeletion {
                 WHERE account_id = ? AND attempt_id IN (SELECT attempt_id FROM docks_subscription_status)
                 """, account);
         db.update("DELETE FROM docks_access_key_audit WHERE actor_id = ?", account);
+        DocksPlatformIdentity.removeDocksMembership(db, account);
         db.update("DELETE FROM docks_account WHERE id = ?", account);
     }
 }

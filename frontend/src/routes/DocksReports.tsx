@@ -241,11 +241,11 @@ export default function DocksReports() {
   }
 
   function deleteAccount() {
-    if (!window.confirm("Permanently delete your Crystal Powers product sign-in and uploaded Docks data? Any linked client workspace will be disconnected.")) return;
+    if (!window.confirm("Permanently delete your Crystal Docks account and uploaded Docks data? Any linked client workspace will be disconnected.")) return;
     void run(async () => {
       await accountRequest("account", "DELETE");
       clearSession();
-      setNotice("Your product sign-in and uploaded Docks data have been deleted.");
+      setNotice("Your Crystal Docks account and uploaded Docks data have been deleted.");
     });
   }
 
@@ -375,11 +375,11 @@ export default function DocksReports() {
   const productSignIn = !session && (!access || area === "docks" || area === "billing" && !workspaceBilling);
   const privacy = session && <details>
         <summary>Account privacy</summary>
-        <section className="admin-form" aria-label="Delete product sign-in">
-          <p>Delete your Crystal Powers product sign-in, enrolled devices and uploaded Docks data. This disconnects any client workspace. Client projects, saved checks on Windows and past billing records are kept.</p>
-          <p>To remove saved Windows checks too, use Clear saved checks in Advanced view before deleting your product sign-in.</p>
+        <section className="admin-form" aria-label="Delete Crystal Docks account">
+          <p>Delete your Crystal Docks account, enrolled devices and uploaded Docks data. This disconnects any client workspace. Client projects, saved checks on Windows and past billing records are kept.</p>
+          <p>To remove saved Windows checks too, use Clear saved checks in Advanced view before deleting your Crystal Docks account.</p>
           <p>Sign in again if your session is older than ten minutes. If you have a subscription, arrange cancellation in Stripe and wait for the paid period to end.</p>
-          <button className="admin-secondary" type="button" disabled={busy} onClick={deleteAccount}>Delete product sign-in</button>
+          <button className="admin-secondary" type="button" disabled={busy} onClick={deleteAccount}>Delete Crystal Docks account</button>
         </section>
       </details>;
 

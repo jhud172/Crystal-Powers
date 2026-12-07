@@ -134,6 +134,7 @@ public class DocksEmailSignIn {
                 addIdentity(ISSUER, verifiedEmail, created);
                 return created;
             });
+            DocksPlatformIdentity.enrolVerified(db, account);
             return Optional.of(issueSession(account, browser));
         });
     }
@@ -156,21 +157,23 @@ public class DocksEmailSignIn {
         String issuer = "https://accounts.google.com";
         return transaction.execute(status -> {
             lockGate();
-            return identity(issuer, verified.subject()).orElseGet(() -> {
-                UUID account;
+            UUID account = identity(issuer, verified.subject()).orElseGet(() -> {
+                UUID resolved;
                 if (verified.authoritativeEmail()) {
                     String email = normaliseEmail(verified.email());
-                    account = identity(ISSUER, email).orElseGet(() -> {
+                    resolved = identity(ISSUER, email).orElseGet(() -> {
                         var created = newAccount();
                         addIdentity(ISSUER, email, created);
                         return created;
                     });
                 } else {
-                    account = newAccount();
+                    resolved = newAccount();
                 }
-                addIdentity(issuer, verified.subject(), account);
-                return account;
+                addIdentity(issuer, verified.subject(), resolved);
+                return resolved;
             });
+            DocksPlatformIdentity.enrolVerified(db, account);
+            return account;
         });
     }
 

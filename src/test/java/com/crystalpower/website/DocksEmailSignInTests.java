@@ -26,7 +26,8 @@ class DocksEmailSignInTests {
                             "classpath:db/migration/V88__docks_email_sign_in.sql",
                             "classpath:db/migration/V106__docks_account_deletion.sql",
                             "classpath:db/migration/V109__limit_docks_email_code_attempts.sql",
-                            "classpath:db/migration/V111__docks_browser_sessions.sql").build();
+                            "classpath:db/migration/V111__docks_browser_sessions.sql",
+                        "classpath:db/migration/V138__shared_product_accounts.sql").build();
         try {
             var db = new JdbcTemplate(database);
             var email = mock(EmailTransport.class);

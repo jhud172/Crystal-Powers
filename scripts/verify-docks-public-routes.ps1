@@ -53,7 +53,8 @@ try {
     $privatePages = @('docks/reports')
     if (!$isPilot) {
         $docksPages['projects/docks'] = 'Crystal Docks for Windows'
-        foreach ($route in 'account/dashboard', 'account/dashboard/docks', 'account/dashboard/hub') {
+        foreach ($route in 'account/dashboard', 'account/dashboard/docks', 'account/dashboard/hub',
+                'account/dashboard/billing', 'account/dashboard/account') {
             $docksPages[$route] = 'Product dashboard'
             $privatePages += $route
         }
@@ -61,7 +62,8 @@ try {
     foreach ($route in $docksPages.Keys) {
         $page = Read-Route $route 200
         if (!$page.Text.Contains("<title>$($docksPages[$route]) | Crystal Powers</title>") -or
-            ($page.NoIndex -ne ($isPilot -or $route -in $privatePages))) {
+            ($page.NoIndex -ne ($isPilot -or $route -in $privatePages)) -or
+            ($route -in $privatePages -and $page.Text -notmatch '<meta name="robots" content="noindex, nofollow"')) {
             throw "$route returned unexpected page content or indexing rules."
         }
     }
@@ -78,7 +80,14 @@ try {
             throw 'The packaged product page does not reference a built frontend entry.'
         }
         $null = Read-Route $Matches[1] 200
-        $null = Read-Route 'docks/unknown-route' 404
+        foreach ($route in 'docks/unknown-route', 'account/dashboard/unknown-route',
+                'account/dashboard/billing/unknown-route', 'account/dashboard/account/unknown-route') {
+            $missing = Read-Route $route 404
+            if (!$missing.NoIndex -or $missing.Text -notmatch '<title>Page not found \| Crystal Powers</title>' -or
+                $missing.Text -notmatch '<meta name="robots" content="noindex, nofollow"') {
+                throw "$route returned unexpected missing-page content or indexing rules."
+            }
+        }
     }
 
     $methods = @{ email = [bool]$EmailEnabled; google = [bool]$GoogleEnabled }

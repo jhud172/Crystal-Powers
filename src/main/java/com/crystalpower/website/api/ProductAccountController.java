@@ -10,6 +10,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -34,7 +36,9 @@ public class ProductAccountController {
 
     @GetMapping
     public Object status(@RequestHeader(name = "Authorization", required = false) String authorization) {
-        return Map.of("connected", links.client(grant(authorization)).isPresent());
+        String grant = grant(authorization);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(Map.of("connected", links.client(grant).isPresent(), "products", links.products(grant)));
     }
 
     @PostMapping
