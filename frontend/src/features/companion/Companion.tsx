@@ -19,7 +19,7 @@ type Message={role:'user'|'assistant';content:string;sources?:Reply['sources']};
 class SceneBoundary extends Component<PropsWithChildren<{fallback:React.ReactNode}>,{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true};}render(){return this.state.failed?this.props.fallback:this.props.children;}}
 export function Companion(){
  const location=useLocation();const {theme,setTheme}=useSiteTheme();const experience=useExperience();
- const [phase,setPhase]=useState<'docked'|'touring'|'exiting'|'chat'>(()=>location.pathname==='/'&&!seen()&&import.meta.env.VITE_PRISM_TOUR_ENABLED!=='false'?'touring':'docked');
+ const [phase,setPhase]=useState<'docked'|'touring'|'exiting'|'chat'>(()=>location.pathname==='/'&&!seen()&&import.meta.env?.VITE_PRISM_TOUR_ENABLED!=='false'?'touring':'docked');
  const [chapter,setChapter]=useState(0);const [skip,setSkip]=useState(false);const [hidden,setHidden]=useState(false);const [failed,setFailed]=useState(false);
  const [controls,setControls]=useState(defaults);const [demo,setDemo]=useState(0);const [demoAction,setDemoAction]=useState(false);
  const [messages,setMessages]=useState<Message[]>([]);const [input,setInput]=useState('');const [busy,setBusy]=useState(false);

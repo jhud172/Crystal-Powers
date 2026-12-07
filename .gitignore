@@ -36,3 +36,7 @@ gradle-app.setting
 .project
 # JDT-specific (Eclipse Java Development Tools)
 .classpath
+
+# Local Next.js build output
+/frontend/.next/
+/frontend/next-env.d.ts
