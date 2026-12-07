@@ -1,22 +1,36 @@
-const backendPort = process.env.CRYSTAL_PREVIEW_API_PORT ?? "18084";
-if (!/^\d{1,5}$/.test(backendPort) || Number(backendPort) < 1024 || Number(backendPort) > 65535) {
-  throw new Error("CRYSTAL_PREVIEW_API_PORT must be a local port between 1024 and 65535.");
-}
+import { fileURLToPath } from "node:url";
+
+const legacyPages = {
+  "/home.html": "/",
+  "/about.html": "/about",
+  "/services.html": "/services",
+  "/portfolio.html": "/portfolio",
+  "/support.html": "/support",
+  "/contact.html": "/contact",
+};
 
 /** @type {import("next").NextConfig} */
 const config = {
   poweredByHeader: false,
+  turbopack: { root: fileURLToPath(new URL("..", import.meta.url)) },
   typescript: { tsconfigPath: "tsconfig.next.json" },
-  async rewrites() {
-    return {
-      // Temporary loopback bridge while the API contracts move independently.
-      beforeFiles: [{
-        source: "/api/:path*",
-        destination: `http://127.0.0.1:${backendPort}/api/:path*`,
-      }],
-      afterFiles: [],
-      fallback: [],
-    };
+  // Wait for publication checks before committing a 200 response for the document.
+  htmlLimitedBots: /.*/,
+  async redirects() {
+    return Object.entries(legacyPages).map(([source, destination]) => ({
+      source, destination, statusCode: 302,
+    }));
+  },
+  async headers() {
+    return [{
+      source: "/:path*",
+      headers: [
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
+    }];
   },
 };
 

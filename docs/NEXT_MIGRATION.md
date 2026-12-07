@@ -18,7 +18,11 @@ npm --prefix frontend run next:build
 npm --prefix frontend run next:start
 ```
 
-The preview binds to `127.0.0.1:18085`. It renders the current browser routes with a Next.js App Router entry while preserving React Router's navigation guards and fragment handling. The API bridge targets a local backend on port 18084 by default. Set `CRYSTAL_PREVIEW_API_PORT` at build time to select another local fixture port. The preview is marked noindex. The existing Vite build and Render production Dockerfile remain the release path until backend and deployment parity pass.
+The preview binds to `127.0.0.1:18085`. It renders the existing React browser routes with a Next.js App Router entry and retains React Router's navigation guards and fragment handling. Unknown document routes return 404. The six legacy HTML addresses return 302 and carry their query string. Preview responses carry noindex.
+
+Configure CRYSTAL_DATABASE_URL as a PostgreSQL URI with no query or fragment. Use a disposable local Flyway-migrated database for development. Remote database connections verify TLS. Both application processes can use the same fixture while migrating. For local media, set MEDIA_PROVIDER=local and set MEDIA_DIRECTORY to the same absolute fixture path in both processes. Supabase media uses the existing bucket and server-only credentials. Docks release metadata, download gating and terms use the same configuration names as Spring.
+
+The API proxy forwards the remaining routes and methods to loopback port 18084 by default. Set CRYSTAL_PREVIEW_API_PORT at runtime to select another local fixture port. The existing production Dockerfile remains the release path while private API and provider parity are in progress.
 
 The migration verifier compares SQL and Java history with the pinned release and fails on collisions, edited/missing released migrations, or newly added migration numbers below the release ceiling. It checks source history and does not connect to a database.
 
@@ -28,3 +32,16 @@ The migration verifier compares SQL and Java history with the pinned release and
 - The source-history verifier passes on all 93 released migrations. Its seven tests exercise duplicate versions, prior-version additions and changes to released migration files.
 - A disposable PostgreSQL 17 database applied 93 migrations through V115. The six Docks customer-journey tests passed on PostgreSQL and H2. Later batches exercise the populated upgrade and synthetic restore described in the audit. Production recovery and upgrade remain open.
 - A browser rendered the Docks landing page and the account dashboard. The loopback bridge returned HTTP 200 for its session and sign-in availability checks, public projects and health. The preview fixture does not enable real provider sign-in.
+
+
+## Native public API batch
+
+Next.js 16.5.1 uses PostgreSQL directly for published project list and detail, project media publication checks and the Docks feature policy snapshot. Download metadata, the signed installer redirect and Docks terms are also handled by Next.js. The native project reader returns published revisions only and projects approved DTO fields. The media reader enforces the owning project's published references on every read. Both runtimes use the same Docks feature catalogue. The release feed and terms preserve the existing configuration and fail closed when it is missing or invalid.
+
+The API dispatcher selects native code for the migrated public reads and preserves Spring handling for other methods on those paths. Privacy publication, enquiries, identity, private workspaces, Docks device enrolment, payments and worker operations still use Spring. Flyway remains the schema owner. This batch introduces no new database migrations.
+
+The loopback parity script at frontend/scripts/verify-next-public-parity.mjs compares both servers on a seeded PostgreSQL fixture. Its data includes a published project with a newer unpublished revision, a draft-only project, an archived project, a published image and an image referenced only by the newer draft. It also expects one configured Windows release for version 1.2.3.0 and a feature policy override. Use the isolated local fixture only. The script compares exact statuses, cache semantics and response bodies, plus private route denials, redirects and Next document status.
+
+The checked build passed 37 HTTP parity assertions on a disposable PostgreSQL 17 database, including the default and overridden Docks feature policies. The unpublished project, its API and its image returned 404 on the next request. Nine native route and page checks then passed with Spring shut down. The Next.js and Vite production builds both passed. The pull-request workflow runs the Next build and Docks release unit tests alongside the existing Spring QA.
+
+The terms acceptance in this fixture covers withheld publication. No provider asset or hosted records were accessed in the migration checks. Conditional privacy page metadata still uses the Spring publication status. The local PostgreSQL and application processes were shut down after verification.
