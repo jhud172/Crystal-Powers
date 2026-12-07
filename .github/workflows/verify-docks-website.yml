@@ -1,4 +1,4 @@
-name: Verify Docks website release candidate
+name: Verify Powers and Docks release candidate
 
 on:
   pull_request:
@@ -9,7 +9,6 @@ permissions:
 
 jobs:
   website-candidate:
-    if: startsWith(github.head_ref, 'James/docks-')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -30,6 +29,11 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Preserve released database migration history
+        env:
+          RELEASE_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/verify-next-migration-history.py --baseline-commit "$RELEASE_BASE"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
@@ -52,6 +56,18 @@ jobs:
           PG_TEST_DATABASE_PASSWORD: disposable-ci-database
           SKIP_FRONTEND_BUILD: '1'
         run: bash ./gradlew --no-daemon postgresTest --tests '*DocksCustomerJourneyTests'
+      - name: Upgrade a populated release schema on PostgreSQL
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          PG_TEST_DATABASE_URL: jdbc:postgresql://127.0.0.1:55447/crystal_rebuild_test_db_upgrade
+          PG_TEST_DATABASE_USERNAME: crystal_ci
+          PG_TEST_DATABASE_PASSWORD: disposable-ci-database
+          SKIP_FRONTEND_BUILD: '1'
+        run: |
+          docker exec "$POSTGRES_CONTAINER" createdb -U crystal_ci crystal_rebuild_test_db_upgrade
+          docker exec "$POSTGRES_CONTAINER" psql -U crystal_ci -d crystal_rebuild_test_db_upgrade -v ON_ERROR_STOP=1 \
+            -c 'CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon, authenticated, service_role;'
+          bash ./gradlew --no-daemon postgresTest --tests '*CombinedSchemaUpgradeTests'
       - name: Verify the packaged production-profile routes
         shell: bash
         env:

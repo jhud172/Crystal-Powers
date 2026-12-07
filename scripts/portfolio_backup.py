@@ -17,17 +17,23 @@ CORE_TABLES = ("admin_account", "recovery_code", "password_reset", "project", "p
 DOCKS_TABLES = (
     "docks_access_key", "docks_access_key_audit", "docks_access_key_device",
     "docks_account", "docks_ai_allowance", "docks_ai_budget",
-    "docks_ai_budget_gate", "docks_client_link", "docks_device",
+    "docks_ai_budget_gate", "docks_bug_report", "docks_client_link", "docks_device",
     "docks_device_report", "docks_email_challenge", "docks_email_gate",
     "docks_email_rate", "docks_google_challenge", "docks_google_ticket",
-    "docks_household_invitation", "docks_identity", "docks_report_consent",
+    "docks_feature_policy", "docks_household_invitation", "docks_identity", "docks_onboarding_preferences", "docks_report_consent",
     "docks_report_support_audit", "docks_report_support_grant", "docks_research_consent",
     "docks_research_contribution", "docks_session", "docks_stripe_delivery",
     "docks_subscription_checkout", "docks_subscription_event", "docks_subscription_payment_risk",
     "docks_subscription_seat", "docks_subscription_status", "docks_support_diagnostic_log",
     "docks_trial",
 )
-TABLES = CORE_TABLES + ("project_media_budget", "team_workspace", "team_account", "team_invitation", "team_audit", "team_channel", "team_message", "team_message_attachment", "support_request", "support_message", "support_event", "support_attachment", "billing_payment_request", "client_account", "client_invitation", "client_request", "client_reply", "billing_customer", "billing_intent", "billing_checkout_attempt", "billing_stripe_event", "team_group", "team_group_member", "team_channel_read", "team_mention", "team_role_profile", "team_preferences", "team_channel_preferences", "billing_observation", "billing_provider_payment", "billing_payment_link", "billing_provider_adjustment", "billing_payment_mutex", "billing_invoice_sync", "billing_invoice_allocation", "billing_client_invoice", "billing_refund_request", "assistant_budget") + DOCKS_TABLES
+COMMERCIAL_TABLES = (
+    "automation_control", "automation_job", "automation_attempt", "automation_event",
+    "automation_output", "automation_provider_health", "support_agreement", "support_mail_receipt",
+    "support_mail_connection", "support_mail_poll", "support_mail_poll_event", "automation_engineering_input",
+    "communication_control", "communication_action", "communication_event", "automation_conversation_input",
+)
+TABLES = CORE_TABLES + ("project_media_budget", "team_workspace", "team_account", "team_invitation", "team_audit", "team_channel", "team_message", "team_message_attachment", "support_request", "support_message", "support_event", "support_attachment", "billing_payment_request", "client_account", "client_invitation", "client_request", "client_reply", "billing_customer", "billing_intent", "billing_checkout_attempt", "billing_stripe_event", "team_group", "team_group_member", "team_channel_read", "team_mention", "team_role_profile", "team_preferences", "team_channel_preferences", "billing_observation", "billing_provider_payment", "billing_payment_link", "billing_provider_adjustment", "billing_payment_mutex", "billing_invoice_sync", "billing_invoice_allocation", "billing_client_invoice", "billing_refund_request", "assistant_budget") + DOCKS_TABLES + COMMERCIAL_TABLES
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -88,10 +94,19 @@ def backup(args):
     destination.mkdir(parents=True, exist_ok=False)
     (destination / "media").mkdir()
     # Support pre-hub deployments, but never silently omit an unfamiliar business table.
-    available = set(json.loads(sql("SELECT COALESCE(json_agg(table_name), '[]'::json) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'")))
+    available = set(json.loads(sql("""
+        SELECT COALESCE(json_agg(c.relname), '[]'::json)
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+          AND NOT EXISTS (
+              SELECT 1 FROM pg_depend d
+              WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid
+                AND d.refclassid = 'pg_extension'::regclass AND d.deptype = 'e'
+          )
+        """)))
     if not set(CORE_TABLES).issubset(available):
         raise ValueError("The expected application schema is incomplete; backup stopped.")
-    unknown = {name for name in available if name.startswith(("team_", "support_", "client_", "billing_", "project_", "assistant_", "docks_")) and name not in TABLES}
+    unknown = available - set(TABLES)
     if unknown:
         raise ValueError("New business tables require backup inventory review; no incomplete recovery point will be accepted.")
     selected = [name for name in TABLES if name in available]
@@ -150,13 +165,19 @@ def restore_local(args):
     pg("pg_restore", "--exit-on-error", "--no-owner", "--no-acl", "--dbname", os.environ["PGDATABASE"], str(args.directory / "database.dump"))
     # --no-acl does not prevent the target owner's default grants from applying.
     # Reinstate the application's browser-role boundary before reporting success.
-    browser_roles = json.loads(sql("SELECT COALESCE(json_agg(rolname ORDER BY rolname),'[]'::json) FROM pg_roles WHERE rolname IN ('anon','authenticated')"))
-    if any(role not in ("anon", "authenticated") for role in browser_roles):
+    restricted_roles = json.loads(sql("SELECT COALESCE(json_agg(rolname ORDER BY rolname),'[]'::json) FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role')"))
+    if any(role not in ("anon", "authenticated", "service_role") for role in restricted_roles):
         raise ValueError("Unexpected browser role.")
-    grantees = ",".join(["PUBLIC", *browser_roles])
+    grantees = ",".join(["PUBLIC", *(role for role in restricted_roles if role != "service_role")])
     sql("REVOKE ALL ON TABLE " + ",".join("public." + table for table in tables) + " FROM " + grantees)
+    restricted_tables = [table for table in tables if table in DOCKS_TABLES or table in COMMERCIAL_TABLES]
+    if "service_role" in restricted_roles and restricted_tables:
+        sql("REVOKE ALL ON TABLE " + ",".join("public." + table for table in restricted_tables) + " FROM service_role")
     if sequences:
         sql("REVOKE ALL ON SEQUENCE " + ",".join(sequences) + " FROM " + grantees)
+        docks_sequences = [sequence for sequence in sequences if sequence.startswith("public.docks_")]
+        if "service_role" in restricted_roles and docks_sequences:
+            sql("REVOKE ALL ON SEQUENCE " + ",".join(docks_sequences) + " FROM service_role")
     shutil.copytree(args.directory / "media", args.media_directory)
     print("PORTFOLIO_LOCAL_RESTORE_COMPLETE: start the local app with this database, media directory and the separately retained encryption key.")
 
