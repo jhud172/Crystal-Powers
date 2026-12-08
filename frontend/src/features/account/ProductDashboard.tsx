@@ -8,11 +8,12 @@ import { workspaceRole, type WorkspaceAccess } from "./useWorkspaceAccess";
 const areas = [
   { id: "powers", name: "Overview", route: "/account/dashboard" },
   { id: "docks", name: "Crystal Docks", route: "/account/dashboard/docks" },
+  { id: "hub", name: "CrystalHub", route: "/account/dashboard/hub" },
   { id: "billing", name: "Billing", route: "/account/dashboard/billing" },
   { id: "account", name: "Account", route: "/account/dashboard/account" }
 ] as const;
 
-export type DashboardArea = typeof areas[number]["id"] | "hub";
+export type DashboardArea = typeof areas[number]["id"];
 type WorkspaceLink = { connected: boolean };
 const endpoint = "/api/client/auth/product-link";
 

@@ -405,7 +405,7 @@ export default function DocksReports() {
     {signedIn && area === "powers" && <DashboardOverview token={session?.accessToken} access={access} />}
     {signedIn && area === "account" && <DashboardAccount token={session?.accessToken} access={access} preferenceKey={preferenceKey}>{privacy}</DashboardAccount>}
     {signedIn && area === "hub" && <section className="product-dashboard-panel">
-      <h2>CrystalHub</h2><p>CrystalHub isn’t connected to this dashboard.</p>
+      <h2>CrystalHub</h2><p>Under construction.</p>
       <Link to="/account/dashboard">Return to your dashboard</Link>
     </section>}
     {session && (area === "docks" || area === "billing") && <DocksWorkspaceNav active={docksView} />}
