@@ -53,7 +53,8 @@ public class PageMetadataService {
         boolean specialPage = path.equals("/birthday/mission-vi");
         boolean docksReports = path.equals("/docks/reports");
         boolean accountPage = path.equals("/account/dashboard") || path.equals("/account/dashboard/docks")
-                || path.equals("/account/dashboard/hub");
+                || path.equals("/account/dashboard/hub") || path.equals("/account/dashboard/billing")
+                || path.equals("/account/dashboard/account");
         boolean privatePage = ownerPage || teamPage || clientPage || specialPage || docksReports || accountPage;
         boolean missing = !PAGES.containsKey(publicPath) && !privatePage;
         if(path.equals("/privacy") && privacy.ready()){meta=new Meta("Privacy & your data | Crystal Powers","How Crystal Powers handles personal information, contact details and project communications.");missing=false;}

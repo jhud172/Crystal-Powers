@@ -8,6 +8,7 @@ import { usePageMetadata } from "../hooks/usePageMetadata";
 import "../styles/pages/docks.css";
 
 const releasePath = "/api/docks/releases/windows-x64";
+const storeUrl = "https://apps.microsoft.com/detail/9N25MFFM8780";
 const preview = "/renders/docks/overview.png";
 type Release = { state: "loading" | "unlisted" | "error" } | { state: "available"; version: string; sha256: string };
 
@@ -119,9 +120,7 @@ export default function Docks() {
           <h1 id="docks-product-title">Find out what’s slowing down your PC.</h1>
           <p className="docks-lede">Run a free check to see what’s using memory, how much storage you have left and which warnings need attention. Save your results so you can spot what changes over time.</p>
           <div className="docks-actions">
-            {release.state === "available"
-              ? <a className="docks-primary" href={releasePath + "/" + release.version + "/download"}>Download Docks for free <DocksActionIcon action="download" /></a>
-              : <Link className="docks-primary" to={getDocks} onClick={scrollToGuide} preventScrollReset>Get Crystal Docks <DocksActionIcon action="download" /></Link>}
+            <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="download" /></a>
             <Link className="docks-secondary" to={plans} onClick={scrollToGuide} preventScrollReset>Compare Free and Premium</Link>
           </div>
           <p className="docks-hero-note">Windows 11 (x64). Already use Docks? <Link className="docks-report-link" to="/account/dashboard/docks">Sign in</Link></p>
@@ -149,7 +148,7 @@ export default function Docks() {
               <p className="docks-section-intro">See how your PC is doing and save a baseline to compare with later checks.</p>
             </div>
             <ol className="docks-steps">
-              <li><h3>Install for Windows 11</h3><p>Choose Download for Windows once a signed installer is listed. Open the MSIX in Windows App Installer and follow the prompts.</p></li>
+              <li><h3>Install for Windows 11</h3><p>Open the Crystal Docks listing in Microsoft Store and choose Get.</p></li>
               <li><h3>Sign in to Crystal Docks</h3><p>Open Docks and sign in or create a Crystal Powers account. Use the nine-digit code from your email, then answer or skip the setup questions.</p></li>
               <li><h3>Check this PC</h3><p>Choose Check my device for quick readings or Run health check to choose what to inspect. Use Advanced view for findings, history and installed software.</p></li>
             </ol>
@@ -179,7 +178,7 @@ export default function Docks() {
               </div>
               <div>
                 <h3>Premium maintenance</h3>
-                <p>Approve supported actions such as eligible cache cleanup, startup changes, software updates and Windows Repair. Some actions also need Windows administrator approval.</p>
+                <p>Review and approve supported maintenance actions. The first Store release includes read-only startup and storage checks. Available repairs depend on your app version.</p>
                 <Link className="docks-primary" to="/account/dashboard/billing">View Premium plans <DocksActionIcon action="sign-in" /></Link>
                 <p className="docks-plan-note">Sign in to see available plans before subscribing.</p>
               </div>
@@ -197,20 +196,15 @@ export default function Docks() {
             </div>
             <div className="docks-download">
               <h3>Download for Windows</h3>
-              <p className="docks-requirements">Requires Windows 11 (x64). You can download without an account once the public installer is available. A free Crystal Powers account is required to use the app.</p>
-              <p className="docks-release" role="status">
-                {release.state === "loading" && "Checking download availability…"}
-                {release.state === "unlisted" && "The public download is not available yet."}
-                {release.state === "error" && "Couldn’t check download availability. Try again in a moment."}
-                {release.state === "available" && ("Signed installer · Version " + release.version)}
-              </p>
+              <p className="docks-requirements">Available free from Microsoft Store for Windows 11 (x64). A free Crystal Powers account is required to use the app.</p>
               <div className="docks-actions">
-                {release.state === "available" && <a className="docks-primary" href={releasePath + "/" + release.version + "/download"}>Download for Windows <DocksActionIcon action="download" /></a>}
+                <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="download" /></a>
+                {release.state === "available" && <a className="docks-secondary" href={releasePath + "/" + release.version + "/download"}>Download MSIX {release.version} <DocksActionIcon action="download" /></a>}
                 {release.state === "error" && <button className="docks-secondary" type="button" onClick={() => {
                   setRelease({ state: "loading" });
                   setAttempt(value => value + 1);
-                }}>Check again</button>}
-                <Link className={release.state === "available" ? "docks-secondary" : "docks-primary"} to="/account/dashboard/docks">Sign in with Crystal Powers <DocksActionIcon action="sign-in" /></Link>
+                }}>Retry direct-download check</button>}
+                <Link className="docks-secondary" to="/account/dashboard/docks">Sign in with Crystal Powers <DocksActionIcon action="sign-in" /></Link>
               </div>
               {release.state === "available" && <details className="docks-integrity">
                 <summary>Verify the installer</summary>
@@ -233,7 +227,7 @@ export default function Docks() {
 
     <section className="docks-close docks-width" aria-labelledby="docks-close-title">
       <div><h2 id="docks-close-title">Get to know this PC.</h2><p>Start with a free device check and save a result you can come back to.</p></div>
-      <Link className="docks-primary" to={getDocks} onClick={scrollToGuide} preventScrollReset>Get Crystal Docks <DocksActionIcon action="download" /></Link>
+      <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="download" /></a>
     </section>
   </article>;
 }
