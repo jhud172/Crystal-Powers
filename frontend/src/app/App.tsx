@@ -5,6 +5,7 @@ import { Layout } from "./Layout";
 import { About } from "../routes/About";
 import { Accessibility } from "../routes/Accessibility";
 import { Contact } from "../routes/Contact";
+import { EnquiryTrace } from "../routes/EnquiryTrace";
 import { Home } from "../routes/Home";
 import { NotFound } from "../routes/NotFound";
 import { Portfolio } from "../routes/Portfolio";
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/about" element={<About />} />
         <Route path="/privacy" element={<Suspense fallback={<div className="studio-section" role="status">Loading privacy information…</div>}><Privacy/></Suspense>}/>
         <Route path="/accessibility" element={<Accessibility />} />
+        <Route path="/products/enquirytrace" element={<EnquiryTrace />} />
         <Route path="/services" element={<Services />} />
         <Route path="/portfolio" element={<Portfolio />} />
         <Route path="/portfolio/:slug" element={<PortfolioProject />} />

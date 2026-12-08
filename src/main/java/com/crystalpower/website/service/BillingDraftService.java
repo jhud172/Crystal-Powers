@@ -62,6 +62,19 @@ public class BillingDraftService {
     }
     @Transactional
     public Draft create(Authentication auth, UUID request, UUID key, String purpose, String title, long pence, String terms) {
+        return create(auth, request, key, purpose, title, pence, terms, "GENERAL");
+    }
+
+    @Transactional
+    public Draft create(Authentication auth, UUID request, UUID key, String purpose, String title, long pence,
+                        String terms, String category) {
+        String serviceCategory = category == null ? "GENERAL" : category;
+        if (!(switch (serviceCategory) {
+            case "GENERAL" -> true;
+            case "ADD_ON" -> "FULL".equals(purpose);
+            case "AFTERCARE", "PRODUCT" -> "MONTHLY".equals(purpose);
+            default -> false;
+        })) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a category supported by this payment type.");
         var actor = actor(auth, request, true);
         if (key == null || purpose == null || !purpose.matches("FULL|DEPOSIT|BALANCE|MONTHLY") || title == null || title.length() > 200 || terms == null || terms.length() > 3000 || pence < 1 || pence > 99999999) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Check the GBP amount, payment type, description and terms.");
         String cleanTitle = title.strip(), cleanTerms = terms.strip();
@@ -69,11 +82,11 @@ public class BillingDraftService {
         var existing = billing.submission(key);
         if (existing.isPresent()) {
             var draft = existing.get();
-            if (!draft.workspaceId().equals(actor.workspaceId()) || !draft.requestId().equals(request) || !draft.purpose().equals(purpose) || !draft.title().equals(cleanTitle) || draft.amountPence() != pence || !draft.terms().equals(cleanTerms) || !Objects.equals(draft.createdByOwner(), actor.ownerId()) || !Objects.equals(draft.createdByTeam(), actor.memberId())) throw new ResponseStatusException(HttpStatus.CONFLICT, "This submission was already used for a different payment draft.");
+            if (!draft.workspaceId().equals(actor.workspaceId()) || !draft.requestId().equals(request) || !draft.purpose().equals(purpose) || !draft.title().equals(cleanTitle) || draft.amountPence() != pence || !draft.terms().equals(cleanTerms) || !draft.serviceCategory().equals(serviceCategory) || !Objects.equals(draft.createdByOwner(), actor.ownerId()) || !Objects.equals(draft.createdByTeam(), actor.memberId())) throw new ResponseStatusException(HttpStatus.CONFLICT, "This submission was already used for a different payment draft.");
             return view(draft);
         }
         if (billing.unissuedTotal(actor.workspaceId(), request) >= 100) throw new ResponseStatusException(HttpStatus.CONFLICT, "This request already has 100 unissued drafts. Review, issue or cancel existing drafts before adding another.");
-        var draft = billing.insert(actor.workspaceId(), request, key, purpose, cleanTitle, pence, cleanTerms, actor.ownerId(), actor.memberId());
+        var draft = billing.insert(actor.workspaceId(), request, key, purpose, cleanTitle, pence, cleanTerms, actor.ownerId(), actor.memberId(), serviceCategory);
         support.event(request, actor.ownerId(), actor.memberId(), "BILLING_DRAFT_SAVED", "A GBP " + purpose.toLowerCase() + " payment draft was saved for admin review. No payment was requested or collected.", false);
         return view(draft);
     }

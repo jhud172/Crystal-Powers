@@ -30,6 +30,11 @@ export const additions: SelectOption[] = [
   { value: "Other", title: "Other", price: "Custom", note: "manual scope", description: "Add a custom addition manually if the requirement does not fit the fixed list.", points: [] }
 ];
 
+export const enquiryTraceBriefOption: SelectOption = {
+  value: "EnquiryTrace", title: "EnquiryTrace", price: "Monthly plan", note: "Optional recurring monitoring",
+  description: "Request scheduled delivery checks for a supported website form.", points: [],
+};
+
 export const maintenanceOptions: SelectOption[] = [
   { value: "Basic Maintenance", title: "Essential coverage", price: "£9.99", note: "per month", description: "Support with hosting connections and routine issues within your agreed plan.", points: ["Hosting support and connection checks", "Domain and uptime guidance", "Core support for a smaller live site"] },
   { value: "Standard Maintenance", title: "Ongoing updates", price: "£19.99", note: "per month", description: "The balanced support plan for edits, routine updates, and a business site that stays actively used.", points: ["Everything in Basic", "Small text and image edits", "Routine support and update handling"] },

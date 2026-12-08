@@ -1,3 +1,4 @@
+import { Link as ProductsLink } from "react-router-dom";
 import { PersonAvatar } from "../../components/PersonAvatar";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../portfolio/projectApi";
@@ -110,6 +111,7 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
       {!!detail.files.length && <section><h3>Approved reference files</h3><ul>{detail.files.map(file => <li key={file.id}><a href={`/api/client/projects/files/${file.id}`}>Download {file.filename}</a> · {Math.ceil(file.sizeBytes/1024)}KB</li>)}</ul></section>}
       <details onToggle={event=>{if(event.target===event.currentTarget)setHistoryOpen(event.currentTarget.open);}}><summary>Project history</summary>{historyOpen && <ClientUpdateFeed key={`${selected}:history`} project={selected} kind="history" revision={updateRevision} disabled={busy || !ready} onUnavailable={()=>void load(selected,false,false)} onExpired={()=>fail(new ApiError(401,"Your session has ended. Your unsaved project message remains here."))}/>}</details>
     </article> : <p>{selected && loading ? "Opening your project…" : "Choose a project to see updates and messages."}</p>}</div></div>
+    {ready && <ProductsLink className="admin-secondary" to="/client/products">Products &amp; Services</ProductsLink>}
     {ready && <ClientBilling accountId={client.id} workspaceId={client.workspaceId} disabled={busy || !ready} onBusy={setBillingBusy} onExpired={()=>fail(new ApiError(401,"Your session has ended. Sign in again before viewing billing."))}/>}
     <ClientContactPreferences clientId={client.id} workspaceId={client.workspaceId} ready={ready} disabled={busy} onBusy={setPreferencesBusy} onDirty={setPreferencesDirty} onExpired={()=>fail(new ApiError(401,"Your session has ended. Sign in again to change contact preferences."))}/>
     {ready && <details><summary>Change your password</summary><form className="admin-form" onInput={() => setPasswordDirty(true)} onSubmit={event => void password(event)}><fieldset disabled={busy}><PasswordField label="Current password" name="currentPassword" /><PasswordField label="New password" name="password" fresh /><PasswordField label="Confirm password" confirm="password" /><p>Changing your password signs out all existing sessions.</p><button className="admin-primary">Change password and sign out</button></fieldset></form></details>}

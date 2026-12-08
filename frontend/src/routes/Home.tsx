@@ -19,6 +19,11 @@ export function Home() {
       ["02", "Apps & digital products", "Thoughtful interfaces and dependable development for the things your customers need to do."],
       ["03", "Bespoke systems", "Client portals, integrations and automation that make the day-to-day work feel simpler."]
     ].map(([index, title, description]) => <NavLink to={`/services?intent=${index === "01" ? "website" : index === "02" ? "app" : "system"}`} className="studio-service-row" key={title}><span className="studio-index">{index}</span><div><h3>{title}</h3><p>{description}</p></div><span className="studio-row-arrow" aria-hidden="true">↗</span></NavLink>)}</div></div></section>
+    <section className="studio-section" aria-labelledby="enquirytrace-heading">
+      <h2 id="enquirytrace-heading">EnquiryTrace by Crystal Powers</h2>
+      <p>Get a delivery alert when a supported website enquiry form fails its scheduled test.</p>
+      <NavLink className="studio-text-link" to="/products/enquirytrace">Explore EnquiryTrace ↗</NavLink>
+    </section>
     <section className="studio-process studio-section"><p className="studio-eyebrow">04 / FROM FIRST CONVERSATION TO LAUNCH</p><h2>One point of contact.<br /><span className="studio-soft">Care at every stage.</span></h2><CollaborationChapters /></section>
     <section className="studio-final studio-section"><p className="studio-eyebrow">YOUR NEXT CHAPTER</p><h2>Let’s make<br /><span>something matter.</span></h2><div><p>Have an idea in mind?<br />I’d like to hear it.</p><NavLink to="/contact" className="studio-button">Tell me about your project <span aria-hidden="true">↗</span></NavLink></div></section>
   </div>;

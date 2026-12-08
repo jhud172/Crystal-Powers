@@ -26,6 +26,7 @@ function BillingDraftScope({ actorScope,draftMemory,onDraftPresence,requestId, c
   const hasRefundDrafts=Object.values(refundDirty).some(Boolean);
   const [recoveryBusy,setRecoveryBusy]=useState(false);
   const [purpose, setPurpose] = useState("FULL"), [title, setTitle] = useState(""), [amount, setAmount] = useState(""), [terms, setTerms] = useState("");
+  const [serviceCategory, setServiceCategory] = useState("GENERAL");
   const [settings,setSettings]=useState<{paymentsEnabled:boolean;managementEnabled:boolean;liveMode:boolean}|null>(null),[sessions,setSessions]=useState<Record<string,string>>({});
   const live = useRef(true), pending = useRef(false), submission = useRef<{ signature: string; key: string } | null>(null), generation = useRef(0);
   const [page,setPage]=useState<Page | null>(null),[cursor,setCursor]=useState<string | null>(null),[pageHistory,setPageHistory]=useState<(string | null)[]>([]);
@@ -33,7 +34,7 @@ function BillingDraftScope({ actorScope,draftMemory,onDraftPresence,requestId, c
   const callbacks=useRef({onBusy,onDirty});callbacks.current={onBusy,onDirty};
   useEffect(()=>{callbacks.current.onBusy(busy || recoveryBusy);},[busy,recoveryBusy]);
   const sessionDirty=Object.values(sessions).some(value=>!!value.trim());
-  const dirty = hasRefundDrafts || !!(title.trim() || amount || terms.trim() || Object.values(sessions).some(value=>!!value.trim()));
+  const dirty = hasRefundDrafts || serviceCategory !== "GENERAL" || !!(title.trim() || amount || terms.trim() || Object.values(sessions).some(value=>!!value.trim()));
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   function fail(value: unknown) { if (live.current) { setError((value as Error).message); if (value instanceof ApiError && value.status === 401) onExpired(); } }
   async function load(before:string | null=cursor,movement:"refresh"|"older"|"newer"|"first"="refresh") {
@@ -52,7 +53,7 @@ function BillingDraftScope({ actorScope,draftMemory,onDraftPresence,requestId, c
     } catch(failure){if(!abort.signal.aborted && current===generation.current){setDrafts([]);setPage(null);setSettings(null);fail(failure);}}
     finally {if(live.current && current===generation.current)setLoading(false);}
   }
-  useEffect(()=>{live.current=true;setDrafts([]);setRecoveryBills([]);setRefundDirty({});setPage(null);setSettings(null);setCursor(null);setPageHistory([]);setSessions({});setPurpose("FULL");setTitle("");setAmount("");setTerms("");submission.current=null;void load(null,"first");return()=>{live.current=false;generation.current++;read.current?.abort();callbacks.current.onBusy(false);callbacks.current.onDirty(false);};},[]);
+  useEffect(()=>{live.current=true;setDrafts([]);setRecoveryBills([]);setRefundDirty({});setPage(null);setSettings(null);setCursor(null);setPageHistory([]);setSessions({});setPurpose("FULL");setServiceCategory("GENERAL");setTitle("");setAmount("");setTerms("");submission.current=null;void load(null,"first");return()=>{live.current=false;generation.current++;read.current?.abort();callbacks.current.onBusy(false);callbacks.current.onDirty(false);};},[]);
   function rememberRefund(bill:string,value:RefundFormDraft | null){if(draftMemory.scope!==actorScope)return false;if(value && !canManage){delete draftMemory.refunds[bill];onDraftPresence(hasTeamDrafts(draftMemory));return false;}if(value){if(!draftMemory.refunds[bill] && Object.keys(draftMemory.refunds).length>=50){setError("This tab already holds 50 refund proposal forms. Save or discard one before retaining another.");return false;}draftMemory.refunds[bill]=value;draftMemory.support.selected=requestId;}else delete draftMemory.refunds[bill];onDraftPresence(hasTeamDrafts(draftMemory));return true;}
   async function perform(action: () => Promise<void>) {
     if (pending.current || disabled || loading || recoveryBusy || hasRefundDrafts) return;
@@ -68,11 +69,11 @@ function BillingDraftScope({ actorScope,draftMemory,onDraftPresence,requestId, c
     const amountPence = Number(pounds) * 100 + Number(fraction.padEnd(2, "0"));
     if (amountPence < 1 || amountPence > 99999999) { setError("Enter an amount from £0.01 to £999,999.99."); return; }
     await perform(async () => {
-      const values = { purpose, title: title.trim(), amountPence, terms: terms.trim() };
+      const values = { purpose, serviceCategory, title: title.trim(), amountPence, terms: terms.trim() };
       const signature = JSON.stringify(values);
       if (!submission.current || submission.current.signature !== signature) submission.current = { signature, key: crypto.randomUUID() };
       await api<Draft>(`/api/team/support/requests/${requestId}/billing`, { method: "POST", body: JSON.stringify({ ...values, submissionKey: submission.current.key }) });
-      if (live.current) { setTitle(""); setAmount(""); setTerms(""); submission.current = null; setNotice("Draft saved for admin review. No payment request was sent and no subscription was started."); }
+      if (live.current) { setTitle(""); setAmount(""); setTerms(""); setServiceCategory("GENERAL"); submission.current = null; setNotice("Draft saved for admin review. No payment request was sent and no subscription was started."); }
       await load(null,"first");
     });
   }
@@ -101,13 +102,21 @@ function BillingDraftScope({ actorScope,draftMemory,onDraftPresence,requestId, c
     <ul className="support-billing-list">{(!loading ? [...drafts,...recoveryBills.filter(row=>!drafts.some(item=>item.id===row.id))] : []).map(draft => <li key={draft.id}>{!drafts.some(row=>row.id===draft.id) && <p>This payment request is shown for its retained refund proposal, outside the current list page.</p>}<div><strong>{draft.title}</strong><span>{formatMoney(draft.amountPence)}{draft.purpose === "MONTHLY" ? " per month" : ""}</span></div><p>{purposes[draft.purpose as keyof typeof purposes]} · {draft.withdrawn ? "Withdrawn request" : draft.withdrawalPending ? "Withdrawal pending" : draft.issued ? draft.state==="PAID" ? "Initial/full payment confirmed" : draft.state==="PENDING" ? "Awaiting Stripe confirmation" : "Issued payment request" : draft.state === "DRAFT" ? "Internal draft" : "Cancelled draft"}{draft.subscriptionState!=="NOT_STARTED" ? ` · Subscription ${draft.subscriptionState.replace(/_/g," ")}` : ""}</p><p className="support-billing-terms">{draft.terms}</p><time dateTime={draft.createdAt}>{new Date(draft.createdAt).toLocaleDateString("en-GB")}</time>{canManage && !draft.issued && draft.state === "DRAFT" && <><button type="button" className="admin-secondary" disabled={disabled || busy || loading || recoveryBusy || hasRefundDrafts || !settings?.paymentsEnabled} onClick={()=>void issue(draft)}>Review and issue payment request</button><button type="button" className="admin-text-button" disabled={disabled || busy || loading || recoveryBusy || hasRefundDrafts} onClick={() => void cancel(draft.id)}>Cancel draft</button></>}{canManage && draft.issued && !draft.withdrawn && (draft.withdrawalPending || (draft.state==="ISSUED" && draft.subscriptionState==="NOT_STARTED")) && <button type="button" className="admin-secondary" disabled={disabled || busy || loading || recoveryBusy || hasRefundDrafts} onClick={()=>void withdraw(draft.id)}>{draft.withdrawalPending ? "Retry pending withdrawal" : "Withdraw unpaid request"}</button>}{canManage && draft.issued && <details><summary>Reconcile a checkout</summary><p>If an attempt needs review, locate its checkout reference in the authorised Stripe account. The server verifies its bill, attempt, customer, amount and currency before updating status.</p><label>Stripe checkout session reference<input disabled={disabled || busy || loading || recoveryBusy || hasRefundDrafts} value={sessions[draft.id]||""} onChange={event=>setSessions(values=>({...values,[draft.id]:event.target.value}))} placeholder="cs_test_…" maxLength={100}/></label><button type="button" className="admin-secondary" disabled={disabled || busy || loading || recoveryBusy || hasRefundDrafts || !settings?.managementEnabled || !sessions[draft.id]?.trim()} onClick={()=>void reconcile(draft.id)}>Verify with Stripe</button></details>}{draft.issued && <><BillingHistory request={requestId} bill={draft.id} disabled={disabled || busy || loading || recoveryBusy} onExpired={onExpired}/><BillingRecords request={requestId} bill={draft.id} disabled={disabled || busy || loading || recoveryBusy} onExpired={onExpired}/><RefundProposals initialDraft={draftMemory.refunds[draft.id]} onDraftChange={value=>rememberRefund(draft.id,value)} request={requestId} bill={draft.id} canManage={canManage} connected={!!settings?.managementEnabled} disabled={disabled || busy || loading || recoveryBusy} onExpired={onExpired} onDirty={value=>setRefundDirty(values=>{if(!!values[draft.id]===value)return values;const next={...values};if(value)next[draft.id]=true;else delete next[draft.id];return next;})} onBusy={setRecoveryBusy}/>{draft.purpose==="MONTHLY" && <InvoiceAllocations request={requestId} bill={draft.id} canManage={canManage} disabled={disabled || busy || loading || recoveryBusy || hasRefundDrafts} onBusy={setRecoveryBusy} onExpired={onExpired}/>}</>}</li>)}</ul>
     {canManage && <BillingEventQueue disabled={disabled || busy || loading || recoveryBusy || hasRefundDrafts} connected={!!settings?.managementEnabled} onBusy={setRecoveryBusy} onExpired={onExpired}/>}
     {canManage && <form className="admin-form" onSubmit={event => void save(event)} aria-busy={busy}><fieldset disabled={disabled || busy || loading || recoveryBusy || hasRefundDrafts}><legend>Prepare a payment draft</legend>
-      <label>Payment type<select value={purpose} onChange={event => setPurpose(event.target.value)}>{Object.entries(purposes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Payment type<select value={purpose} onChange={event => { setPurpose(event.target.value); setServiceCategory("GENERAL"); }}>{Object.entries(purposes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      {(purpose === "FULL" || purpose === "MONTHLY") && <label>Products &amp; Services category
+        <select value={serviceCategory} onChange={event => setServiceCategory(event.target.value)}>
+          <option value="GENERAL">General payment</option>
+          {purpose === "FULL" ? <option value="ADD_ON">One-off add-on</option> : <>
+            <option value="AFTERCARE">Aftercare</option><option value="PRODUCT">Subscribed product</option>
+          </>}
+        </select>
+      </label>}
       <label>Description<input required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} /></label>
       <label>{purpose === "MONTHLY" ? "Monthly amount (GBP)" : "Amount (GBP)"}<input required inputMode="decimal" placeholder="0.00" value={amount} onChange={event => setAmount(event.target.value)} /></label>
       <label>{purpose === "MONTHLY" ? "Agreed support scope, start and cancellation terms" : "Agreed scope and payment terms"}<textarea required maxLength={3000} value={terms} onChange={event => setTerms(event.target.value)} /></label>
       <p>{purpose === "MONTHLY" ? "The client must explicitly accept monthly billing before a subscription can start. Saving this draft does not authorise recurring charges." : "Prepare separate deposit and balance drafts only for amounts agreed with the client."}</p>
       <button className="admin-primary" disabled={!dirty}>Save internal draft</button>
-      {dirty && <button type="button" className="admin-secondary" onClick={() => { if (window.confirm("Discard this unsaved payment draft?")) { setTitle(""); setAmount(""); setTerms(""); } }}>Discard unsaved draft</button>}
+      {dirty && <button type="button" className="admin-secondary" onClick={() => { if (window.confirm("Discard this unsaved payment draft?")) { setTitle(""); setAmount(""); setTerms(""); setServiceCategory("GENERAL"); } }}>Discard unsaved draft</button>}
     </fieldset></form>}
   </section>;
 }

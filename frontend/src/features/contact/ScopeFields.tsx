@@ -1,4 +1,4 @@
-import { additions, maintenanceOptions, packages } from "../services/services";
+import { additions, enquiryTraceBriefOption, maintenanceOptions, packages } from "../services/services";
 import { ErrorText } from "./FormFields";
 import { useEnquiry } from "./EnquiryContext";
 
@@ -33,6 +33,10 @@ export function ScopeFields({ errors = {}, section = "all" }: { errors?: Record<
         <option value="">Choose a plan or discuss it later</option><option value="Discuss aftercare">Discuss aftercare later</option>
         {maintenanceOptions.map(item => <option key={item.value} value={item.value}>{item.title} · {item.price} per month</option>)}
       </select><ErrorText id="maintenanceSelection-error" message={errors.maintenanceSelection} />
+      <label><input type="checkbox" checked={selected.includes(enquiryTraceBriefOption.value)} onChange={event =>
+        choose("selectedAdditions", (event.target.checked ? [...selected, enquiryTraceBriefOption.value]
+          : selected.filter(value => value !== enquiryTraceBriefOption.value)).join("|"))} /> EnquiryTrace · optional monthly form delivery monitoring</label>
+      <p className="enquiry-note">Adding EnquiryTrace to your brief records your interest. Subscription starts in your account after checkout.</p>
       <p id="aftercare-guidance" className="enquiry-note">Monthly aftercare is separate from the one-time build. Choosing “Discuss later” does not subscribe you to a plan.</p>
       {section === "aftercare" && maintenanceOptions.map(item => <details key={item.value}><summary>{item.title}<span>{item.price}/month</span></summary><p>{item.description}</p><ul>{item.points.map(point => <li key={point}>{point}</li>)}</ul></details>)}
     </div>}

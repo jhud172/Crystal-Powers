@@ -20,6 +20,7 @@ public class PageMetadataService {
         "/", new Meta("Crystal Powers | Websites, apps & digital experiences", "Independent design and development by James. Distinctive websites, apps and bespoke systems, thoughtfully built around your business."),
         "/about", new Meta("Meet James | Crystal Powers", "Meet James, founder of Crystal Powers, and explore his independent design and development studio."),
         "/services", new Meta("Websites, apps & bespoke systems | Crystal Powers", "Explore website packages, application development, custom digital systems and ongoing support from Crystal Powers."),
+        "/products/enquirytrace", new Meta("EnquiryTrace | Crystal Powers", "Scheduled synthetic delivery checks for supported website enquiry forms."),
         "/portfolio", new Meta("Selected projects | Crystal Powers", "Explore published Crystal Powers projects and the decisions behind their design and development."),
         "/support", new Meta("Support & maintenance | Crystal Powers", "Help with website updates, fixes, maintenance and the next chapter after launch."),
         "/contact", new Meta("Start a project | Crystal Powers", "Tell James about your next website, app or digital project. Work directly with the founder of Crystal Powers."),
@@ -53,7 +54,7 @@ public class PageMetadataService {
                 missing = true;
             }
         }
-        privatePage = privatePage || missing;
+        privatePage = privatePage || missing || path.equals("/products/enquirytrace");
         if (ownerPage) meta = new Meta("Owner studio | Crystal Powers", "Private project management.");
         if (teamPage) meta = new Meta("Team workspace | Crystal Powers", "Private team communication.");
         if (clientPage) meta = new Meta("Client workspace | Crystal Powers", "Private project progress and conversations.");

@@ -1,5 +1,6 @@
 package com.crystalpower.website.service;
 
+import com.crystalpower.website.repository.EnquiryTraceRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -11,9 +12,19 @@ import java.util.UUID;
 public class BillingCheckoutService {
     private final BillingCheckoutStore store;
     private final StripeGateway stripe;
-    public BillingCheckoutService(BillingCheckoutStore store,StripeGateway stripe) { this.store=store; this.stripe=stripe; }
+    private final EnquiryTraceRepository trace;
+    private final EnquiryTraceStaging staging;
+    public BillingCheckoutService(BillingCheckoutStore store,StripeGateway stripe,
+                                  EnquiryTraceRepository trace, EnquiryTraceStaging staging) {
+        this.store=store; this.stripe=stripe; this.trace=trace; this.staging=staging;
+    }
     public String checkout(Authentication auth,UUID bill,boolean accepted) {
-        stripe.requireConfigured(); var plan=store.prepare(auth,bill,accepted);
+        stripe.requireConfigured();
+        if (!staging.enabled() && trace.isOrder(bill)) {
+            store.confirmAccess(auth,bill);
+            throw EnquiryTraceStaging.unavailable();
+        }
+        var plan=store.prepare(auth,bill,accepted);
         if(plan.attempt().state().equals("RECONCILE_REQUIRED")) throw new ResponseStatusException(HttpStatus.CONFLICT,"The previous checkout outcome is uncertain. Ask the team to reconcile it before another attempt.");
         try {
             if(plan.attempt().sessionId()!=null) {

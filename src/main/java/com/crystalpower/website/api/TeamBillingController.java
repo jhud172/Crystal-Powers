@@ -11,7 +11,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/team/support/requests/{request}/billing")
 public class TeamBillingController {
-    public record Create(@NotNull UUID submissionKey, @NotBlank @Pattern(regexp="FULL|DEPOSIT|BALANCE|MONTHLY") String purpose, @NotBlank @Size(max=200) String title, @NotNull @Digits(integer=8, fraction=0) @DecimalMin("1") @DecimalMax("99999999") java.math.BigDecimal amountPence, @NotBlank @Size(max=3000) String terms) {}
+    public record Create(@NotNull UUID submissionKey, @NotBlank @Pattern(regexp="FULL|DEPOSIT|BALANCE|MONTHLY") String purpose, @NotBlank @Size(max=200) String title, @NotNull @Digits(integer=8, fraction=0) @DecimalMin("1") @DecimalMax("99999999") java.math.BigDecimal amountPence, @NotBlank @Size(max=3000) String terms, @Pattern(regexp="GENERAL|ADD_ON|AFTERCARE|PRODUCT") String serviceCategory) {}
     public record Reconcile(@NotBlank @Pattern(regexp="cs_(test_|live_)?[A-Za-z0-9]+") @Size(max=100) String sessionId) {}
     private final com.crystalpower.website.service.BillingHistoryService history;
     private final com.crystalpower.website.service.BillingLedgerService ledger;
@@ -34,6 +34,6 @@ public class TeamBillingController {
     @PostMapping("/{id}/issue") public Object issue(Authentication auth,@PathVariable UUID request,@PathVariable UUID id) { return billing.issue(auth,request,id); }
     @PostMapping("/{id}/withdraw") public Object withdraw(Authentication auth,@PathVariable UUID request,@PathVariable UUID id) { withdrawal.withdraw(auth,request,id); return Map.of("success",true); }
     @PostMapping("/{id}/reconcile") public Object reconcile(Authentication auth,@PathVariable UUID request,@PathVariable UUID id,@Valid @RequestBody Reconcile input) { return billing.reconcile(auth,request,id,input.sessionId()); }
-    @PostMapping public Object create(Authentication auth, @PathVariable UUID request, @Valid @RequestBody Create body) { return billing.create(auth, request, body.submissionKey(), body.purpose(), body.title(), body.amountPence().longValueExact(), body.terms()); }
+    @PostMapping public Object create(Authentication auth, @PathVariable UUID request, @Valid @RequestBody Create body) { return billing.create(auth, request, body.submissionKey(), body.purpose(), body.title(), body.amountPence().longValueExact(), body.terms(), body.serviceCategory()); }
     @PostMapping("/{id}/cancel") public Object cancel(Authentication auth, @PathVariable UUID request, @PathVariable UUID id) { billing.cancel(auth, request, id); return Map.of("success", true); }
 }

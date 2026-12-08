@@ -65,6 +65,10 @@ class BillingWorkflowTests {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @MockitoBean StripeGateway stripe;
+    @MockitoBean EnquiryTraceStaging traceStaging;
+    @Autowired EnquiryTraceOrders traceOrders;
+    @Autowired EnquiryTraceRepository trace;
+    @Autowired EnquiryTraceMonitoring monitoring;
     private Authentication root,client;
     private ClientPrincipal principal;
     private UUID workspace,request;
@@ -90,6 +94,115 @@ class BillingWorkflowTests {
         principal=clients.login(invitation.email(),PASSWORD);client=token(principal,"CLIENT");
         when(stripe.configured()).thenReturn(true);when(stripe.connected()).thenReturn(true);when(stripe.liveMode()).thenReturn(false);
         when(stripe.createCustomer(any(UUID.class),anyString(),anyString())).thenReturn("cus_synthetic");
+    }
+
+    @Test void traceRequiresPaidEntitlementAndRecordsOneDeliveryIncidentUntilRecovery() throws Exception {
+        var signupRequest = request("trace-client@example.test");
+        var invited = clients.provision(root, signupRequest);
+        clients.activate(invited.invitationToken(), PASSWORD);
+        var traceClient = clients.login(invited.email(), PASSWORD);
+        var auth = token(traceClient, "CLIENT");
+        when(traceStaging.enabled()).thenReturn(true);
+        when(traceStaging.workspace()).thenReturn(workspace);
+        when(traceStaging.monthlyPence()).thenReturn(2500L);
+
+        mvc.perform(post("/api/client/products/checkout").with(authentication(auth)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"confirmedPence\":2500,\"acceptedTerms\":false}"))
+                .andExpect(status().isBadRequest());
+        assertThat(trace.order(traceClient.id())).isEmpty();
+        rejected(409, () -> traceOrders.prepare(auth, 1));
+        UUID bill = traceOrders.prepare(auth, 2500);
+        assertThat(traceOrders.prepare(auth, 2500)).isEqualTo(bill);
+        assertThat(trace.products(traceClient.id(), workspace, false)).isEmpty();
+        rejected(404, () -> checkoutStore.prepare(client, bill, true));
+        rejected(403, () -> monitoring.register(traceClient, "synthetic-form"));
+        flow.subscription(bill, "sub_trace", "active", false, Instant.now().plusSeconds(1800).getEpochSecond(),
+                "in_trace", "paid", null);
+        assertThat(trace.products(traceClient.id(), workspace, false)).singleElement()
+                .satisfies(row -> assertThat(row.category()).isEqualTo("EnquiryTrace"));
+        assertThat(trace.products(traceClient.id(), UUID.randomUUID(), false)).isEmpty();
+        assertThat(trace.products(principal.id(), workspace, false)).isEmpty();
+        assertThat(trace.products(traceClient.id(), workspace, true)).isEmpty();
+
+        var fixture = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        var receipt = new java.util.concurrent.atomic.AtomicBoolean(false);
+        var challenge = new java.util.concurrent.atomic.AtomicReference<>("incorrect");
+        var probes = new java.util.concurrent.atomic.AtomicInteger();
+        fixture.createContext("/synthetic-form/.well-known/enquirytrace", exchange -> {
+            exchange.getResponseHeaders().set("EnquiryTrace-Challenge", challenge.get());
+            exchange.sendResponseHeaders(204, -1);
+            exchange.close();
+        });
+        fixture.createContext("/synthetic-form/form-test", exchange -> {
+            probes.incrementAndGet();
+            String body = new String(exchange.getRequestBody().readAllBytes(), java.nio.charset.StandardCharsets.US_ASCII);
+            if (receipt.get() && "synthetic".equals(exchange.getRequestHeaders().getFirst("EnquiryTrace-Test"))
+                    && body.matches("test_id=[a-f0-9-]{36}")) {
+                exchange.getResponseHeaders().set("EnquiryTrace-Receipt", body.substring(8));
+                exchange.sendResponseHeaders(204, -1);
+            } else exchange.sendResponseHeaders(503, -1);
+            exchange.close();
+        });
+        fixture.start();
+        try {
+            when(traceStaging.fixturePort()).thenReturn(fixture.getAddress().getPort());
+            var site = monitoring.register(traceClient, "synthetic-form");
+            rejected(409, () -> monitoring.verify(traceClient));
+            monitoring.runDue();
+            assertThat(probes).hasValue(0);
+            challenge.set(site.challenge());
+            monitoring.verify(traceClient);
+            monitoring.runDue();
+            assertThat(trace.site(traceClient.id()).orElseThrow().status()).isEqualTo("DELIVERY_FAILED");
+            monitoring.runDue();
+            assertThat(probes).hasValue(1);
+            dueNow(site.id());
+            monitoring.runDue();
+            assertThat(trace.incidents(site.id())).hasSize(1);
+            receipt.set(true);
+            dueNow(site.id());
+            monitoring.runDue();
+            assertThat(trace.site(traceClient.id()).orElseThrow().status()).isEqualTo("HEALTHY");
+            assertThat(trace.incidents(site.id())).singleElement().satisfies(incident ->
+                    assertThat(incident.recoveredAt()).isNotNull());
+            var incident = trace.incidents(site.id()).get(0);
+            rejected(404, () -> monitoring.dismiss(principal, incident.id()));
+            monitoring.dismiss(traceClient, incident.id());
+            assertThat(trace.incidents(site.id()).get(0).seenAt()).isNotNull();
+
+            flow.subscription(bill, "sub_trace", "past_due", false, Instant.now().plusSeconds(1800).getEpochSecond(),
+                    "in_trace", "open", null);
+            dueNow(site.id());
+            monitoring.runDue();
+            assertThat(monitoring.entitled(traceClient)).isFalse();
+            assertThat(probes).hasValue(3);
+            flow.subscription(bill, "sub_trace", "canceled", false, Instant.now().plusSeconds(1800).getEpochSecond(),
+                    "in_trace", "paid", null);
+            assertThat(monitoring.entitled(traceClient)).isFalse();
+            assertThat(traceOrders.prepare(auth, 2500)).isNotEqualTo(bill);
+            monitoring.pause(traceClient);
+            assertThat(trace.site(traceClient.id()).orElseThrow().challenge()).isNotEqualTo(site.challenge());
+        } finally {
+            fixture.stop(0);
+        }
+    }
+
+    @Test void productsUsePaidBillsAndExplicitServiceCategories() {
+        var addOn = drafts.create(root, request, UUID.randomUUID(), "FULL", "Booking form", 2500, "Synthetic", "ADD_ON");
+        var aftercare = drafts.create(root, request, UUID.randomUUID(), "MONTHLY", "Aftercare", 2500, "Synthetic", "AFTERCARE");
+        drafts.issue(root, request, addOn.id());
+        drafts.issue(root, request, aftercare.id());
+        assertThat(trace.products(principal.id(), workspace, false)).isEmpty();
+        flow.payment(addOn.id(), true);
+        flow.subscription(aftercare.id(), "sub_aftercare", "active", false, 2000000000L, "in_aftercare", "paid", null);
+        assertThat(trace.products(principal.id(), workspace, false)).extracting(EnquiryTraceRepository.Product::category)
+                .containsExactlyInAnyOrder("One-off add-on", "Aftercare");
+        assertThat(monitoring.entitled(principal)).isFalse();
+    }
+
+    private void dueNow(UUID site) {
+        jdbc.update("UPDATE enquirytrace_site SET next_check=? WHERE id=?",
+                java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).minusSeconds(1), site);
     }
 
     @Test void draftsKeepExactGbpIntentAndIssuedAmountsCannotBeCancelledOrReused() {
