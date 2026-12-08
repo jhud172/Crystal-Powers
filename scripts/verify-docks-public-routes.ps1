@@ -53,7 +53,7 @@ try {
     $privatePages = @('docks/reports')
     if (!$isPilot) {
         $docksPages['projects/docks'] = 'Crystal Docks for Windows'
-        foreach ($route in 'account/dashboard', 'account/dashboard/docks', 'account/dashboard/hub') {
+        foreach ($route in 'account/dashboard', 'account/dashboard/docks', 'account/dashboard/hub', 'account/dashboard/billing', 'account/dashboard/account') {
             $docksPages[$route] = 'Product dashboard'
             $privatePages += $route
         }
