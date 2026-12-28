@@ -1,3 +1,4 @@
+import { SalesReport } from "../sales/SalesWorkspace";
 import { useState } from "react";
 import { categoryLabel, imageUrl, ProjectDraft } from "../portfolio/projectApi";
 import { NewProjectForm } from "./NewProjectForm";
@@ -44,6 +45,7 @@ export function ProjectDashboard({ projects, loading, loadError, busy, onReload,
       </div>
       <button className="studio-button" aria-expanded={create} disabled={busy} onClick={() => setCreate(value => !value)}>{create ? "Cancel" : "New project +"}</button>
     </div>
+    <SalesReport disabled={busy} />
     {create && <NewProjectForm busy={busy} onCreate={onCreate} />}
     <div className="admin-collection-controls"><div className="studio-device-tabs" role="group" aria-label="Project list">{([["current", "Current projects"], ["draft", "Private drafts"], ["published", "Published"], ["changes", "Unpublished edits"], ["archived", "Archived"]] as const).map(([value, label]) => <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}<span aria-hidden="true">{loading || loadError ? "–" : groups[value].length}</span></button>)}</div>
       <div className="admin-sort-field"><label htmlFor="dashboard-sort">Sort projects</label><select id="dashboard-sort" value={sort} onChange={event => setSort(event.target.value)}><option value="display">Display order</option><option value="recent">Recently updated</option><option value="title">Project title</option></select></div>

@@ -1,5 +1,64 @@
 # Crystal Powers 2.0 — completion checklists and batch execution
 
+## Discovery to aftercare · local acceptance
+
+The isolated `James/crystal-growth` worktree starts at `dc0d289a3b2c05b6782edd5ca4c1ad9405624de7`. Compare the exact candidate with the archived production build on loopback using separate disposable databases. Keep delivery, payments and external messages off. Credit only verified outcomes.
+
+| Weight | Visitor or team outcome | Evidence |
+| --- | --- | --- |
+| 20% | Try both sides of a booking and keep the useful features | Passed both confirmation paths, decline, reset, private draft protection, editable selection changes and lazy loading. |
+| 10% | Find a relevant service, published work and optional design notes | Passed four direct pages with slash and query variants, links, canonical metadata and the two approved screen notes. |
+| 15% | Compare two priced plans against actual needs | Passed task, capacity and extra-page comparisons against the existing package catalogue. No paid default. |
+| 10% | Export a private-data-free plan and review it before resuming | Passed text export, preview, cross-service protection, repricing, tamper checks, preserved message and file exclusion. |
+| 15% | Review, revise and accept the current quote with a single draft bill | Passed a private draft, a change request, version two acceptance and exactly one unissued £450.50 draft with the £25 monthly item kept separate. |
+| 10% | Review a delivery, agree changes and request aftercare | Passed feedback, a priced change, rejection of a stale decision, approval of the new version, handover receipt and aftercare request. |
+| 10% | Track due work and reconcile qualified enquiries with payments | Passed the qualified, overdue and won workflow. The owner saw the reviewed quote, zero invoiced and zero paid on the draft. |
+| 10% | Verify the connected journey, access, performance and recovery | Passed the synthetic customer and owner journey, role and retry checks, browser suites, paired baseline comparison and database recovery rehearsal. |
+
+**All eight local milestones passed (100%).** The effect on enquiries, retained revenue and repeat work remains unmeasured.
+
+### Scope of the evidence
+
+The end-to-end check uses one loopback Spring Boot process, a fresh PostgreSQL database, local copies of the approved screenshots and separate synthetic owner and client sessions. It runs the actual booking, plan download and restore, enquiry retry, inbox, two revisions, invoice draft, owner report, delivery and aftercare workflows. An isolated setup token exists only for this run. The public form stores one request and one receipt across two attempts. Disabled mail produces a saved-request warning and zero outbound notifications. A synthetic quote, approval or won status is never evidence of cash received.
+
+Comparison and download live under Services. The optional booking and service pages have stable addresses under `/examples/booking` and `/services/{websites,apps,systems}`. The two notes are bound to the published media IDs. When replacing Clare’s desktop or mobile capture, review the note text and positions against the new image before adding its ID. The illustrated photography studio is fictional.
+
+Client and team decisions are manual. Approval applies to the identified delivery version, description and URL. A remote preview may change in place, so use a distinct, immutable preview address for each release. Quote expiry uses the UK calendar date. Mixed quotes prepare only the one-off draft. Review recurring work independently. No quote, delivery, reminder or report action emails a customer, charges a card or starts a subscription. Treat a follow-up as a task for human review.
+
+The report counts only requests reviewed as sales. An unreviewed request stays outside both the conversion count and linked amounts. Review the backlog, exclude support, tests and duplicate enquiries, and resolve any flagged payment allocations before drawing conclusions. The two source labels identify the submitted form. They do not identify an advertising channel. To evaluate an authorised future release, compare equally mature cohorts by service and form source using reviewed counts, paid counts, retained revenue and refunds. Record the time window, backlog and sample sizes. No business lift is inferred from local fixtures.
+
+### Timing and task length
+
+Both builds ran on the same machine with separate loopback databases. The table gives median largest contentful paint in milliseconds for three fresh Chromium sessions per route and build at 390 × 844 pixels. The 40 visits included one extra warm visit per route and build, excluded from these medians. Transferred resources increased by 3,175 bytes on each route. Home went from 888,228 to 891,403 bytes. The interactive example loads separately. This small local sample cannot establish a real-world speed change.
+
+| Page | dc0d289 (ms) | Candidate (ms) |
+| --- | ---: | ---: |
+| Home | 628 | 540 |
+| Clare’s case study | 488 | 432 |
+| Services | 424 | 432 |
+| Contact | 416 | 420 |
+| Docks | 432 | 432 |
+
+The six measured tasks took the same number of actions on each build. Home to editable enquiry took one action and reaching review with the sample contact details took six more. Opening the featured case took one action. Opening the builder from Home took one action and reaching the priced review took five more. The app link on Home led to an app enquiry in two actions.
+
+### Release rehearsal, 28 December 2026
+
+The scoped backup now covers the three Docks tables from V113–V115 and the quote, delivery and sales tables from V116–V118. It rejects unrecognised sales tables. A second synthetic customer journey populated two quote versions, twelve delivery entries and one sales follow-up. After stopping that local app, the backup and restore comparison passed across 83 tables, 178 rows, three sequences and two media files. These figures describe a test database.
+
+The previous build from dc0d289 also started on the upgraded schema 121, read the project list and retained the unpublished fixture and all six new migration records. In an emergency an application-only rollback to that revision can preserve later records. Pause new work in the affected features and check the actual schema and current writes before any rollback. The older app cannot manage quotes, delivery approvals or sales tracking. Use the matched snapshot procedure below if the database itself needs recovery.
+
+### Verification and recovery
+
+The package SHA-256 is `9e6f54b5af6caa7c7d9ff7db45c3b0d1f00a9d7e7974fddd597e386c986c5bc9`. The normal Gradle build matched the independently assembled copy. The inventory matched all 180 frontend files and the one backend static file byte for byte. Older packages were excluded after code changes. No dependencies, lockfiles, remote branches or production settings changed.
+
+- The final H2 run passed all 356 cases without skips. The first full PostgreSQL run passed 298 of 356. The disposable server exhausted its 40 connections when starting the TeamWorkspaceTests context. A new local cluster with 160 connections passed all 103 rerun cases, including the 58 affected tests, the three new suites and the Spring routing tests. Together the two PostgreSQL runs have a pass for every test. Only the shared API error handler changed in the backend between those runs. The rerun used the final source and assets.
+- Final package checks used Chromium, Firefox and WebKit at desktop and emulated touch widths. Each passed 44 route checks, 149 service and booking checks, 72 planner checks, the quote and delivery workflows and 53 sales checks. The booking suite covers all five appearances, reduced motion, keyboard and touch. An initial WebKit assertion after Back failed once. An isolated repeat and subsequent full suite passed. No physical phone or assistive technology session was used.
+- Checked 32 direct documents and redirects, 23 internal destinations and three share images. Existing browser suites passed 163 enquiry checks, 64 retry checks, 133 interface checks, 55 home checks, 50 motion checks, 57 support checks, 20 client access checks and 31 billing checks. The portfolio suite passed all 250 checks on a separate local instance with the expected public URL and approved image fixtures. Local assertions cover unknown prices, file validation, private form retention, stale approvals, simultaneous decisions, retries and changes of role.
+- Reproduce with the existing locked frontend modules, JDK 17 and the repository's release script. For a direct Gradle run, first build the frontend with `npm.cmd --prefix frontend run build`, set `SKIP_FRONTEND_BUILD=1` for the Gradle process, then run `.\gradlew.bat --offline test bootJar --no-daemon` and `python scripts/verify-packaged-assets.py`. Use only the documented loopback PostgreSQL test target and a new disposable database for `postgresTest`.
+- Set `CRYSTAL_PLAYWRIGHT_MODULE` to the existing local Playwright module and `CRYSTAL_QA_URL` to the isolated package at `http://127.0.0.1:18084`. Run the browser scripts under `scripts` for growth, website-planner, project-quotes, project-delivery and sales. The connected script uses a fresh local instance with mail and payment providers off, an empty owner store, a synthetic setup token shared only in memory via `GROWTH_FIXTURE_TOKEN`, and a `GROWTH_WORK` scratch directory. Its `studio-running.json` identifies the running JAR and port. Pass the JAR stem as the argument. Never run the connected test on a live service.
+
+For an authorised release, keep a tested pre-change database snapshot, media backup and the previous JAR together. Pause writes before taking the snapshot. Start the new JAR against that schema and allow Flyway to apply V116–V121 before making it available. Verify the protected tables, private sessions, published work, contact and price paths before reopening writes. The local rehearsal kept an existing unpublished record through migration from 115 to 121, checked all three new tables for row-level security and restored the backup into a fresh isolated database. The previous JAR and schema 115 then served health successfully with that record intact. An application rollback should use the matching restored database. If writes have resumed, first preserve and reconcile new enquiries, quotes, approvals and financial records. Never edit the migration journal to force a downgrade.
+
 ## Studio upgrade, 27 December 2026
 
 This local acceptance record is separate from the historical 2.0 checklist below. Start at `7e4fcf311ce410d16d85a813622ce13f43780b40` on `James/crystal-studio-upgrade`, in the sibling `Crystal-Powers-Studio` worktree. The public index matched the baseline build's JS and CSS filenames. Preserve both older worktrees and their independent edits. The studio integration owner joins and verifies the batches. The public, Docks and private workflow owners test their respective changes with synthetic data.

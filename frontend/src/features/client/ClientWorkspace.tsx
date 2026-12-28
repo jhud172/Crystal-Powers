@@ -1,3 +1,5 @@
+import { ClientQuotes } from "../quotes/ClientQuotes";
+import { ProjectDelivery } from "../delivery/ProjectDelivery";
 import { ProjectProgress } from "../../components/ProjectProgress";
 import { CopyButton } from "../../components/CopyButton";
 import { PageFilter } from "../../components/PageFilter";
@@ -25,7 +27,11 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
   const projectGeneration=useRef(0),projectRequest=useRef<AbortController | null>(null),projectsHeading=useRef<HTMLHeadingElement>(null);
   const projectPanel = useRef<HTMLDivElement>(null);
   const projectFocus = useRef<"list" | "detail" | null>(null);
-  const [billingBusy,setBillingBusy]=useState(false); const [preferencesBusy,setPreferencesBusy]=useState(false),[preferencesDirty,setPreferencesDirty]=useState(false); const busy=workspaceBusy || billingBusy || preferencesBusy;
+  const [billingBusy,setBillingBusy]=useState(false); const [preferencesBusy,setPreferencesBusy]=useState(false),[preferencesDirty,setPreferencesDirty]=useState(false);
+  const [quoteDirty, setQuoteDirty] = useState(false), [quoteBusy, setQuoteBusy] = useState(false);
+  const [deliveryDirty, setDeliveryDirty] = useState(false), [deliveryBusy, setDeliveryBusy] = useState(false);
+  const decisionDirty = quoteDirty || deliveryDirty;
+  const busy = workspaceBusy || billingBusy || preferencesBusy || quoteBusy || deliveryBusy;
   const [updateRevision,setUpdateRevision]=useState(0),[latestRevision,setLatestRevision]=useState(0),[historyOpen,setHistoryOpen]=useState(false);
   const [query, setQuery] = useState("");
   const [body, setBody] = useState(""); const live = useRef(true), pending = useRef(false), generation = useRef(0), key = useRef<{ body: string; key: string } | null>(null);
@@ -33,7 +39,7 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
   const verified=useRef(false),bootstrap=useRef(0),selection=useRef("");
   const scope=`${client.workspaceId}:${client.id}`;
   const draftDirty=Object.values(draftMemory.drafts).some(draft=>!!draft.body.trim());
-  const dirty = draftDirty || !!body.trim() || passwordDirty || preferencesDirty;
+  const dirty = draftDirty || !!body.trim() || passwordDirty || preferencesDirty || decisionDirty;
   function publishDrafts(){onDraftPresence(Object.values(draftMemory.drafts).some(draft=>!!draft.body.trim()));}
   function changeBody(value:string){
     if(!verified.current || !ready || !selected || detail?.project.id!==selected)return;
@@ -113,6 +119,7 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
       if (!loading && !detail) void load(id, true);
       return;
     }
+    if (decisionDirty && !window.confirm("Discard unsaved quote or delivery changes and leave this project?")) return;
     projectFocus.current = id ? "detail" : "list";
     setBody(""); setHistoryOpen(false); setNotice(""); setError("");
     selection.current = id; setSelected(id); draftMemory.selected = id;
@@ -138,7 +145,7 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
     catch(failure){if(failure instanceof ApiError && [403,404].includes(failure.status))unavailable(target);throw failure;}
     if(live.current && draftMemory.scope===scope){if(draftMemory.drafts[target]?.body.trim()===text)delete draftMemory.drafts[target];publishDrafts();if(selection.current===target){setBody("");key.current=null;setNotice("Your message is saved in the team inbox. This does not confirm it has been read.");setLatestRevision(value=>value+1);await load(target);}}
   });}
-  async function password(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const form = event.currentTarget; if (!validateOwnerPasswords(form)) return; if ((draftDirty || preferencesDirty) && !window.confirm("Changing your password signs you out. Discard retained project messages and unsaved contact preferences?")) return; const values = new FormData(form); await perform(async () => { await api("/api/client/auth/password", { method: "POST", body: JSON.stringify({ currentPassword: values.get("currentPassword"), password: values.get("password") }) }); if (live.current) { form.reset(); setPasswordDirty(false); setBody(""); onLogout(); } }); }
+  async function password(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const form = event.currentTarget; if (!validateOwnerPasswords(form)) return; if ((draftDirty || preferencesDirty || decisionDirty) && !window.confirm("Changing your password signs you out. Discard retained messages and other unsaved changes?")) return; const values = new FormData(form); await perform(async () => { await api("/api/client/auth/password", { method: "POST", body: JSON.stringify({ currentPassword: values.get("currentPassword"), password: values.get("password") }) }); if (live.current) { form.reset(); setPasswordDirty(false); setBody(""); onLogout(); } }); }
   const shownProjects = projects.filter(project => matchesFilter(query, project.subject, project.id, project.state, project.nextStep));
   return <section className="studio-section client-workspace"><header><div className="client-welcome-identity"><PersonAvatar name={client.displayName} /><div><p className="studio-eyebrow">PRIVATE CLIENT WORKSPACE</p><h1>Hello, {client.displayName}.</h1><p>Review progress and share updates with the team.</p></div></div><button className="admin-secondary" disabled={busy} onClick={() => { if (dirty && !window.confirm("Discard unsaved changes and sign out?")) return; void perform(async () => { await api("/api/client/auth/logout", { method: "POST" }); onLogout(); }); }}>Sign out</button></header>
     {ready && <nav className="client-shortcuts" aria-label="Client workspace">
@@ -149,7 +156,7 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
         ["client-password", "Password"]
       ].map(([id, label]) => <button type="button" key={id} aria-controls={id} onClick={() => focusSection(id)}>{label}</button>)}
     </nav>}
-    <OwnerError message={error} />{notice && <p role="status" className="admin-notice">{notice}</p>}{error && <button className="admin-secondary" disabled={busy} onClick={() => { if ((!passwordDirty && !preferencesDirty) || window.confirm("Return to sign-in? Unsent project messages will stay in this tab; password input and unsaved contact preferences will be discarded.")) onExpired(); }}>Return to sign-in</button>}
+    <OwnerError message={error} />{notice && <p role="status" className="admin-notice">{notice}</p>}{error && <button className="admin-secondary" disabled={busy} onClick={() => { if ((!passwordDirty && !preferencesDirty && !decisionDirty) || window.confirm("Return to sign-in? Unsent project messages will stay in this tab; other unsaved input will be discarded.")) onExpired(); }}>Return to sign-in</button>}
     {!ready && error && <button className="admin-secondary" disabled={busy || loading} onClick={()=>{setError("");setLoading(true);setIdentityRevision(value=>value+1);}}>Retry workspace identity check</button>}
     <div className={selected ? "support-inbox-layout" : "client-project-overview"}>
       <aside>
@@ -184,6 +191,12 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
       {selected && <div className="client-project-panel" ref={projectPanel} tabIndex={-1} role="region" aria-label="Selected project">
         <button className="admin-text-button" disabled={busy} onClick={() => choose("")}>← All projects</button>
         {detail ? <article className="support-request-detail"><h2>{detail.project.subject}</h2><p>Reference: <code>{detail.project.id}</code></p><CopyButton label="Copy project reference" value={detail.project.id} /><ProjectProgress state={detail.project.state} progress={detail.project.progress} nextStep={detail.project.nextStep} projectScope={detail.project.projectScope} showScope /><button className="admin-secondary" disabled={busy || loading} onClick={() => void load(selected)}>Refresh updates</button>
+      <ClientQuotes key={"quotes:" + selected} requestId={selected} clientId={client.id} workspaceId={client.workspaceId}
+        disabled={!ready || loading || (busy && !quoteBusy)} onDirty={setQuoteDirty} onBusy={setQuoteBusy}
+        onExpired={() => fail(new ApiError(401, "Please sign in again to review the quote."))} />
+      <ProjectDelivery key={"delivery:" + selected} requestId={selected} actorScope={"CLIENT:" + client.id}
+        disabled={!ready || loading || (busy && !deliveryBusy)} onBusy={setDeliveryBusy} onDirty={setDeliveryDirty}
+        onExpired={() => fail(new ApiError(401, "Please sign in again to review delivery."))} />
       <ClientUpdateFeed key={`${selected}:conversation`} project={selected} kind="conversation" revision={updateRevision} latestRevision={latestRevision} disabled={busy || !ready} onUnavailable={()=>void load(selected,false,false)} onExpired={()=>fail(new ApiError(401,"Your session has ended. Your unsaved project message remains here."))}/>
       <form className="admin-form" onSubmit={event => void send(event)}><label>Your message<textarea required disabled={busy || !ready} maxLength={4000} value={body} onChange={event => changeBody(event.target.value)} /></label><p className="client-draft-hint">Unsent messages stay in this tab, separately for each project.</p><button className="admin-primary" disabled={busy || !ready || !body.trim()}>Send to the team</button><button type="button" className="admin-text-button" disabled={busy || !body.trim()} onClick={()=>{if(window.confirm("Discard this project’s unsent message?"))changeBody("");}}>Discard this message</button></form>
       {!!detail.files.length && <section><h3>Approved reference files</h3><ul>{detail.files.map(file => <li key={file.id}><a href={`/api/client/projects/files/${file.id}`}>Download {file.filename}</a> · {Math.ceil(file.sizeBytes/1024)}KB</li>)}</ul></section>}

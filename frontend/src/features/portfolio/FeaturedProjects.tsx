@@ -21,7 +21,7 @@ export function FeaturedProjects({ projects, loading, error, refresh }: Props) {
   return <section id="selected-work" className="studio-section studio-featured home-proof" aria-labelledby="selected-work-title">
     <article className="home-project">
       <div className="home-project-story">
-        <h2 id="selected-work-title" tabIndex={-1}>{content.title}</h2>
+        <h2 id="selected-work-title" tabIndex={-1}>Behind the project</h2>
         <NavLink to={projectAddress(primary.slug)} className="studio-text-link">Explore the project <span aria-hidden="true">↗</span></NavLink>
       </div>
       <div className="project-brief">

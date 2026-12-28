@@ -23,6 +23,7 @@ type Brief = {
   setFiles: Dispatch<SetStateAction<File[]>>;
   sending: boolean;
   setSending: Dispatch<SetStateAction<boolean>>;
+  bookingLine: MutableRefObject<string | null>;
   submission: MutableRefObject<{signature:string;key:string;endpoint:string} | null>;
   fileIdentity: (file:File) => string;
   reset: (keepIntent?: boolean) => void;
@@ -35,21 +36,30 @@ export function EnquiryProvider({ children, startingIntent = initialContactForm.
   const [supportTopic, setSupportTopic] = useState<SupportTopic>();
   const [files, setFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
+  const bookingLine = useRef<string | null>(null);
   const submission=useRef<{signature:string;key:string;endpoint:string} | null>(null);
   const fileIds=useRef(new WeakMap<File,string>());
   function fileIdentity(file:File){let id=fileIds.current.get(file);if(!id){id=crypto.randomUUID();fileIds.current.set(file,id);}return id;}
   function reset(keepIntent = false) {
     submission.current = null;
+    bookingLine.current = null;
     fileIds.current = new WeakMap();
     setForm(current => ({ ...initialContactForm, intent: keepIntent ? current.intent : startingIntent }));
     setSupportTopic(undefined);
     setFiles([]);
   }
-  return <EnquiryContext.Provider value={{ form, setForm, supportTopic, setSupportTopic, files, setFiles, sending, setSending, submission, fileIdentity, reset }}>{children}</EnquiryContext.Provider>;
+  return <EnquiryContext.Provider value={{ form, setForm, supportTopic, setSupportTopic, files, setFiles, sending, setSending, bookingLine, submission, fileIdentity, reset }}>{children}</EnquiryContext.Provider>;
 }
 
 export function useEnquiry() {
   const value = useContext(EnquiryContext);
   if (!value) throw new Error("Enquiry components need EnquiryProvider.");
   return value;
+}
+
+/** Browsing a different service must not retag an existing message or its files. */
+export function hasEnquiryInput(form: ContactFormState, files: File[]) {
+  return files.length > 0 || (Object.keys(form) as (keyof ContactFormState)[]).some(key =>
+    key !== "intent" && key !== "projectInterest" && key !== "packageSelection" &&
+    key !== "selectedAdditions" && key !== "maintenanceSelection" && form[key] !== initialContactForm[key]);
 }

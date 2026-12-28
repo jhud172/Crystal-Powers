@@ -20,7 +20,7 @@ public class SiteMetadataController {
     @GetMapping(value = "/sitemap.xml", produces = MediaType.APPLICATION_XML_VALUE)
     public ResponseEntity<String> sitemap() {
         StringBuilder xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
-        for (String path : List.of("/", "/about", "/services", "/portfolio", "/support", "/contact", "/accessibility", "/projects/docks", "/docks/support")) append(xml, path);
+        for (String path : List.of("/", "/about", "/services", "/services/websites", "/services/apps", "/services/systems", "/examples/booking", "/portfolio", "/support", "/contact", "/accessibility", "/projects/docks", "/docks/support")) append(xml, path);
         if(privacy.ready())append(xml,"/privacy");
         projects.published().forEach(project -> append(xml, "/portfolio/" + project.slug()));
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofSeconds(30)).mustRevalidate()).body(xml.append("</urlset>").toString());

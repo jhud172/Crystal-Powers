@@ -12,6 +12,8 @@ import { PortfolioProject } from "../routes/PortfolioProject";
 import { Services } from "../routes/Services";
 import { Support } from "../routes/Support";
 
+const BookingExample = lazy(() => import("../routes/BookingExample"));
+const ServiceDetail = lazy(() => import("../routes/ServiceDetail"));
 const Privacy=lazy(()=>import("../routes/Privacy").then(module=>({default:module.Privacy})));
 const BirthdayMission = lazy(() => import("../routes/BirthdayMission"));
 const Admin = lazy(() => import("../routes/Admin"));
@@ -53,6 +55,10 @@ export default function App() {
         <Route path="/privacy" element={<Suspense fallback={<div className="studio-section" role="status">Loading privacy information…</div>}><Privacy/></Suspense>}/>
         <Route path="/accessibility" element={<Accessibility />} />
         <Route path="/services" element={<Services />} />
+        <Route path="/services/websites" element={<Suspense fallback={<div className="studio-section" role="status">Loading service…</div>}><ServiceDetail kind="website" /></Suspense>} />
+        <Route path="/services/apps" element={<Suspense fallback={<div className="studio-section" role="status">Loading service…</div>}><ServiceDetail kind="app" /></Suspense>} />
+        <Route path="/services/systems" element={<Suspense fallback={<div className="studio-section" role="status">Loading service…</div>}><ServiceDetail kind="system" /></Suspense>} />
+        <Route path="/examples/booking" element={<Suspense fallback={<div className="studio-section" role="status">Loading example…</div>}><BookingExample /></Suspense>} />
         <Route path="/portfolio" element={<Portfolio />} />
         <Route path="/portfolio/:slug" element={<PortfolioProject />} />
         <Route path="/support" element={<Support />} />

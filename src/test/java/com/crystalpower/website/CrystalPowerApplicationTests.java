@@ -190,6 +190,21 @@ class CrystalPowerApplicationTests {
     }
 
     @Test
+    void serviceGuidesAndIllustrationHavePublicCanonicalAddresses() throws Exception {
+        for (String path : new String[]{"/services/websites", "/services/apps", "/services/systems", "/examples/booking"}) {
+            mockMvc.perform(get("/sitemap.xml")).andExpect(status().isOk())
+                    .andExpect(content().string(containsString(path + "</loc>")));
+            for (String suffix : new String[]{"", "/", "?view=studio"}) {
+                mockMvc.perform(get(path + suffix)).andExpect(status().isOk())
+                        .andExpect(header().doesNotExist("X-Robots-Tag"))
+                        .andExpect(content().string(allOf(containsString("name=\"robots\" content=\"index, follow\""),
+                                containsString(path + "\" />"), not(containsString("Page not found")))));
+            }
+        }
+        mockMvc.perform(get("/services/unknown")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void unpublishedDocksTermsAreUnavailable() throws Exception {
         mockMvc.perform(get("/projects/docks/terms")).andExpect(status().isNotFound())
                 .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"));

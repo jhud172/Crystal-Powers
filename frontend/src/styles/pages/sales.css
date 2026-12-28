@@ -1,0 +1,80 @@
+/* Private workspace only. The panel also sits in the narrower inbox detail column. */
+.sales-panel {
+  min-width: 0;
+  margin-block: 18px;
+  border-block: 1px solid var(--studio-line);
+  color: var(--studio-text);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.sales-panel .sales-toggle {
+  display: grid;
+  align-items: center;
+  gap: 5px 16px;
+  grid-template-columns: auto 1fr auto;
+  width: 100%;
+  min-height: 60px;
+  border: 0;
+  padding: 13px 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.sales-toggle > span:first-of-type { color: var(--studio-muted); font-size: .86rem; }
+.sales-toggle > span:last-child { color: var(--studio-accent); font-size: 1.5rem; line-height: 1; }
+.sales-panel .sales-body:not([hidden]) { display: grid; gap: 16px; padding-block: 6px 22px; min-width: 0; }
+.sales-panel .sales-body > p, .sales-panel form > p { margin: 0; max-width: 78ch; color: var(--studio-muted); font-size: .9rem; line-height: 1.6; }
+.sales-panel form { display: grid; gap: 16px; min-width: 0; }
+.sales-panel .sales-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end; gap: 14px; }
+.sales-panel .sales-fields > label { display: grid; gap: 8px; min-width: 0; font-size: .88rem; }
+.sales-panel .sales-fields > label :is(input,select) { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 48px; font-size: 1rem; }
+@media (forced-colors: none) {
+  body:is([data-theme=clean], [data-theme=fresh], [data-theme=summer-vibes]) .sales-panel input::-webkit-calendar-picker-indicator { filter: brightness(0); opacity: .8; }
+}
+.sales-panel .sales-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sales-panel :is(button,input,select):focus-visible { outline: 2px solid var(--studio-focus); outline-offset: 3px; }
+.sales-panel button { min-height: 44px; max-width: 100%; white-space: normal; }
+.sales-panel button:not(:disabled) { cursor: pointer; }
+.sales-panel button[aria-pressed=true] { border-color: var(--studio-accent); box-shadow: inset 0 -3px var(--studio-accent); }
+.sales-panel .sales-tasks { margin: 0; padding: 0; list-style: none; }
+.sales-panel .sales-tasks button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1.6fr 1fr 1.3fr auto;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 2px;
+  background: transparent;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--studio-line);
+  color: inherit;
+  font: inherit;
+  font-size: .9rem;
+}
+.sales-tasks button > strong { color: var(--studio-accent); }
+.sales-panel .sales-body :is([role=alert], .sales-overdue) { color: var(--studio-text); font-weight: 650; border-left: 3px solid var(--studio-error); padding-inline-start: 10px; }
+.sales-panel .sales-ledger { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 20px; }
+.sales-panel .sales-ledger + .sales-ledger { grid-template-columns: repeat(3, minmax(0,1fr)); padding-block: 18px; border-block: 1px solid var(--studio-line); }
+.sales-panel .sales-ledger dt { font-size: .86rem; line-height: 1.4; color: var(--studio-muted); }
+.sales-panel .sales-ledger dd { margin: 5px 0 0; line-height: 1.25; font-size: clamp(1.1rem, 2vw, 1.7rem); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sales-panel .sales-ledger + .sales-ledger div:last-child dd { color: var(--studio-accent); }
+@media (hover:hover) {
+  .sales-panel .sales-tasks button:enabled:hover, .sales-panel .sales-toggle:enabled:hover { background: var(--studio-raised); }
+}
+@container (max-width: 720px) {
+  .sales-panel .sales-tasks button { grid-template-columns: 1fr auto; }
+}
+@container (max-width: 520px) {
+  .sales-panel .sales-toggle { grid-template-columns: 1fr auto; }
+  .sales-toggle > span:last-child { grid-area: 1 / 2 / 3 / 3; }
+  .sales-panel .sales-tasks button { grid-template-columns: 1fr; gap: 6px; }
+  .sales-panel .sales-ledger, .sales-panel .sales-ledger + .sales-ledger { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+}
+@container (max-width: 290px) {
+  .sales-panel .sales-ledger + .sales-ledger { grid-template-columns: 1fr; }
+}
+@media (forced-colors: active) {
+  .sales-panel button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -4px; }
+}

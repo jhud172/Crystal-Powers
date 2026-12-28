@@ -158,7 +158,8 @@ exports.runPortfolioQa = async ({ chromium, executablePath, base, password, setu
     publicPage.on('pageerror', error => report.errors.push(error.message));
     await publicPage.goto(base + '/');
     await publicPage.locator('.home-project h2').waitFor();
-    check('Home uses the actual isolated published featured revision', await publicPage.locator('.home-project h2').innerText() === 'Clare’s Life Celebrations · local QA');
+    check('Home uses the actual isolated published featured revision', await publicPage.locator('.liquid-reveal h2').innerText() === 'Clare’s Life Celebrations · local QA');
+    check('The project brief follows the reveal', await publicPage.locator('.home-project h2').innerText() === 'Behind the project' && (await publicPage.locator('.home-project .project-brief p').first().innerText()).length > 0);
     const heroImage = publicPage.locator('.liquid-reveal-media img');
     check('Published Home selects its owned desktop screenshot', (await heroImage.getAttribute('src')).includes(desktop.id));
     await publicPage.getByRole('button', { name: 'View mobile', exact: true }).click();

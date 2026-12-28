@@ -1,34 +1,50 @@
 import { useEffect } from "react";
 import { NavLink, useSearchParams } from "react-router-dom";
 import { PageMotif } from "../features/experience/PageMotif";
-import { enquiryIntents, isEnquiryIntent, useEnquiry } from "../features/contact/EnquiryContext";
+import { enquiryIntents, hasEnquiryInput, isEnquiryIntent, useEnquiry } from "../features/contact/EnquiryContext";
 import { supportTopics } from "../features/support/supportTopics";
 import { EnquiryForm } from "../features/contact/EnquiryForm";
 import { WebsiteEstimate } from "../features/services/WebsiteEstimate";
 
 export function Contact() {
-  const { form, setForm, sending, supportTopic: draftTopic, setSupportTopic } = useEnquiry();
+  const { form, setForm, files, sending, supportTopic: draftTopic, setSupportTopic } = useEnquiry();
   const [search, setSearch] = useSearchParams();
   const incoming = search.get("intent");
+  const confirmSwitch = isEnquiryIntent(incoming) && incoming !== form.intent && hasEnquiryInput(form, files);
   const support = form.intent === "support";
   const incomingTopic = search.get("topic");
   const supportTopic = support ? draftTopic : undefined;
   const hasEstimate = form.intent === "website" && !!(form.packageSelection || form.maintenanceSelection || form.selectedAdditions);
 
   useEffect(() => {
+    if (confirmSwitch) return;
     if (isEnquiryIntent(incoming)) setForm(current => current.intent === incoming ? current : { ...current, intent: incoming });
     if (incoming === "support" && incomingTopic !== null) {
       setSupportTopic(supportTopics.find(item => item.id === incomingTopic));
     }
-  }, [incoming, incomingTopic, setForm, setSupportTopic]);
+  }, [incoming, incomingTopic, setForm, setSupportTopic, confirmSwitch]);
 
   function chooseIntent(intent: string, topic?: string) {
+    setForm(current => current.intent === intent ? current : { ...current, intent });
     const params = new URLSearchParams({ intent });
     if (intent === "support" && topic === "") setSupportTopic(undefined);
     if (topic) params.set("topic", topic);
     if (search.get("from") === "services") params.set("from", "services");
     setSearch(params, { replace: true, preventScrollReset: true });
   }
+
+  if (confirmSwitch) return <div className="studio-interior enquiry-page contact-workspace liquid-interior">
+    <header className="enquiry-heading refined-heading">
+      <h1>Keep your current draft?</h1>
+      <p>You’ve already started a draft for “{enquiryIntents.find(item => item.value === form.intent)?.label}”.
+        Switching will carry your message, contact details and any files into “{enquiryIntents.find(item => item.value === incoming)?.label}”.
+        You can review them before sending.</p>
+    </header>
+    <div className="enquiry-actions">
+      <button type="button" className="studio-button" disabled={sending} onClick={() => chooseIntent(form.intent)}>Keep current draft</button>
+      <button type="button" className="studio-text-link" disabled={sending} onClick={() => setForm(current => ({ ...current, intent: incoming }))}>Switch and review</button>
+    </div>
+  </div>;
 
   return <div className="studio-interior enquiry-page contact-workspace liquid-interior">
     <header className="enquiry-heading refined-heading">

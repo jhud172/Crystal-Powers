@@ -1,0 +1,147 @@
+.studio-shell .enquiry-actions.website-plan-tools {
+  margin: 0 0 14px;
+  gap: 0 28px;
+}
+.website-plan-tools .studio-text-link, .website-planner .studio-text-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.website-plan-tools .studio-text-link:first-child { color: var(--studio-accent); }
+.website-planner {
+  max-width: 1120px;
+  scroll-margin-top: 8rem;
+  margin-inline: auto;
+  padding-block: 10px 32px;
+  font-size: clamp(14px, 1.15vw, 17px);
+  line-height: 1.55;
+  color: var(--studio-text);
+}
+.website-planner h3 {
+  margin-block: 8px;
+  font-size: clamp(1.25rem, 2vw, 1.7rem);
+  font-weight: 500;
+  line-height: 1.25;
+}
+.website-planner p {
+  max-width: 82ch;
+  margin-block: 10px;
+  color: var(--studio-muted);
+}
+.website-planner label {
+  display: block;
+  color: var(--studio-text);
+  font-weight: 550;
+}
+.website-planner .field-input {
+  margin-top: 6px;
+  font-weight: 400;
+  min-width: 0;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+}
+.plan-criteria {
+  display: grid;
+  grid-template-columns: minmax(140px, .36fr) minmax(0, 1fr);
+  gap: 14px 24px;
+  margin-block: 20px;
+}
+.plan-criteria > *, .website-price-sheet label { min-width: 0; }
+.plan-advice:not(:empty) {
+  border-inline-start: 3px solid var(--studio-accent);
+  padding: 10px clamp(14px, 2vw, 26px);
+  background: var(--studio-highlight);
+  margin-block: 20px;
+}
+.plan-advice p { color: var(--studio-text); }
+.website-planner .plan-terms { font-size: .925em; }
+.website-price-sheet {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  text-align: start;
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.website-price-sheet th, .website-price-sheet td {
+  padding: 16px clamp(10px, 1.8vw, 22px);
+  vertical-align: top;
+  text-align: start;
+  border-bottom: 1px solid var(--studio-line);
+}
+.website-price-sheet tr > :first-child {
+  width: 20%;
+  color: var(--studio-muted);
+  font-weight: 400;
+  padding-inline-start: 0;
+}
+.website-price-sheet td > :is(span, small) {
+  display: block;
+  margin-block: 3px;
+}
+.website-price-sheet td .plan-match { color: var(--studio-accent); font-weight: 600; }
+.website-price-sheet small {
+  color: var(--studio-muted);
+  font-size: .9em;
+}
+.website-price-sheet strong {
+  font-weight: 550;
+  font-size: clamp(1.16rem, 2vw, 1.65rem);
+}
+.website-price-sheet ul { list-style: disc; padding-inline-start: 1.1em; margin: 0; }
+.website-price-sheet li + li { margin-top: 7px; }
+.website-price-sheet .website-year-row { background: var(--studio-highlight); }
+.website-price-sheet .website-year-row > th { padding-inline-start: 10px; color: var(--studio-text); }
+.website-price-sheet .studio-button {
+  min-height: 44px;
+  max-width: 100%;
+  padding-inline: clamp(10px, 1.6vw, 20px);
+  white-space: normal;
+}
+.plan-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 36px;
+  margin-block: 24px;
+  padding-block: 24px;
+  border-block: 1px solid var(--studio-line);
+}
+.plan-file-actions label { max-width: 100%; }
+.plan-file-actions input {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  font-weight: 400;
+}
+.plan-file-actions input::file-selector-button {
+  color: var(--studio-text);
+  border: 1px solid var(--studio-control-line);
+  background: var(--studio-bg);
+  border-radius: var(--studio-action-radius);
+  padding: 10px 16px;
+  margin-right: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+@media (max-width: 680px) {
+  .plan-criteria { grid-template-columns: minmax(0, 1fr); }
+  .studio-shell .website-planner .field-input { padding: 10px 8px; }
+  .studio-shell .website-price-sheet select.field-input { min-height: 5.7em; }
+  .website-price-sheet tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .website-price-sheet thead td { display: none; }
+  .website-price-sheet tr > :first-child {
+    width: auto;
+    grid-column: 1 / -1;
+    padding: 12px 6px 0;
+    border: 0;
+  }
+  .website-price-sheet td, .website-price-sheet th { padding: 6px 6px 14px; }
+  .website-price-sheet .website-year-row > th { padding-inline-start: 6px; }
+  .website-price-sheet .studio-button { font-size: 13px; }
+  .website-price-sheet ul { list-style: none; padding: 0; }
+}
+@media (forced-colors: active) {
+  .website-year-row, .plan-advice:not(:empty) { outline: 1px solid CanvasText; }
+}

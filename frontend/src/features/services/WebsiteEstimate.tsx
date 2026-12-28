@@ -1,24 +1,8 @@
-import type { ContactFormState } from "../contact/FormFields";
-import { additions, maintenanceOptions, packages, pounds } from "./services";
-
-type Choices = Pick<ContactFormState, "packageSelection" | "selectedAdditions" | "maintenanceSelection" | "otherAdditions">;
-
-export function websiteEstimate(form: Choices) {
-  const plan = packages.find(item => item.value === form.packageSelection);
-  const aftercare = maintenanceOptions.find(item => item.value === form.maintenanceSelection);
-  const chosen = form.selectedAdditions.split("|").filter(Boolean);
-  const extras = additions.filter(item => chosen.includes(item.value));
-  const prices = [plan, ...extras].flatMap(item => item?.pence == null ? [] : [item.pence]);
-  const complete = prices.length === 1 + chosen.length;
-  const oneOff = prices.length ? pounds(prices.reduce((sum, price) => sum + price, 0)) : "To discuss";
-  const monthly = aftercare ? aftercare.price : "To discuss";
-  const pending = !complete && prices.length > 0;
-  const customAdditions = chosen.includes("Other") ? form.otherAdditions.trim() : "";
-  return { plan, aftercare, extras, oneOff, monthly, pending, customAdditions };
-}
+import { websiteEstimate, type Choices } from "./websitePricing";
+export { websiteEstimate } from "./websitePricing";
 
 export function WebsiteEstimate({ form, itemise = false }: { form: Choices; itemise?: boolean }) {
-  const { plan, aftercare, extras, oneOff, monthly, pending, customAdditions } = websiteEstimate(form);
+  const { plan, aftercare, extras, oneOff, monthly, pending, customAdditions, firstYear, exclusions } = websiteEstimate(form);
   return <div className="website-estimate">
     <dl className="estimate-totals" aria-live="polite" aria-atomic="true">
       <div>
@@ -30,6 +14,11 @@ export function WebsiteEstimate({ form, itemise = false }: { form: Choices; item
         <dd>{monthly}{aftercare && <small>{aftercare.title}</small>}</dd>
       </div>
     </dl>
+    <dl className="estimate-year">
+      <div><dt>{exclusions ? "Known first-year costs" : "First year including 12 months of aftercare"}</dt>
+        <dd>{firstYear}{exclusions && firstYear !== "To discuss" && <small>Excludes {exclusions}</small>}</dd>
+      </div>
+    </dl>
     {itemise && <dl className="estimate-breakdown">
       <div><dt>Website build</dt><dd>{plan ? `${plan.title} · ${plan.price}` : "Discuss the scope with James"}</dd></div>
       <div><dt>Optional additions</dt><dd>{extras.length} selected
@@ -37,6 +26,6 @@ export function WebsiteEstimate({ form, itemise = false }: { form: Choices; item
       </dd></div>
       {customAdditions && <div><dt>Custom additions</dt><dd>{customAdditions}</dd></div>}
     </dl>}
-    <p className="enquiry-note">James will confirm the scope and price with you before work begins.</p>
+    <p className="enquiry-note">This estimate covers the listed choices only. James will check any other requirements and confirm the price before work begins.</p>
   </div>;
 }

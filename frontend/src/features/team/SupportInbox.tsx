@@ -8,6 +8,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigationProtection } from "../../app/NavigationProtection";
 import { api, ApiError } from "../portfolio/projectApi";
 import { OwnerError } from "../admin/OwnerError";
+import { TeamQuotes } from "../quotes/TeamQuotes";
+import { ProjectDelivery } from "../delivery/ProjectDelivery";
+import { SalesDue, SalesFollowUp } from "../sales/SalesWorkspace";
 import { BillingDrafts } from "./BillingDrafts";
 import { hasTeamDrafts, type TeamDraftMemory, type SupportDraft } from "./teamDraftMemory";
 import { SupportUpdateFeed } from "./SupportUpdateFeed";
@@ -52,7 +55,12 @@ export function SupportInbox(props: Props) {
   function leave(action: () => void) { if (busy || (dirty.current && !window.confirm("Discard unsaved request changes?"))) return; for(const [bill,draft] of Object.entries(props.draftMemory.refunds))if(draft.requestId===selected)delete props.draftMemory.refunds[bill];props.onDraftPresence(hasTeamDrafts(props.draftMemory));dirty.current = false; props.onDirty(false); action(); }
   function update(summary: RequestSummary) { setRequests(previous => previous.map(item => item.id === summary.id ? summary : item)); }
   const shownRequests = requests.filter(request => matchesFilter(query, request.clientName, request.clientEmail, request.subject, request.id, request.state));
-  return <section className="support-inbox"><header className="support-inbox-heading"><div><p className="studio-eyebrow">CLIENT REQUESTS</p><h2 ref={heading} tabIndex={-1}>Keep every request moving.</h2><p>Review the brief, own the next step and keep the client informed.</p></div><button className="admin-secondary" disabled={busy || loading} onClick={() => void load()}>Refresh inbox</button></header><OwnerError message={error} />{expired && <button className="admin-secondary" disabled={busy} onClick={()=>{if(!dirty.current || window.confirm("Return to team sign-in? Copy unsaved request input first; eligible message, progress and refund proposal drafts stay in this tab; other billing/access form input is discarded."))props.onExpired();}}>Return to team sign-in</button>}
+  return <section className="support-inbox"><header className="support-inbox-heading"><div><p className="studio-eyebrow">CLIENT REQUESTS</p><h2 ref={heading} tabIndex={-1}>Keep every request moving.</h2><p>Review the brief, own the next step and keep the client informed.</p></div><button className="admin-secondary" disabled={busy || loading} onClick={() => void load()}>Refresh inbox</button></header><OwnerError message={error} />{expired && <button className="admin-secondary" disabled={busy} onClick={()=>{if(!dirty.current || window.confirm("Return to team sign-in? Copy unsaved request input first; eligible message, progress and refund proposal drafts stay in this tab; other unsaved form input is discarded."))props.onExpired();}}>Return to team sign-in</button>}
+    {props.permissions.includes("UPDATE_TRACKING") && !expired &&
+      <SalesDue key={props.actorScope} disabled={busy || loading} onError={fail}
+        onOpen={id => {
+          if (id !== selected) leave(() => { props.draftMemory.support.selected = id; setSelected(id); });
+        }} />}
     <div className="support-inbox-layout"><aside><label htmlFor="support-filter">Show requests</label><select id="support-filter" value={filter} disabled={busy} onChange={event => { const value = event.target.value; leave(() => { props.draftMemory.support.selected="";setSelected("");setCursor(null);setHistory([]); setFilter(value); }); }}><option value="">All states</option>{states.map(state => <option key={state} value={state}>{stateLabel(state)}</option>)}</select>
       <PageFilter label="Find a loaded request" value={query} onChange={setQuery} shown={shownRequests.length} total={requests.length} disabled={busy} loading={loading} /><ul className="support-request-list" tabIndex={0} aria-label="Request choices">{shownRequests.map(request => <li key={request.id}><button disabled={busy} aria-current={selected === request.id ? "page" : undefined} onClick={() => leave(() => {props.draftMemory.support.selected=request.id;setSelected(request.id);})}><strong>{request.clientName}</strong><span>{props.draftMemory.support.drafts[request.id] ? "Retained draft · " : ""}{request.subject}</span><small>{stateLabel(request.state)} · {request.progress}%</small><time dateTime={request.updatedAt}>{new Date(request.updatedAt).toLocaleDateString("en-GB")}</time></button></li>)}</ul>
       {loading && <p role="status">Loading requests…</p>}{!loading && !requests.length && <p>No requests in this view.</p>}<nav className="team-history-nav" aria-label="Support request pages"><button className="admin-secondary" disabled={busy || loading || !history.length} onClick={()=>void load(filter,history[history.length-1],"newer")}>Newer requests</button><button className="admin-secondary" disabled={busy || loading || !nextCursor} onClick={()=>{if(nextCursor)void load(filter,nextCursor,"older");}}>Older requests</button><button className="admin-text-button" disabled={busy || loading || cursor===null} onClick={()=>void load(filter,null,"first")}>Newest requests</button></nav>{selected && !requests.some(request=>request.id===selected) && <p>The open request is outside this sidebar page. Paging keeps its unsaved input here.</p>}
@@ -74,7 +82,11 @@ function RequestDetail({ id, inboxExpired, permissions:workspacePermissions, onE
   const [error, setError] = useState(""), [requestBusy, setBusy] = useState(false), [notice, setNotice] = useState("");
   const [billingDirty, setBillingDirty] = useState(false), [billingBusy, setBillingBusy] = useState(false);
   const [clientAccessDirty, setClientAccessDirty] = useState(false), [clientAccessBusy, setClientAccessBusy] = useState(false);
-  const busy = requestBusy || billingBusy || clientAccessBusy;
+  const [quoteDirty, setQuoteDirty] = useState(false), [quoteBusy, setQuoteBusy] = useState(false);
+  const [deliveryDirty, setDeliveryDirty] = useState(false), [deliveryBusy, setDeliveryBusy] = useState(false);
+  const [salesDirty, setSalesDirty] = useState(false), [salesBusy, setSalesBusy] = useState(false);
+  const [invoiceRevision, setInvoiceRevision] = useState(0);
+  const busy = requestBusy || billingBusy || clientAccessBusy || quoteBusy || deliveryBusy || salesBusy;
   const activity=useRef({onBusy,onDirty});activity.current={onBusy,onDirty};
   // Report the aggregate from current state; child teardown must not reuse an older requestBusy value.
   useEffect(()=>{activity.current.onBusy(busy);},[busy]);
@@ -97,9 +109,10 @@ function RequestDetail({ id, inboxExpired, permissions:workspacePermissions, onE
     }
   }, [detail, canReply, canTrack]);
   const writeDisabled=busy || reading || expired || inboxExpired || !verified.current;
-  const dirty = trackingDirty || !!body.trim() || billingDirty || clientAccessDirty;
+  const panelDirty = billingDirty || clientAccessDirty || quoteDirty || deliveryDirty || salesDirty;
+  const dirty = trackingDirty || !!body.trim() || panelDirty;
   useNavigationProtection(dirty || busy, busy ? "A request change is in progress. Leave before its result is confirmed?" : "Discard unsaved request changes?");
-  useEffect(() => { onDirty(billingDirty || clientAccessDirty); }, [billingDirty, clientAccessDirty, onDirty]);
+  useEffect(() => { onDirty(panelDirty); }, [panelDirty, onDirty]);
   function fail(failure: unknown) {
     if (!live.current) return; setError((failure as Error).message);
     if (failure instanceof ApiError && failure.status === 401){verified.current=false;setExpired(true);}
@@ -216,7 +229,17 @@ function RequestDetail({ id, inboxExpired, permissions:workspacePermissions, onE
     </form>}
     {detail.contactPreference === "PORTAL_ONLY" ? <p>This client wants portal-only support updates. Save the client message, then share it to their portal. Refresh to check their latest preference.</p> : !detail.emailAvailable && <p>Company email is not configured yet. Client messages can be saved here.</p>}
     <SupportUpdateFeed<Message> key={`${id}:messages`} request={id} kind="MESSAGES" title="Conversation and notes" revision={updateRevision} disabled={writeDisabled} onExpired={onExpired} render={message=><><div><strong>{message.author}</strong><span>{message.kind === "INTERNAL" ? "Private team note" : "Client message"}</span><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString("en-GB")}</time></div><p>{message.body}</p>{message.kind === "CLIENT" && <><small>{deliveryLabel[message.deliveryState] || message.deliveryState}{message.portalVisible ? " · Shared to client portal" : " · Not shared to portal"}</small>{message.deliveryState === "SENDING" && <p>Refresh to check this email’s status. If it remains unconfirmed for 15 minutes, check the provider delivery record before retrying.</p>}{permissions.includes("REPLY_SUPPORT") && !message.portalVisible && <button className="admin-secondary" disabled={writeDisabled} onClick={() => { if (window.confirm("Share this message with the client in their private portal?")) void perform(async () => { await api(`/api/team/support/requests/${id}/messages/${message.id}/share`, { method: "POST" }); if (live.current) setNotice("Message shared to the private client portal. No email was sent."); await load(false); }); }}>Share to client portal</button>}{permissions.includes("REPLY_SUPPORT") && (["SAVED", "FAILED"].includes(message.deliveryState) || (message.deliveryState === "SENDING" && message.deliveryStartedAt !== null && Date.parse(message.deliveryStartedAt) <= Date.now()-15*60*1000)) && <button className="admin-secondary" disabled={writeDisabled || !detail.emailAvailable} onClick={() => void send(message)}>{message.deliveryState !== "SAVED" ? "Retry email" : "Send email to client"}</button>}</>}</>}/>
-    <BillingDrafts actorScope={actorScope} draftMemory={draftMemory} onDraftPresence={onDraftPresence} requestId={id} canManage={permissions.includes("MANAGE_BILLING")} disabled={writeDisabled} onDirty={setBillingDirty} onBusy={setBillingBusy} onExpired={onExpired} />
+    {canTrack && detail.request.intent !== "support" && <SalesFollowUp key={"review:" + actorScope + id} requestId={id}
+      disabled={writeDisabled && !salesBusy} onBusy={setSalesBusy} onDirty={setSalesDirty} onError={fail} />}
+    {permissions.includes("MANAGE_BILLING") && detail.request.intent !== "support" && <TeamQuotes key={"quotes:" + actorScope + id}
+      requestId={id} actorScope={actorScope} subject={detail.request.subject} initialScope={detail.request.projectScope || [
+        detail.brief.packageSelection, detail.brief.selectedAdditions?.split("|").join(", "), detail.brief.maintenanceSelection
+      ].filter(Boolean).join("\n")}
+      disabled={writeDisabled && !quoteBusy} onDirty={setQuoteDirty} onBusy={setQuoteBusy} onExpired={onExpired}
+      onInvoiceDrafted={() => setInvoiceRevision(value => value + 1)} />}
+    <ProjectDelivery key={id} requestId={id} actorScope={actorScope} permissions={permissions} onExpired={onExpired}
+      disabled={writeDisabled && !deliveryBusy} onBusy={setDeliveryBusy} onDirty={setDeliveryDirty} />
+    <BillingDrafts invoiceRevision={invoiceRevision} actorScope={actorScope} draftMemory={draftMemory} onDraftPresence={onDraftPresence} requestId={id} canManage={permissions.includes("MANAGE_BILLING")} disabled={writeDisabled} onDirty={setBillingDirty} onBusy={setBillingBusy} onExpired={onExpired} />
     {permissions.includes("MANAGE_CLIENTS") && <ClientAccess requestId={id} disabled={writeDisabled} onDirty={setClientAccessDirty} onBusy={setClientAccessBusy} onExpired={onExpired} />}
     <SupportUpdateFeed<Reply> key={`${id}:replies`} request={id} kind="REPLIES" title="Replies from the client portal" revision={updateRevision} disabled={writeDisabled} onExpired={onExpired} render={reply=><><strong>{reply.author}</strong><time dateTime={reply.createdAt}>{new Date(reply.createdAt).toLocaleString("en-GB")}</time><p>{reply.body}</p></>}/>
     <details onToggle={event=>{if(event.target===event.currentTarget)setHistoryOpen(event.currentTarget.open);}}><summary>Progress history</summary>{historyOpen && <SupportUpdateFeed<Event> key={`${id}:events`} request={id} kind="EVENTS" title="Progress history" revision={updateRevision} disabled={writeDisabled} onExpired={onExpired} render={event=><><time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString("en-GB")}</time><p>{event.detail}</p><small>{event.customerVisible ? "Client progress" : "Internal event"}</small></>}/>}</details>

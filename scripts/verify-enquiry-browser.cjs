@@ -50,8 +50,12 @@ const check = (name, value = true) => { assert.ok(value, name); report.checks.pu
       await button('Review enquiry →').click();
     }
     await page.goto(base + '/');
-    for (const [label, intent] of [['Apps & digital products', 'app'], ['Bespoke systems', 'system'], ['Websites', 'website']]) {
+    for (const [label, intent, purpose] of [['Apps & digital products', 'app', 'App'], ['Bespoke systems', 'system', 'Bespoke system'], ['Websites', 'website', 'Website']]) {
       await page.getByRole('link').filter({ has: page.getByRole('heading', { name: label, exact: true }) }).click();
+      check(`Home ${label} opens its service detail page`, new URL(page.url()).pathname === '/services/' + intent + 's');
+      await page.getByRole('link', { name: 'Ask James for a quote', exact: true }).click();
+      await page.locator('#intent').getByRole('button', { name: purpose, pressed: true, exact: true }).waitFor();
+      check(`Home ${label} reaches the matching enquiry form`, new URL(page.url()).pathname === '/contact');
       check(`Home ${label} opens the matching service`, new URL(page.url()).searchParams.get('intent') === intent);
       await page.locator('.studio-header').getByRole('link', { name: 'Crystal Powers home', exact: true }).click();
     }

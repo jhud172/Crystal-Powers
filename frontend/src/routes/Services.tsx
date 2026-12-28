@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState } from "react";
-import { NavLink, useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Link, NavLink, useSearchParams } from "react-router-dom";
 import { ChapterLinks } from "../components/ChapterLinks";
 import { CopyButton } from "../components/CopyButton";
 import { PageMotif } from "../features/experience/PageMotif";
-import { useEnquiry } from "../features/contact/EnquiryContext";
+import { hasEnquiryInput, useEnquiry } from "../features/contact/EnquiryContext";
 import { ScopeFields } from "../features/contact/ScopeFields";
 import { focusEnquiryTarget } from "../features/contact/useFormFeedback";
 import { maintenanceOptions, packages } from "../features/services/services";
 import { ServiceExample } from "../features/services/ServiceExample";
 import { WebsiteEstimate, websiteEstimate } from "../features/services/WebsiteEstimate";
+import type { WebsitePlan } from "../features/services/websitePricing";
+import "../features/services/websitePlanner.css";
+
+const WebsitePlanner = lazy(() => import("../features/services/WebsitePlanner"));
 
 const services = [
   { value: "website", label: "Website", detail: `From ${packages[0].price}` },
@@ -20,7 +24,8 @@ const headings = ["Choose a website package", "What else do you need?", "Help af
 const sections = ["package", "additions", "aftercare"] as const;
 
 export function Services() {
-  const { form, setForm } = useEnquiry();
+  const { form, setForm, files, sending } = useEnquiry();
+  const preserveDraft = sending || hasEnquiryInput(form, files);
   const [search, setSearch] = useSearchParams();
   const incoming = search.get("intent");
   const currentService = services.find(item => item.value === incoming)
@@ -28,8 +33,8 @@ export function Services() {
   const intent = currentService.value;
 
   useEffect(() => {
-    setForm(current => current.intent === intent ? current : { ...current, intent });
-  }, [intent, setForm]);
+    if (!preserveDraft) setForm(current => current.intent === intent ? current : { ...current, intent });
+  }, [intent, preserveDraft, setForm]);
 
   return <div className="studio-interior enquiry-page services-workspace liquid-interior">
     <header className="enquiry-heading refined-heading">
@@ -52,7 +57,12 @@ export function Services() {
       <p>{intent === "app"
         ? "The quote depends on the devices you want to support, the features you need and any services the app connects to."
         : "James will check which systems need to exchange data, who needs access and what needs to happen when something goes wrong before quoting."}</p>
-      <NavLink to={`/contact?intent=${intent}&from=services`} className="studio-button">Discuss your idea ↗</NavLink>
+      <div className="enquiry-actions">
+        <NavLink to={`/contact?intent=${intent}&from=services`} className="studio-button">Discuss your idea ↗</NavLink>
+        <NavLink to={intent === "app" ? "/services/apps" : "/services/systems"} className="studio-text-link">
+          {intent === "app" ? "Explore customer apps" : "Explore business systems"} ↗
+        </NavLink>
+      </div>
     </section>}
     <ChapterLinks chapters={[{ id: "service-details", label: "Plan the work" }, { id: "service-example-title", label: "View an example" }, { id: "maintenance", label: "Aftercare" }]} />
     <ServiceExample kind={intent} />
@@ -70,19 +80,35 @@ export function Services() {
 }
 
 function WebsiteBuilder() {
-  const { form } = useEnquiry();
+  const { form, setForm } = useEnquiry();
   const [search, setSearch] = useSearchParams();
+  const planner = search.get("planner");
+  const planning = planner === "compare" || planner === "resume";
   const step = Math.max(0, Math.min(steps.length - 1, Math.trunc(Number(search.get("step"))) || 0));
   const heading = useRef<HTMLHeadingElement>(null);
   const [problem, setProblem] = useState<{ step: number; field: string; message: string } | null>(null);
   const review = step === steps.length - 1;
-  const { plan, aftercare, extras, oneOff, monthly, pending, customAdditions } = websiteEstimate(form);
+  const { plan, aftercare, extras, oneOff, monthly, pending, customAdditions, firstYear, exclusions } = websiteEstimate(form);
   const activeProblem = problem?.step === step ? problem : null;
 
   useEffect(() => {
+    if (planning) return;
     if (activeProblem) focusEnquiryTarget(document.getElementById(activeProblem.field));
     else if (search.has("step")) focusEnquiryTarget(heading.current);
-  }, [search, activeProblem]);
+  }, [search, activeProblem, planning]);
+
+  function closePlanner(choices?: WebsitePlan) {
+    setProblem(null);
+    if (choices) setForm(current => ({ ...current, ...choices }));
+    const next = !choices ? step : !choices.packageSelection ? 0
+      : planner === "compare" || choices.selectedAdditions.split("|").includes("Other") ? 1
+      : !choices.maintenanceSelection ? 2 : 3;
+    setSearch({ intent: "website", step: String(next) }, { replace: true });
+  }
+
+  if (planning) return <Suspense fallback={<p role="status">Opening website planner…</p>}>
+    <WebsitePlanner mode={planner} close={closePlanner} />
+  </Suspense>;
 
   function move(next: number) {
     const invalid = !form.packageSelection
@@ -106,6 +132,7 @@ function WebsiteBuilder() {
     `Aftercare: ${aftercare?.title ?? "Discuss aftercare later"}`,
     `One-off estimate: ${oneOff}${pending ? " plus work still to quote" : ""}`,
     `Monthly aftercare: ${monthly}`,
+    `Known first-year costs: ${firstYear}${exclusions ? " excluding " + exclusions : ""}`,
     "Final scope and costs are agreed separately."
   ].join("\n");
 
@@ -119,6 +146,10 @@ function WebsiteBuilder() {
       <div className="builder-heading">
         <h2 tabIndex={-1} ref={heading}>{headings[step]}</h2>
         {!review && <NavLink className="studio-text-link" to="/contact?intent=website&from=services">Ask James about a website ↗</NavLink>}
+      </div>
+      <div className="enquiry-actions website-plan-tools">
+        <Link className="studio-text-link" to={`?intent=website&step=${step}&planner=compare`}>Compare plans ↗</Link>
+        <Link className="studio-text-link" to={`?intent=website&step=${step}&planner=resume`}>{form.packageSelection || extras.length || form.maintenanceSelection ? "Save or resume plan" : "Resume plan"} ↗</Link>
       </div>
       {activeProblem && <p className="field-error" role="alert">{activeProblem.message}</p>}
       {review ? <div className="enquiry-review">
@@ -140,6 +171,7 @@ function WebsiteBuilder() {
       </div>}
       <p>{review ? "You can still change these choices before you send the enquiry." : "Your choices stay in this tab until you refresh. You can ask James at any step."}</p>
       <div className="estimate-links">
+        <NavLink className="studio-text-link" to="/services/websites">Explore service websites ↗</NavLink>
         <NavLink className="studio-text-link" to="/portfolio">Explore the work ↗</NavLink>
       </div>
     </aside>

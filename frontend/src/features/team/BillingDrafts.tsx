@@ -10,7 +10,7 @@ import { BillingEventQueue } from "./BillingEventQueue";
 
 type Draft = { id: string; purpose: string; title: string; amountPence: number; currency: string; terms: string; state: string; createdAt: string; issued: boolean; subscriptionState: string; withdrawalPending: boolean; withdrawn: boolean };
 type Page = { items: Draft[]; nextCursor: string | null; total: number; unissued: number };
-type Props = { actorScope:string;draftMemory:TeamDraftMemory;onDraftPresence:(present:boolean)=>void;requestId: string; canManage: boolean; disabled: boolean; onDirty: (value: boolean) => void; onBusy: (value: boolean) => void; onExpired: () => void };
+type Props = { invoiceRevision?: number; actorScope:string;draftMemory:TeamDraftMemory;onDraftPresence:(present:boolean)=>void;requestId: string; canManage: boolean; disabled: boolean; onDirty: (value: boolean) => void; onBusy: (value: boolean) => void; onExpired: () => void };
 const purposes = { FULL: "Full payment", DEPOSIT: "Deposit", BALANCE: "Balance", MONTHLY: "Monthly support" };
 const formatMoney = (pence: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(pence / 100);
 
@@ -18,7 +18,7 @@ export function BillingDrafts(props:Props) {
   return <BillingDraftScope key={`${props.actorScope}:${props.requestId}`} {...props}/>;
 }
 
-function BillingDraftScope({ actorScope,draftMemory,onDraftPresence,requestId, canManage, disabled, onDirty, onBusy, onExpired }: Props) {
+function BillingDraftScope({ invoiceRevision = 0, actorScope,draftMemory,onDraftPresence,requestId, canManage, disabled, onDirty, onBusy, onExpired }: Props) {
   const [drafts, setDrafts] = useState<Draft[]>([]), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [recoveryBills,setRecoveryBills]=useState<Draft[]>([]);
@@ -53,6 +53,14 @@ function BillingDraftScope({ actorScope,draftMemory,onDraftPresence,requestId, c
     finally {if(live.current && current===generation.current)setLoading(false);}
   }
   useEffect(()=>{live.current=true;setDrafts([]);setRecoveryBills([]);setRefundDirty({});setPage(null);setSettings(null);setCursor(null);setPageHistory([]);setSessions({});setPurpose("FULL");setTitle("");setAmount("");setTerms("");submission.current=null;void load(null,"first");return()=>{live.current=false;generation.current++;read.current?.abort();callbacks.current.onBusy(false);callbacks.current.onDirty(false);};},[]);
+  // A quote can produce a draft without remounting the billing form. Defer paging
+  // until any in-progress billing or refund input is safe to leave.
+  const seenRevision = useRef(invoiceRevision);
+  useEffect(() => {
+    if (seenRevision.current === invoiceRevision || dirty || busy || recoveryBusy || disabled) return;
+    seenRevision.current = invoiceRevision;
+    void load(null, "first");
+  }, [invoiceRevision, dirty, busy, recoveryBusy, disabled]);
   function rememberRefund(bill:string,value:RefundFormDraft | null){if(draftMemory.scope!==actorScope)return false;if(value && !canManage){delete draftMemory.refunds[bill];onDraftPresence(hasTeamDrafts(draftMemory));return false;}if(value){if(!draftMemory.refunds[bill] && Object.keys(draftMemory.refunds).length>=50){setError("This tab already holds 50 refund proposal forms. Save or discard one before retaining another.");return false;}draftMemory.refunds[bill]=value;draftMemory.support.selected=requestId;}else delete draftMemory.refunds[bill];onDraftPresence(hasTeamDrafts(draftMemory));return true;}
   async function perform(action: () => Promise<void>) {
     if (pending.current || disabled || loading || recoveryBusy || hasRefundDrafts) return;

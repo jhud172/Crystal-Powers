@@ -1,0 +1,102 @@
+.studio-shell details.project-delivery {
+  min-width: 0;
+  margin-block: 20px;
+  padding: 0 clamp(12px, 3vw, 20px);
+  border: 1px solid var(--studio-control-line);
+  border-radius: 16px;
+  background: var(--studio-panel-fill);
+  color: var(--studio-text);
+  overflow-wrap: anywhere;
+}
+.studio-shell .project-delivery summary {
+  cursor: pointer;
+  min-height: 46px;
+  padding-block: 13px;
+  color: var(--studio-text);
+  line-height: 1.5;
+  font-size: 15px;
+  font-weight: 700;
+}
+.studio-shell .project-delivery .delivery-content,
+.studio-shell .project-delivery .delivery-content :is(section, article, fieldset, .delivery-version, .delivery-note, .delivery-form) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.studio-shell .project-delivery .delivery-content { padding-bottom: 20px; gap: 20px; }
+.studio-shell .project-delivery .delivery-content > section[aria-label] { border-top: 1px solid var(--studio-line); padding-top: 18px; }
+.studio-shell .project-delivery .delivery-content :is(h3, h4, h5, p) {
+  font-size: 14px;
+  color: var(--studio-text);
+  margin: 0;
+  line-height: 1.6;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.studio-shell .project-delivery .delivery-content h3 { font-size: 18px; }
+.studio-shell .project-delivery .delivery-content :is(h3, h4, h5) { font-weight: 700; line-height: 1.35; }
+.studio-shell .project-delivery .delivery-content :is(h4, h5) { font-size: 16px; }
+.studio-shell .project-delivery .delivery-content :is(p, time, [role="status"]) { color: var(--studio-muted); white-space: pre-wrap; }
+.studio-shell .project-delivery .delivery-content .delivery-status { color: var(--studio-signal); font-weight: 700; }
+.studio-shell .project-delivery .delivery-content .delivery-form p { color: var(--studio-text); }
+.studio-shell .project-delivery .delivery-content p.delivery-error { color: var(--studio-error); }
+.studio-shell .project-delivery .delivery-content :is(.delivery-item, .delivery-form) {
+  background: var(--studio-bg);
+  border: 1px solid var(--studio-line);
+  border-radius: 14px;
+  padding: clamp(12px, 2vw, 18px);
+}
+.studio-shell .project-delivery .delivery-content .delivery-form {
+  flex: 1 1 100%;
+  width: 100%;
+  border-color: var(--studio-accent);
+  background: var(--studio-raised);
+}
+.studio-shell .project-delivery .delivery-content fieldset { border: 0; }
+.studio-shell .project-delivery .delivery-content fieldset:empty,
+.studio-shell .project-delivery .delivery-content .delivery-actions:empty { display: none; }
+.studio-shell .project-delivery .delivery-content .delivery-note {
+  padding: 8px 0 8px 14px;
+  border-inline-start: 2px solid var(--studio-accent);
+  display: block;
+}
+.studio-shell .project-delivery .delivery-content .delivery-note > p { margin-block: 6px; }
+.studio-shell .project-delivery .delivery-item details {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--studio-line);
+  border-radius: 0;
+}
+.studio-shell .project-delivery .delivery-item details > summary { font-size: 14px; }
+.studio-shell .project-delivery .delivery-item details .delivery-version + .delivery-version {
+  border-top: 1px solid var(--studio-line);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.studio-shell .project-delivery :is(.delivery-line, .delivery-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.studio-shell .project-delivery .delivery-line { justify-content: space-between; }
+.studio-shell .project-delivery .delivery-step { border-bottom: 1px solid var(--studio-line); padding-bottom: 12px; }
+.studio-shell .project-delivery .delivery-terms { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.studio-shell .project-delivery :is(input, textarea, label) { width: 100%; min-width: 0; }
+.studio-shell .project-delivery :is(input, textarea, button, a) { min-height: 44px; max-width: 100%; white-space: normal; }
+.studio-shell .project-delivery :is(button, a) { justify-self: start; overflow-wrap: anywhere; line-height: 1.5; }
+.studio-shell .project-delivery :is(input, textarea) { font-size: 16px; }
+.studio-shell .project-delivery textarea { white-space: pre-wrap; }
+.studio-shell .project-delivery a { display: inline-flex; align-items: center; color: var(--studio-accent); text-decoration: underline; }
+.studio-shell .project-delivery :focus-visible { outline: 2px solid var(--studio-focus); outline-offset: 3px; }
+.studio-shell .project-delivery :is(summary, h5, button, input, textarea, a) { scroll-margin-block: 110px; }
+@media (forced-colors: active) {
+  .studio-shell .project-delivery :focus-visible { outline-color: Highlight; }
+}

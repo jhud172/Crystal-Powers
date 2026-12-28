@@ -16,16 +16,20 @@ import java.util.regex.Matcher;
 public class PageMetadataService {
     public record RenderedPage(String html, HttpStatus status, boolean noindex) {}
     private record Meta(String title, String description) {}
-    private static final Map<String, Meta> PAGES = Map.of(
-        "/", new Meta("Crystal Powers | Websites, apps & digital experiences", "Independent design and development by James. Distinctive websites, apps and bespoke systems, thoughtfully built around your business."),
-        "/about", new Meta("Meet James | Crystal Powers", "Meet James, founder of Crystal Powers, and explore his independent design and development studio."),
-        "/services", new Meta("Websites, apps & bespoke systems | Crystal Powers", "Explore website packages, application development, custom digital systems and ongoing support from Crystal Powers."),
-        "/portfolio", new Meta("Selected projects | Crystal Powers", "Explore published Crystal Powers projects and the decisions behind their design and development."),
-        "/support", new Meta("Support & maintenance | Crystal Powers", "Help with website updates, fixes, maintenance and the next chapter after launch."),
-        "/contact", new Meta("Start a project | Crystal Powers", "Tell James about your next website, app or digital project. Work directly with the founder of Crystal Powers."),
-        "/docks", new Meta("Crystal Docks for Windows | Crystal Powers", "Check your Windows 11 PC, understand what Crystal Docks finds and review supported repairs."),
-        "/docks/support", new Meta("Crystal Docks support | Crystal Powers", "Get help with the Windows app, your account or a Crystal Docks subscription."),
-        "/accessibility", new Meta("Accessibility | Crystal Powers", "Use the Crystal Powers website with appearance choices, reduced effects, keyboard controls and a way to report access problems.")
+    private static final Map<String, Meta> PAGES = Map.ofEntries(
+        Map.entry("/", new Meta("Crystal Powers | Websites, apps & digital experiences", "Independent design and development by James. Distinctive websites, apps and bespoke systems, thoughtfully built around your business.")),
+        Map.entry("/about", new Meta("Meet James | Crystal Powers", "Meet James, founder of Crystal Powers, and explore his independent design and development studio.")),
+        Map.entry("/services", new Meta("Websites, apps & bespoke systems | Crystal Powers", "Explore website packages, application development, custom digital systems and ongoing support from Crystal Powers.")),
+        Map.entry("/services/websites", new Meta("Websites for service businesses | Crystal Powers", "Plan a service website with James. See a published project, compare packages and choose how customers can get in touch.")),
+        Map.entry("/services/apps", new Meta("Customer apps and portals | Crystal Powers", "Explore how an app can help customers request appointments, check progress and make changes. Try a working example and discuss a quote.")),
+        Map.entry("/services/systems", new Meta("Bespoke business systems | Crystal Powers", "See how a team can review incoming work, agree changes and keep customers informed. Explore a working example and plan a bespoke system.")),
+        Map.entry("/examples/booking", new Meta("Interactive booking example | Crystal Powers", "Try a sample photography booking from both sides. Request a time, review it as the studio and see the customer’s confirmation.")),
+        Map.entry("/portfolio", new Meta("Selected projects | Crystal Powers", "Explore published Crystal Powers projects and the decisions behind their design and development.")),
+        Map.entry("/support", new Meta("Support & maintenance | Crystal Powers", "Help with website updates, fixes, maintenance and the next chapter after launch.")),
+        Map.entry("/contact", new Meta("Start a project | Crystal Powers", "Tell James about your next website, app or digital project. Work directly with the founder of Crystal Powers.")),
+        Map.entry("/docks", new Meta("Crystal Docks for Windows | Crystal Powers", "Check your Windows 11 PC, understand what Crystal Docks finds and review supported repairs.")),
+        Map.entry("/docks/support", new Meta("Crystal Docks support | Crystal Powers", "Get help with the Windows app, your account or a Crystal Docks subscription.")),
+        Map.entry("/accessibility", new Meta("Accessibility | Crystal Powers", "Use the Crystal Powers website with appearance choices, reduced effects, keyboard controls and a way to report access problems."))
     );
     private final ProjectService projects;
     private final PublicPrivacyService privacy;

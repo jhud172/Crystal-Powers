@@ -110,7 +110,8 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
     };
   }, [location.pathname, owner, reducedMotion, reduceEffects]);
 
-  useEffect(() => {
+  // When the transition dialog leaves, Escape belongs to the picker immediately.
+  useLayoutEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape" || change) return;
       if (menuOpen) { setMenuOpen(false); menuButton.current?.focus(); }

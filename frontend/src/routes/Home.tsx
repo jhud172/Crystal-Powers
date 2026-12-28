@@ -13,14 +13,26 @@ export function Home() {
     <LiquidLightHero project={selected} />
     <ChapterLinks label="Explore the studio" chapters={[{id:"selected-work",label:"The work"},{id:"services-title",label:"Services"},{id:"studio-introduction",label:"The studio"},{id:"prism-title",label:"Prism Gate"}]} />
     <FeaturedProjects {...showcase} />
-    <section className="studio-services studio-section" aria-labelledby="services-title"><p className="studio-eyebrow">WORK WITH JAMES</p><div><h2 id="services-title">What can we build?</h2><div className="studio-service-list">{[
-      ["01", "Websites", "Help people find your services, compare options and get in touch. View packages and prices."],
-      ["02", "Apps & digital products", "Give customers a way to book, track progress or manage their account."],
-      ["03", "Bespoke systems", "Client portals, integrations and automation that make the day-to-day work feel simpler."]
-    ].map(([index, title, description]) => <NavLink to={`/services?intent=${index === "01" ? "website" : index === "02" ? "app" : "system"}`} className="studio-service-row" key={title}><span className="studio-index">{index}</span><div><h3>{title}</h3><p>{description}</p></div><span className="studio-row-arrow" aria-hidden="true">↗</span></NavLink>)}</div></div></section>
+    <section className="studio-services studio-section" aria-labelledby="services-title">
+      <p className="studio-eyebrow">WORK WITH JAMES</p>
+      <div>
+        <h2 id="services-title">What can we build?</h2>
+        <div className="studio-service-list">{[
+          ["01", "Websites", "Turn a search for your services into an enquiry.", "websites"],
+          ["02", "Apps & digital products", "Let customers book, check progress and make changes.", "apps"],
+          ["03", "Bespoke systems", "Bring requests, decisions and handovers into one place.", "systems"]
+        ].map(([index, title, description, path]) => <NavLink to={`/services/${path}`} className="studio-service-row" key={title}>
+          <span className="studio-index">{index}</span><div><h3>{title}</h3><p>{description}</p></div><span className="studio-row-arrow" aria-hidden="true">↗</span>
+        </NavLink>)}</div>
+        <div className="studio-actions">
+          <NavLink to="/services" className="studio-text-link">See packages and prices <span aria-hidden="true">↗</span></NavLink>
+          <NavLink to="/examples/booking" className="studio-text-link">Try a booking example <span aria-hidden="true">↗</span></NavLink>
+        </div>
+      </div>
+    </section>
     <section id="studio-introduction" className="studio-process studio-section">
       <h2>From brief to launch</h2>
-      <div className="home-founder"><p>I’m James. I design and build your project, so the person you speak to at the start is the one working through the details with you.</p><NavLink to="/about" className="studio-text-link">Meet James <span aria-hidden="true">↗</span></NavLink></div>
+      <div className="home-founder"><p>I’m James. You’ll work directly with me from the first conversation through to launch.</p><NavLink to="/about" className="studio-text-link">Meet James <span aria-hidden="true">↗</span></NavLink></div>
       <CollaborationChapters />
     </section>
     <section className="prism-showcase" aria-labelledby="prism-title">
