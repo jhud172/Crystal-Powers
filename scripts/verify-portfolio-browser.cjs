@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const { choosePrivateAppearance } = require('./lib/private-appearance.cjs');
 function totp(secret) {
   let bits = '';
   for (const letter of secret.replace(/=/g, '').toUpperCase()) bits += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(letter).toString(2).padStart(5, '0');
@@ -20,7 +21,7 @@ async function freshSyntheticTotp(secret) {
   return totp(secret);
 }
 exports.runPortfolioQa = async ({ chromium, executablePath, base, password, setupToken, secret, onSecret }) => {
-  assert.ok(/^http:\/\/127\.0\.0\.1:(8083|8084)$/.test(base), 'Use only the isolated portfolio QA runtime');
+  assert.ok(/^http:\/\/127\.0\.0\.1:(8083|8084|18084)$/.test(base), 'Use only the isolated portfolio QA runtime');
   assert.ok(password && setupToken, 'Synthetic credentials must be supplied, never written to reports');
   const output = path.resolve('.codex-runtime/qa/portfolio-pc');
   await fs.mkdir(output, { recursive: true });
@@ -52,7 +53,7 @@ exports.runPortfolioQa = async ({ chromium, executablePath, base, password, setu
     if (firstSetup) await page.getByLabel('Confirm password', { exact: true }).fill(password);
     await page.getByRole('button', { name: firstSetup ? 'Create owner account ↗' : 'Sign in ↗', exact: true }).click();
     await page.getByLabel('Authenticator or recovery code', { exact: true }).waitFor();
-    if (await page.locator('.admin-enrolment code').count()) { secret = await page.locator('.admin-enrolment code').innerText(); onSecret?.(secret); }
+    if (firstSetup || await page.locator('.admin-enrolment code').count()) { secret = await page.locator('.admin-enrolment code').innerText(); onSecret?.(secret); }
     assert.ok(secret, 'The test requires its synthetic authenticator secret in memory');
     await page.getByLabel('Authenticator or recovery code', { exact: true }).fill(await freshSyntheticTotp(secret));
     await page.getByRole('button', { name: 'Verify and continue ↗', exact: true }).click();
@@ -156,11 +157,13 @@ exports.runPortfolioQa = async ({ chromium, executablePath, base, password, setu
     const publicPage = await anon.newPage();
     publicPage.on('pageerror', error => report.errors.push(error.message));
     await publicPage.goto(base + '/');
-    await publicPage.locator('.home-project h3').waitFor();
-    check('Home uses the actual isolated published featured revision', await publicPage.locator('.home-project h3').innerText() === 'Clare’s Life Celebrations · local QA');
-    await publicPage.getByRole('group', { name: 'Choose project device', exact: true }).getByRole('button', { name: 'Mobile', exact: true }).click();
-    check('Published Home selects its owned responsive screenshot', (await publicPage.locator('.home-project .stage-project-device img').getAttribute('src')).includes(mobile.id));
-    await publicPage.getByRole('link', { name: 'Explore the project ↗', exact: true }).click();
+    await publicPage.locator('.home-project h2').waitFor();
+    check('Home uses the actual isolated published featured revision', await publicPage.locator('.home-project h2').innerText() === 'Clare’s Life Celebrations · local QA');
+    const heroImage = publicPage.locator('.liquid-reveal-media img');
+    check('Published Home selects its owned desktop screenshot', (await heroImage.getAttribute('src')).includes(desktop.id));
+    await publicPage.getByRole('button', { name: 'View mobile', exact: true }).click();
+    check('Published Home selects its owned responsive screenshot', (await heroImage.getAttribute('src')).includes(mobile.id));
+    await publicPage.getByRole('link', { name: 'Explore the project', exact: true }).click();
     await publicPage.locator('.case-study').waitFor();
     check('Real Home project link reaches the matching case address', new URL(publicPage.url()).pathname === '/portfolio/' + slug);
     await publicPage.goto(base + '/portfolio/' + slug);
@@ -188,7 +191,7 @@ exports.runPortfolioQa = async ({ chromium, executablePath, base, password, setu
       check(`Gallery ${galleryWidth} fits the viewport`, await gallery.evaluate(dialog => { const box = dialog.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight; }));
       await gallery.press('ArrowRight');
       await gallery.getByText('Image 2 of 2', { exact: true }).waitFor();
-      check(`Gallery ${galleryWidth} keyboard advances to mobile image`, (await gallery.locator('img').getAttribute('src')).includes(mobile.id));
+      check(`Gallery ${galleryWidth} keyboard advances to mobile image`, (await gallery.getByRole('region', { name: 'Project image viewing area', exact: true }).getByRole('img', { name: 'Clare homepage mobile layout', exact: true }).getAttribute('src')).includes(mobile.id));
       await gallery.press('ArrowLeft');
       await gallery.getByText('Image 1 of 2', { exact: true }).waitFor();
       await gallery.press('Escape');
@@ -208,18 +211,21 @@ exports.runPortfolioQa = async ({ chromium, executablePath, base, password, setu
     await publicPage.getByRole('link', { name: '← All projects', exact: true }).click();
     await publicPage.getByRole('group', { name: 'Filter projects' }).waitFor();
     check('Case returns to its original Work category', new URL(publicPage.url()).searchParams.get('category') === 'WEBSITE');
-    check('Leaving the case restores the brand share card', (await publicPage.locator('meta[property="og:image"]').getAttribute('content')).endsWith('/renders/observatory-dark.png'));
-    await publicPage.getByRole('button', { name: /^App/ }).click();
+    check('Leaving the case restores the brand share card', (await publicPage.locator('meta[property="og:image"]').getAttribute('content')).endsWith('/renders/liquid-light/hero.png'));
+    check('A single published category excludes unpopulated filter buttons', await publicPage.getByRole('group', { name: 'Filter projects' }).getByRole('button', { name: /^App/ }).count() === 0);
+    await publicPage.goto(base + '/portfolio?category=APP');
     await publicPage.getByRole('heading', { name: 'A different starting point?', exact: true }).waitFor();
     await publicPage.getByRole('button', { name: 'Show all work', exact: true }).click();
     check('Empty category reset restores all projects', !new URL(publicPage.url()).search && await publicPage.locator('.work-grid article').count() === 1);
+    check('A single category needs no redundant filter bar', await publicPage.getByRole('group', { name: 'Filter projects' }).count() === 0);
     await publicPage.getByRole('link', { name: 'Explore Clare’s Life Celebrations · local QA', exact: true }).click();
     await publicPage.locator('.stage-project-device img').waitFor();
-    for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+    for (const width of [320, 390, 768, 1024, 1200, 1201, 1280, 1366, 1440, 1920]) {
       await publicPage.setViewportSize({ width, height: 900 });
       for (const device of ['Laptop', 'Desktop', 'Mobile']) {
         await publicPage.getByRole('button', { name: device, exact: true }).click();
         const img = publicPage.locator('.stage-project-device img');
+        await img.evaluate(image => image.decode());
         check(`${device} ${width} uses the correct screenshot`, (await img.getAttribute('src')).includes(device === 'Mobile' ? mobile.id : desktop.id));
         check(`${device} ${width} keeps the whole screenshot`, await img.evaluate(image => getComputedStyle(image).objectFit === 'contain'));
         check(`${device} ${width} controls do not obscure the screenshot`, await publicPage.evaluate(() => document.querySelector('.stage-project-device img').getBoundingClientRect().bottom <= document.querySelector('.stage-controls').getBoundingClientRect().top));
@@ -228,8 +234,7 @@ exports.runPortfolioQa = async ({ chromium, executablePath, base, password, setu
       if (width === 390 || width === 1440) await publicPage.screenshot({ path: path.join(output, 'case-' + width + '.png'), fullPage: true });
     }
     for (const theme of ['Dark', 'Light', 'Warm dark', 'Fresh light', 'Warm light']) {
-      await publicPage.getByRole('button', { name: 'Choose appearance', exact: true }).click();
-      await publicPage.getByRole('button', { name: theme, exact: true }).click(); await publicPage.keyboard.press('Escape');
+      await choosePrivateAppearance(publicPage, theme);
       check(`${theme} populated case fits`, await publicPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     check('Inactive device uses no canvas', await publicPage.locator('canvas').count() === 0);
@@ -270,6 +275,11 @@ exports.runPortfolioQa = async ({ chromium, executablePath, base, password, setu
       check(`Fixture Work ${width} displays all summaries without overflow`, await fixturePage.locator('.work-grid article p').count() === 6 && await fixturePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await fixturePage.setViewportSize({ width: 1440, height: 900 });
+    const categories = fixturePage.getByRole('group', { name: 'Filter projects' });
+    await categories.getByRole('button', { name: /^App/ }).click();
+    check('App filter shows its matching project only', await fixturePage.locator('.work-grid article').count() === 1 && (await fixturePage.locator('.work-grid article').innerText()).includes('Local app navigation fixture'));
+    await categories.getByRole('button', { name: 'All work', exact: true }).click();
+    await fixturePage.locator('.work-grid article').nth(2).waitFor();
     const imageLink = fixturePage.getByRole('link', { name: 'Explore Local app navigation fixture', exact: true });
     await imageLink.focus();
     check('Keyboard project preview exposes the same visible description and image as pointer/touch', await imageLink.evaluate(link => link === document.activeElement && !!link.querySelector('img') && getComputedStyle(link.querySelector('span')).visibility === 'visible') && await fixturePage.getByText(realProject.content.summary, { exact: true }).nth(1).isVisible());
@@ -281,10 +291,11 @@ exports.runPortfolioQa = async ({ chromium, executablePath, base, password, setu
     await fixturePage.getByRole('heading', { name: 'Local app navigation fixture', exact: true }).waitFor();
     check('Fixture previous and next project links reach their matching stories', true);
     await fixturePage.getByRole('link', { name: 'Discuss a project like this ↗', exact: true }).click();
-    await fixturePage.getByLabel('Name', { exact: true }).fill('Synthetic');
+    await fixturePage.locator('#message').fill('Synthetic payload check only; no email should be sent.');
+    await fixturePage.getByRole('button', { name: 'Continue to contact details', exact: true }).click();
+    await fixturePage.getByLabel('First name', { exact: true }).fill('Synthetic');
     await fixturePage.getByLabel('Email', { exact: true }).fill('case-fixture@example.invalid');
     await fixturePage.getByLabel('Preferred contact point', { exact: true }).selectOption('Email');
-    await fixturePage.locator('#message').fill('Synthetic payload check only; no email should be sent.');
     await fixturePage.getByRole('button', { name: 'Review enquiry →', exact: true }).click();
     await fixturePage.locator('.enquiry-review').waitFor();
     check('Project reference is present in the enquiry review', await fixturePage.locator('.enquiry-review').getByText('Local app navigation fixture', { exact: true }).isVisible());
@@ -293,21 +304,22 @@ exports.runPortfolioQa = async ({ chromium, executablePath, base, password, setu
     await fixturePage.getByRole('button', { name: 'Send enquiry ↗', exact: true }).click();
     await fixturePage.getByRole('alert').waitFor();
     check('Fixture enquiry submission carries project reference and app purpose', submitted.includes('name="projectInterest"\r\n\r\nLocal app navigation fixture') && submitted.includes('name="intent"\r\n\r\napp'));
+    check('Failed fixture keeps project and message in the review', await fixturePage.locator('.enquiry-review').getByText('Local app navigation fixture', { exact: true }).isVisible() && (await fixturePage.locator('.enquiry-review').innerText()).includes('Synthetic payload'));
+    await fixturePage.getByRole('button', { name: 'Edit your project', exact: true }).click();
     check('Failed fixture submission retains project reference and typed message', await fixturePage.locator('.enquiry-project-interest').isVisible() && (await fixturePage.locator('#message').inputValue()).startsWith('Synthetic payload'));
     listMode = 'error'; await fixturePage.goto(base + '/portfolio');
-    await fixturePage.getByRole('heading', { name: 'The showcase is taking a moment.', exact: true }).waitFor();
+    await fixturePage.getByRole('heading', { name: 'The projects couldn’t load.', exact: true }).waitFor();
     check('Fixture API error exposes retry and contact recovery', await fixturePage.getByRole('button', { name: 'Try again', exact: true }).isVisible() && await fixturePage.getByRole('link', { name: 'Start a conversation ↗', exact: true }).isVisible());
     listMode = 'ready'; await fixturePage.getByRole('button', { name: 'Try again', exact: true }).click();
     await fixturePage.locator('.work-grid article').nth(2).waitFor();
     check('Fixture retry replaces the error with the recovered showcase', true);
     for (const theme of ['Dark', 'Light', 'Warm dark', 'Fresh light', 'Warm light']) {
-      await fixturePage.getByRole('button', { name: 'Choose appearance', exact: true }).click();
-      await fixturePage.getByRole('button', { name: theme, exact: true }).click(); await fixturePage.keyboard.press('Escape');
+      await choosePrivateAppearance(fixturePage, theme);
       check(`${theme} fixture Work fits`, await fixturePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await fixturePage.screenshot({ path: path.join(output, 'work-fixtures-desktop.png'), fullPage: true });
     listMode = 'empty'; await fixturePage.reload();
-    await fixturePage.getByRole('heading', { name: 'The next chapter is taking shape.', exact: true }).waitFor();
+    await fixturePage.getByRole('heading', { name: 'Planning a project?', exact: true }).waitFor();
     check('Fixture genuinely empty portfolio offers a conversation without invented projects', await fixturePage.locator('.work-grid article').count() === 0);
     await fixtureContext.close();
     page.on('dialog', dialog => dialog.accept());
@@ -344,7 +356,7 @@ exports.runPortfolioQa = async ({ chromium, executablePath, base, password, setu
     for (const image of [desktop, mobile]) check('Unpublished device image returns to anonymous 404', (await anon.request.get(base + '/api/media/' + image.id)).status() === 404);
     check('Unpublished and missing project APIs return 404', (await anon.request.get(base + '/api/projects/' + slug)).status() === 404 && (await anon.request.get(base + '/api/projects/missing-local-project')).status() === 404);
     await publicPage.reload();
-    await publicPage.getByRole('heading', { name: 'A little off course.', exact: true }).waitFor();
+    await publicPage.getByRole('heading', { name: 'Page not found', exact: true }).waitFor();
     check('Unpublished case study gives recovery without private content', await publicPage.locator('.studio-project').count() === 0 && await publicPage.locator('meta[name="robots"]').first().getAttribute('content') === 'noindex, nofollow');
     await page.getByRole('button', { name: 'All projects', exact: false }).click();
     await page.getByRole('button', { name: 'New project +', exact: true }).click();

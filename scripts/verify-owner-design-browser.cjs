@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8083';
-assert.match(base, /^http:\/\/127\.0\.0\.1:(8083|8084)$/);
+assert.match(base, /^http:\/\/127\.0\.0\.1:(8083|8084|18084)$/);
 const output = path.resolve('.codex-runtime/qa/owner-design');
 const report = { checks: [], errors: [], scope: 'Synthetic local owner dashboard, members and role layout; no real account writes' };
 function check(name, value) { assert.ok(value, name); report.checks.push(name); }
@@ -26,6 +26,7 @@ const content = { title: 'Example project with a longer descriptive title', cate
       onlineExplanations: false, windowsVersion: null,
       onlineAiBudget: { monthUtc: '2026-11', reservedPence: 6, monthlyBudgetPence: 10, remainingPence: 4, requestReservePence: 2, accountMonthlyLimit: 4 },
     };
+    else if (url === '/api/admin/docks/feature-policy/1.0.0.0') body = { version: '1.0.0.0', revision: 0, features: [] };
     else if (url === '/api/admin/projects') body = [{ id: 'synthetic-project', slug: 'example-project', featured: false, sortOrder: 0, content, version: 1, publishedVersion: null, archived: false, updatedAt: '2026-10-29T12:00:00Z' }];
     else if (url === '/api/team/members/management') body = { actorScope: 'OWNER', members: [{ member, manageable: true }], creatableRoles: ['ADMIN','MODERATOR','SUPPORT','MEMBER'] };
     else if (url === '/api/team/roles') body = { profiles: [profile], assignments: [{ memberId: member.id, profileId: profile.id, credentialsVersion: 1 }], bases: { ADMIN: permissions, MEMBER: ['READ_CHANNELS'], SUPPORT: ['READ_CHANNELS'], MODERATOR: ['READ_CHANNELS'] }, managementGrants: permissions, manageableMembers: [member.id], editableProfiles: [profile.id] };
@@ -68,6 +69,7 @@ const content = { title: 'Example project with a longer descriptive title', cate
         const toggle = page.getByText('Crystal Docks release configuration',{exact:true});
         await toggle.click();
         await page.getByText('Online AI budget for November 2026 (UTC)',{exact:true}).waitFor();
+        await page.getByRole('heading', { name: 'Windows feature controls', exact: true }).waitFor();
         check('AI budget shows the current reservation and remaining amounts while disabled',
           await page.getByText('£0.06 reserved of £0.10 · £0.04 remaining',{exact:true}).isVisible()
           && await page.getByText('£0.02 reserved per request · 4 requests per account each month',{exact:true}).isVisible());

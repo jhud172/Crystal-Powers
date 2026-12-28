@@ -11,22 +11,26 @@ export function Home() {
   const selected = showcase.projects.find(project => project.featured);
   return <div className="studio-home">
     <LiquidLightHero project={selected} />
-    <ChapterLinks label="Explore the studio" chapters={[{id:"prism-title",label:"Prism Gate"},{id:"selected-work",label:"The work"},{id:"studio-introduction",label:"The studio"},{id:"services-title",label:"Services"}]} />
-    <section className="prism-showcase" aria-labelledby="prism-title">
-      <h2 id="prism-title" className="sr-only">Prism Gate — explore a different perspective</h2>
-      <CrystalOpening />
-    </section>
+    <ChapterLinks label="Explore the studio" chapters={[{id:"selected-work",label:"The work"},{id:"services-title",label:"Services"},{id:"studio-introduction",label:"The studio"},{id:"prism-title",label:"Prism Gate"}]} />
     <FeaturedProjects {...showcase} />
-    <section id="studio-introduction" className="studio-introduction studio-section">
-      <p className="studio-eyebrow">02 / WORK DIRECTLY WITH JAMES</p>
-      <div data-reveal="up"><h2>It should feel like you.<br /><span className="studio-soft">And work for your people.</span></h2><div className="studio-introduction-bottom"><p>One person to discuss the idea, design the details and build the experience. We’ll work through the decisions together, with clear stages and room for your feedback.</p><NavLink to="/about" className="studio-text-link">Meet James <span aria-hidden="true">↗</span></NavLink></div></div>
-    </section>
-    <section className="studio-services studio-section" aria-labelledby="services-title"><p className="studio-eyebrow">03 / WHAT I DO</p><div><h2 id="services-title">Good ideas deserve<br /><span className="studio-soft">an exceptional execution.</span></h2><div className="studio-service-list">{[
-      ["01", "Websites", "A distinctive home for your business, with clear information and a direct route to an enquiry."],
-      ["02", "Apps & digital products", "Thoughtful interfaces and dependable development for the things your customers need to do."],
+    <section className="studio-services studio-section" aria-labelledby="services-title"><p className="studio-eyebrow">WORK WITH JAMES</p><div><h2 id="services-title">What can we build?</h2><div className="studio-service-list">{[
+      ["01", "Websites", "Help people find your services, compare options and get in touch. View packages and prices."],
+      ["02", "Apps & digital products", "Give customers a way to book, track progress or manage their account."],
       ["03", "Bespoke systems", "Client portals, integrations and automation that make the day-to-day work feel simpler."]
     ].map(([index, title, description]) => <NavLink to={`/services?intent=${index === "01" ? "website" : index === "02" ? "app" : "system"}`} className="studio-service-row" key={title}><span className="studio-index">{index}</span><div><h3>{title}</h3><p>{description}</p></div><span className="studio-row-arrow" aria-hidden="true">↗</span></NavLink>)}</div></div></section>
-    <section className="studio-process studio-section"><p className="studio-eyebrow">04 / FROM FIRST CONVERSATION TO LAUNCH</p><h2>One point of contact.<br /><span className="studio-soft">Care at every stage.</span></h2><CollaborationChapters /></section>
-    <section className="studio-final studio-section"><p className="studio-eyebrow">YOUR NEXT CHAPTER</p><h2>Let’s make<br /><span>something matter.</span></h2><div><p>Have an idea in mind?<br />I’d like to hear it.</p><NavLink to="/contact" className="studio-button">Tell me about your project <span aria-hidden="true">↗</span></NavLink></div></section>
+    <section id="studio-introduction" className="studio-process studio-section">
+      <h2>From brief to launch</h2>
+      <div className="home-founder"><p>I’m James. I design and build your project, so the person you speak to at the start is the one working through the details with you.</p><NavLink to="/about" className="studio-text-link">Meet James <span aria-hidden="true">↗</span></NavLink></div>
+      <CollaborationChapters />
+    </section>
+    <section className="prism-showcase" aria-labelledby="prism-title">
+      <h2 id="prism-title" className="sr-only">Prism Gate interactive crystal</h2>
+      <CrystalOpening />
+    </section>
+    <section className="studio-section home-product" aria-labelledby="home-docks-title">
+      <div><p className="studio-eyebrow">A CRYSTAL POWERS PRODUCT</p><h2 id="home-docks-title">Crystal Docks for Windows</h2><p>Check what is using memory and storage, and see what Windows reports about your PC.</p></div>
+      <NavLink to="/projects/docks" className="studio-text-link">Explore Crystal Docks ↗</NavLink>
+    </section>
+    <section className="studio-final studio-section"><h2>What’s your<br />project?</h2><div><p>A rough idea is enough to get started.</p><NavLink to="/contact" className="studio-button">Tell me about your project <span aria-hidden="true">↗</span></NavLink></div></section>
   </div>;
 }

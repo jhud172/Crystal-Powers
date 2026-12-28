@@ -10,7 +10,7 @@ export const navItems = [
 export const themes = [
   { id: "futuristic", label: "Futuristic", appearanceLabel: "Dark", color: "#090e19" },
   { id: "classic", label: "Classic", appearanceLabel: "Warm dark", color: "#17120f" },
-  { id: "clean", label: "Clean", appearanceLabel: "Light", color: "#f8f4ed" },
+  { id: "clean", label: "Clean", appearanceLabel: "Light", color: "#f6f9ff" },
   { id: "fresh", label: "Fresh", appearanceLabel: "Fresh light", color: "#f0f8f3" },
   { id: "summer-vibes", label: "Summer vibes", appearanceLabel: "Warm light", color: "#fff6ec" }
 ] as const;

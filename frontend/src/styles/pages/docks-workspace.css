@@ -62,7 +62,31 @@
 .docks-workspace-metrics div { display: flex; align-items: baseline; gap: .4rem; }
 .docks-workspace-metrics dt { color: var(--studio-muted); }
 .docks-workspace-metrics dd { margin: 0; font-weight: 710; }
-.docks-workspace-state { border-inline-start: 2px solid var(--studio-control-line); padding: .65rem .9rem; background: var(--studio-raised); }
+.docks-workspace-state { padding: .9rem 1rem; border-radius: 12px; background: var(--studio-raised); }
+.docks-workspace-state a, .docks-device-report {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 690;
+  text-decoration: underline;
+  text-underline-offset: .24em;
+}
+.docks-workspace-list code, .docks-workspace-subpanel input[readonly] { font-variant-numeric: tabular-nums slashed-zero; }
+.docks-workspace-panel .docks-plan-choice {
+  display: grid;
+  width: min(100%, 29rem);
+  gap: .85rem;
+  min-width: 0;
+}
+.docks-plan-choice label { display:grid; gap:.45rem; min-width:0; }
+.docks-plan-choice select { width:100%; min-height:46px; }
+.docks-plan-cost {
+  display: grid;
+  gap: .25rem;
+  color: var(--studio-muted);
+  font-variant-numeric: tabular-nums;
+}
+.docks-plan-cost strong { font-size:1.35rem; color:var(--studio-text); }
 .docks-workspace-copy, .docks-workspace-subpanel {
   display: grid;
   justify-items: start;

@@ -10,7 +10,6 @@ function check(name, value) {assert.ok(value, name); report.checks.push(name);}
   await fs.mkdir(output, {recursive: true});
   const browser = await chromium.launch({headless: true, executablePath: process.env.CRYSTAL_BROWSER_EXECUTABLE});
   const context = await browser.newContext({viewport: {width: 1440, height: 1000}});
-  await context.addInitScript(() => localStorage.setItem('crystal_prism_visit_v1', 'completed'));
   const page = await context.newPage();
   page.on('pageerror', error => report.errors.push(error.message));
   page.on('response', response => {if (response.status() >= 400 && /\/api\/(projects|media)/.test(response.url())) report.failedResponses.push({url: response.url(), status: response.status()});});
@@ -25,7 +24,8 @@ function check(name, value) {assert.ok(value, name); report.checks.push(name);}
       const link = page.getByRole('link', {name: 'Explore ' + project.content.title, exact: true});
       await link.waitFor();
       check(width + ' portfolio displays approved project', await link.isVisible());
-      await page.getByRole('button', {name: 'Website', exact: true}).click();
+      check(width + ' sole category requires no filter choice', await page.getByRole('button', {name: 'Website', exact: true}).count() === 0);
+      await page.goto(origin + '/portfolio?category=WEBSITE');
       await link.waitFor();
       await link.click();
       await page.getByRole('heading', {level: 1, name: project.content.title}).waitFor();

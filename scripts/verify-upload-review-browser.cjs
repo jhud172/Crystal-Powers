@@ -1,7 +1,8 @@
+const { choosePrivateAppearance } = require('./lib/private-appearance.cjs');
 /* Labelled moderation UI fixtures; real upload/lease boundaries are integration-tested separately. */
 const { chromium } = require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
 const fs = require('node:fs/promises'); const path = require('node:path'); const assert = require('node:assert/strict');
-const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084'; assert.equal(base, 'http://127.0.0.1:8084');
+const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084'; assert.match(base, /^http:\/\/127\.0\.0\.1:(8084|18084)$/);
 const output = path.resolve('.codex-runtime/qa/upload-review-pc');
 const report = { checks: [], errors: [], runtime: 'Packaged app in installed Edge; explicit synthetic staff/queue/conflict API fixtures; no scanner/provider call' };
 const check = (name, value) => { assert.ok(value, name); report.checks.push(name); };
@@ -40,7 +41,7 @@ const check = (name, value) => { assert.ok(value, name); report.checks.push(name
     check('Active scan explains when review becomes available', (await row.innerText()).includes('Review is available once it finishes'));
     check('Quarantine offers no private download', await row.getByRole('link').count() === 0);
     for (const theme of ['Dark', 'Light', 'Warm dark', 'Fresh light', 'Warm light']) {
-      await page.getByRole('button', { name: 'Choose appearance', exact: true }).click(); await page.getByRole('button', { name: theme, exact: true }).click(); await page.keyboard.press('Escape');
+      await choosePrivateAppearance(page, theme);
       for (const width of [320, 390, 768, 1024, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 });
         check(theme + ' ' + width + ' moderation has no overflow', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

@@ -3,7 +3,7 @@ import { CopyButton } from "../../components/CopyButton";
 import { PageFilter } from "../../components/PageFilter";
 import { matchesFilter } from "../../lib/matchesFilter";
 import { PersonAvatar } from "../../components/PersonAvatar";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../portfolio/projectApi";
 import { OwnerError } from "../admin/OwnerError";
 import { PasswordField, validateOwnerPasswords } from "../admin/PasswordField";
@@ -23,6 +23,8 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
   const [projectsLoading,setProjectsLoading]=useState(false),[projectPage,setProjectPage]=useState<ProjectPage | null>(null),[projectCursor,setProjectCursor]=useState<string | null>(null),[projectHistory,setProjectHistory]=useState<(string | null)[]>([]);
   const overviewRequest=useRef<AbortController | null>(null);
   const projectGeneration=useRef(0),projectRequest=useRef<AbortController | null>(null),projectsHeading=useRef<HTMLHeadingElement>(null);
+  const projectPanel = useRef<HTMLDivElement>(null);
+  const projectFocus = useRef<"list" | "detail" | null>(null);
   const [billingBusy,setBillingBusy]=useState(false); const [preferencesBusy,setPreferencesBusy]=useState(false),[preferencesDirty,setPreferencesDirty]=useState(false); const busy=workspaceBusy || billingBusy || preferencesBusy;
   const [updateRevision,setUpdateRevision]=useState(0),[latestRevision,setLatestRevision]=useState(0),[historyOpen,setHistoryOpen]=useState(false);
   const [query, setQuery] = useState("");
@@ -91,13 +93,44 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
       if(!live.current || current!==bootstrap.current)return;
       if(!identity.authenticated || identity.client?.id!==client.id || identity.client.workspaceId!==client.workspaceId)throw new ApiError(401,"Confirm your account again before recovering messages.");
       if(draftMemory.scope!==scope){draftMemory.scope=scope;draftMemory.drafts={};draftMemory.selected="";publishDrafts();}
-      verified.current=true;setReady(true);await list(null,"first");if(!live.current || current!==bootstrap.current || !verified.current)return;setLoading(false);
+      verified.current=true;setReady(true);setProjectHistory([]);await list(null);if(!live.current || current!==bootstrap.current || !verified.current)return;setLoading(false);
       if(draftMemory.selected){selection.current=draftMemory.selected;setSelected(draftMemory.selected);await load(draftMemory.selected,true);}
     }catch(failure){if(current===bootstrap.current && !(failure instanceof DOMException && failure.name==="AbortError")){setLoading(false);fail(failure);}}})();
     return()=>{live.current=false;verified.current=false;++bootstrap.current;++generation.current;++projectGeneration.current;projectRequest.current?.abort();overviewRequest.current?.abort();abort.abort();};
   },[scope,identityRevision]);
   async function perform(action: () => Promise<void>) { if (pending.current) return; pending.current = true; setBusy(true); setError(""); setNotice(""); try { await action(); } catch (failure) { fail(failure); } finally { pending.current = false; if (live.current) setBusy(false); } }
-  function choose(id: string) { if(pending.current || busy || !ready || !verified.current)return;setBody("");setHistoryOpen(false);selection.current=id;setSelected(id);draftMemory.selected=id;setDetail(null);setError("");key.current=null;void load(id,true); }
+  // Move focus on a deliberate selection, never when a background response arrives.
+  useLayoutEffect(() => {
+    if (projectFocus.current === "detail") projectPanel.current?.focus();
+    if (projectFocus.current === "list") projectsHeading.current?.focus();
+    projectFocus.current = null;
+  }, [selected]);
+
+  function choose(id: string) {
+    if (pending.current || busy || !ready || !verified.current) return;
+    if (id === selected) {
+      projectPanel.current?.focus();
+      if (!loading && !detail) void load(id, true);
+      return;
+    }
+    projectFocus.current = id ? "detail" : "list";
+    setBody(""); setHistoryOpen(false); setNotice(""); setError("");
+    selection.current = id; setSelected(id); draftMemory.selected = id;
+    setDetail(null); key.current = null;
+    if (id) void load(id, true);
+    else {
+      ++generation.current;
+      overviewRequest.current?.abort();
+      setLoading(false);
+    }
+  }
+  // A hash change restarts the invitation/session flow. Keep section jumps
+  // within the current document so pending form input and focus survive.
+  function focusSection(id: string) {
+    const section = document.getElementById(id);
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start", behavior: "instant" });
+  }
   async function send(event: FormEvent<HTMLFormElement>) {event.preventDefault();if(!ready || !verified.current || !body.trim() || detail?.project.id!==selected)return;const target=selected,text=body.trim();await perform(async()=>{
     if(!key.current || key.current.body!==text)key.current={body:text,key:crypto.randomUUID()};
     draftMemory.drafts[target]={body,submission:key.current};publishDrafts();
@@ -107,17 +140,60 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
   });}
   async function password(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const form = event.currentTarget; if (!validateOwnerPasswords(form)) return; if ((draftDirty || preferencesDirty) && !window.confirm("Changing your password signs you out. Discard retained project messages and unsaved contact preferences?")) return; const values = new FormData(form); await perform(async () => { await api("/api/client/auth/password", { method: "POST", body: JSON.stringify({ currentPassword: values.get("currentPassword"), password: values.get("password") }) }); if (live.current) { form.reset(); setPasswordDirty(false); setBody(""); onLogout(); } }); }
   const shownProjects = projects.filter(project => matchesFilter(query, project.subject, project.id, project.state, project.nextStep));
-  return <section className="studio-section client-workspace"><header><div className="client-welcome-identity"><PersonAvatar name={client.displayName} /><div><p className="studio-eyebrow">PRIVATE CLIENT WORKSPACE</p><h1>Hello, {client.displayName}.</h1><p>See the next step, review updates and talk to the team about your project.</p></div></div><button className="admin-secondary" disabled={busy} onClick={() => { if (dirty && !window.confirm("Discard unsaved changes and sign out?")) return; void perform(async () => { await api("/api/client/auth/logout", { method: "POST" }); onLogout(); }); }}>Sign out</button></header><OwnerError message={error} />{notice && <p role="status" className="admin-notice">{notice}</p>}{error && <button className="admin-secondary" disabled={busy} onClick={() => { if ((!passwordDirty && !preferencesDirty) || window.confirm("Return to sign-in? Unsent project messages will stay in this tab; password input and unsaved contact preferences will be discarded.")) onExpired(); }}>Return to sign-in</button>}
+  return <section className="studio-section client-workspace"><header><div className="client-welcome-identity"><PersonAvatar name={client.displayName} /><div><p className="studio-eyebrow">PRIVATE CLIENT WORKSPACE</p><h1>Hello, {client.displayName}.</h1><p>Review progress and share updates with the team.</p></div></div><button className="admin-secondary" disabled={busy} onClick={() => { if (dirty && !window.confirm("Discard unsaved changes and sign out?")) return; void perform(async () => { await api("/api/client/auth/logout", { method: "POST" }); onLogout(); }); }}>Sign out</button></header>
+    {ready && <nav className="client-shortcuts" aria-label="Client workspace">
+      {[
+        ["client-projects", "Projects"],
+        ["client-payments", "Payments"],
+        ["client-contact-preferences", "Contact preferences"],
+        ["client-password", "Password"]
+      ].map(([id, label]) => <button type="button" key={id} aria-controls={id} onClick={() => focusSection(id)}>{label}</button>)}
+    </nav>}
+    <OwnerError message={error} />{notice && <p role="status" className="admin-notice">{notice}</p>}{error && <button className="admin-secondary" disabled={busy} onClick={() => { if ((!passwordDirty && !preferencesDirty) || window.confirm("Return to sign-in? Unsent project messages will stay in this tab; password input and unsaved contact preferences will be discarded.")) onExpired(); }}>Return to sign-in</button>}
     {!ready && error && <button className="admin-secondary" disabled={busy || loading} onClick={()=>{setError("");setLoading(true);setIdentityRevision(value=>value+1);}}>Retry workspace identity check</button>}
-    <div className="support-inbox-layout"><aside><h2 ref={projectsHeading} tabIndex={-1}>Your projects</h2><p>Unsent messages stay separately for each project in this tab.</p><button className="admin-secondary" disabled={busy || projectsLoading || !ready} onClick={() => void list()}>Refresh projects</button>{projectPage && <p>{projectPage.total} linked projects at last refresh · newest created first.</p>}<nav className="team-history-nav" aria-label="Client project pages"><button className="admin-secondary" disabled={busy || projectsLoading || !ready || !projectHistory.length} onClick={()=>void list(projectHistory[projectHistory.length-1],"newer")}>Newer projects</button><button className="admin-secondary" disabled={busy || projectsLoading || !ready || !projectPage?.nextCursor} onClick={()=>{if(projectPage?.nextCursor)void list(projectPage.nextCursor,"older");}}>Older projects</button><button className="admin-text-button" disabled={busy || projectsLoading || !ready || projectCursor===null} onClick={()=>void list(null,"first")}>Newest projects</button></nav>{detail && !projects.some(project=>project.id===detail.project.id) && <p>Open project: {detail.project.subject}. It is outside this sidebar page.</p>}<PageFilter label="Find a loaded project" value={query} onChange={setQuery} shown={shownProjects.length} total={projects.length} disabled={busy || !ready} loading={projectsLoading} /><ul className="support-request-list" tabIndex={0} aria-label="Project choices">{shownProjects.map(project => <li key={project.id}><button disabled={busy || projectsLoading || !ready} aria-current={selected === project.id ? "page" : undefined} onClick={() => choose(project.id)}><strong>{project.subject}</strong><span>{draftMemory.drafts[project.id]?.body.trim() ? "Unsent message · " : ""}{project.state.toLowerCase().replace(/_/g," ")}</span><small>{project.progress}%</small></button></li>)}</ul>{projectsLoading && <p role="status">Loading projects…</p>}{!projectsLoading && !projects.length && <p>{!ready ? "Confirm your account to load linked projects." : projectCursor ? "No projects on this page. Return to the newest projects or refresh." : "No projects are linked yet. Contact the team if you expected one here."}</p>}</aside>
-    <div>{detail ? <article className="support-request-detail"><h2>{detail.project.subject}</h2><p>Reference: <code>{detail.project.id}</code></p><CopyButton label="Copy project reference" value={detail.project.id} /><ProjectProgress state={detail.project.state} progress={detail.project.progress} nextStep={detail.project.nextStep} projectScope={detail.project.projectScope} showScope /><button className="admin-secondary" disabled={busy || loading} onClick={() => void load(selected)}>Refresh updates</button>
+    <div className={selected ? "support-inbox-layout" : "client-project-overview"}>
+      <aside>
+        <div className="client-project-heading">
+          <h2 id="client-projects" ref={projectsHeading} tabIndex={-1}>Your projects</h2>
+          <button className="admin-secondary" disabled={busy || projectsLoading || !ready} onClick={() => void list()}>Refresh projects</button>
+        </div>
+        {projectPage && <p>{projectPage.total} linked {projectPage.total === 1 ? "project" : "projects"} at last refresh · newest first.</p>}
+        {(projectPage?.nextCursor || projectCursor) && <nav className="team-history-nav" aria-label="Client project pages">
+          <button className="admin-secondary" disabled={busy || projectsLoading || !ready || !projectHistory.length} onClick={() => void list(projectHistory[projectHistory.length - 1], "newer")}>Newer projects</button>
+          <button className="admin-secondary" disabled={busy || projectsLoading || !ready || !projectPage?.nextCursor} onClick={() => { if (projectPage?.nextCursor) void list(projectPage.nextCursor, "older"); }}>Older projects</button>
+          <button className="admin-text-button" disabled={busy || projectsLoading || !ready || projectCursor === null} onClick={() => void list(null, "first")}>Newest projects</button>
+        </nav>}
+        {detail && !projects.some(project => project.id === detail.project.id) && <p>Open project: {detail.project.subject}. It is outside this sidebar page.</p>}
+        {(projects.length > 1 || query || projectCursor || projectPage?.nextCursor) && <PageFilter label="Find a loaded project" value={query} onChange={setQuery} shown={shownProjects.length} total={projects.length} disabled={busy || !ready} loading={projectsLoading} hint="Search this page by project, status or next step." />}
+        {!!shownProjects.length && <ul className="support-request-list" aria-label="Project choices">
+          {shownProjects.map(project => {
+            const progress = Number.isFinite(project.progress) && project.progress >= 0 && project.progress <= 100;
+            return <li key={project.id}>
+              <button disabled={busy || projectsLoading || !ready} aria-current={selected === project.id ? "page" : undefined} onClick={() => choose(project.id)}>
+                <strong>{project.subject}</strong>
+                <span>{draftMemory.drafts[project.id]?.body.trim() ? "Unsent message · " : ""}{project.state.toLowerCase().replace(/_/g," ")}</span>
+                <small>{progress ? `${project.progress}% estimated progress` : "Progress not available"}</small>
+                {!selected && project.nextStep && <span className="client-next-step"><b>Next step</b> {project.nextStep}</span>}
+              </button>
+            </li>;
+          })}
+        </ul>}
+        {projectsLoading && <p role="status">Loading projects…</p>}
+        {!projectsLoading && !projects.length && !error && <p>{!ready ? "Confirming your account…" : projectCursor ? "No projects on this page. Return to the newest projects or refresh." : "No projects are linked yet. Contact the team if you expected one here."}</p>}
+      </aside>
+      {selected && <div className="client-project-panel" ref={projectPanel} tabIndex={-1} role="region" aria-label="Selected project">
+        <button className="admin-text-button" disabled={busy} onClick={() => choose("")}>← All projects</button>
+        {detail ? <article className="support-request-detail"><h2>{detail.project.subject}</h2><p>Reference: <code>{detail.project.id}</code></p><CopyButton label="Copy project reference" value={detail.project.id} /><ProjectProgress state={detail.project.state} progress={detail.project.progress} nextStep={detail.project.nextStep} projectScope={detail.project.projectScope} showScope /><button className="admin-secondary" disabled={busy || loading} onClick={() => void load(selected)}>Refresh updates</button>
       <ClientUpdateFeed key={`${selected}:conversation`} project={selected} kind="conversation" revision={updateRevision} latestRevision={latestRevision} disabled={busy || !ready} onUnavailable={()=>void load(selected,false,false)} onExpired={()=>fail(new ApiError(401,"Your session has ended. Your unsaved project message remains here."))}/>
-      <form className="admin-form" onSubmit={event => void send(event)}><label>Your message<textarea required disabled={busy || !ready} maxLength={4000} value={body} onChange={event => changeBody(event.target.value)} /></label><button className="admin-primary" disabled={busy || !ready || !body.trim()}>Send to the team</button><button type="button" className="admin-text-button" disabled={busy || !body.trim()} onClick={()=>{if(window.confirm("Discard this project’s unsent message?"))changeBody("");}}>Discard this message</button></form>
+      <form className="admin-form" onSubmit={event => void send(event)}><label>Your message<textarea required disabled={busy || !ready} maxLength={4000} value={body} onChange={event => changeBody(event.target.value)} /></label><p className="client-draft-hint">Unsent messages stay in this tab, separately for each project.</p><button className="admin-primary" disabled={busy || !ready || !body.trim()}>Send to the team</button><button type="button" className="admin-text-button" disabled={busy || !body.trim()} onClick={()=>{if(window.confirm("Discard this project’s unsent message?"))changeBody("");}}>Discard this message</button></form>
       {!!detail.files.length && <section><h3>Approved reference files</h3><ul>{detail.files.map(file => <li key={file.id}><a href={`/api/client/projects/files/${file.id}`}>Download {file.filename}</a> · {Math.ceil(file.sizeBytes/1024)}KB</li>)}</ul></section>}
       <details onToggle={event=>{if(event.target===event.currentTarget)setHistoryOpen(event.currentTarget.open);}}><summary>Project history</summary>{historyOpen && <ClientUpdateFeed key={`${selected}:history`} project={selected} kind="history" revision={updateRevision} disabled={busy || !ready} onUnavailable={()=>void load(selected,false,false)} onExpired={()=>fail(new ApiError(401,"Your session has ended. Your unsaved project message remains here."))}/>}</details>
-    </article> : <p>{selected && loading ? "Opening your project…" : "Choose a project to see updates and messages."}</p>}</div></div>
+        </article> : loading ? <p role="status">Opening your project…</p> :
+          <button className="admin-secondary" disabled={busy} onClick={() => choose(selected)}>Retry opening project</button>}
+      </div>}
+    </div>
     {ready && <ClientBilling accountId={client.id} workspaceId={client.workspaceId} disabled={busy || !ready} onBusy={setBillingBusy} onExpired={()=>fail(new ApiError(401,"Your session has ended. Sign in again before viewing billing."))}/>}
     <ClientContactPreferences clientId={client.id} workspaceId={client.workspaceId} ready={ready} disabled={busy} onBusy={setPreferencesBusy} onDirty={setPreferencesDirty} onExpired={()=>fail(new ApiError(401,"Your session has ended. Sign in again to change contact preferences."))}/>
-    {ready && <details><summary>Change your password</summary><form className="admin-form" onInput={() => setPasswordDirty(true)} onSubmit={event => void password(event)}><fieldset disabled={busy}><PasswordField label="Current password" name="currentPassword" /><PasswordField label="New password" name="password" fresh /><PasswordField label="Confirm password" confirm="password" /><p>Changing your password signs out all existing sessions.</p><button className="admin-primary">Change password and sign out</button></fieldset></form></details>}
+    {ready && <details><summary id="client-password">Change your password</summary><form className="admin-form" onInput={() => setPasswordDirty(true)} onSubmit={event => void password(event)}><fieldset disabled={busy}><PasswordField label="Current password" name="currentPassword" /><PasswordField label="New password" name="password" fresh /><PasswordField label="Confirm password" confirm="password" /><p>Changing your password signs out all existing sessions.</p><button className="admin-primary">Change password and sign out</button></fieldset></form></details>}
   </section>;
 }

@@ -2,7 +2,7 @@
 const { chromium } = require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict'); const fs = require('node:fs/promises'); const path = require('node:path');
 const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084';
-assert.ok(/^http:\/\/127\.0\.0\.1:(8080|8083|8084|5175)$/.test(base));
+assert.ok(/^http:\/\/127\.0\.0\.1:(8080|8083|8084|5175|18084)$/.test(base));
 const output = path.resolve('.codex-runtime/qa/navigation-pc');
 const report = { base, checks: [], errors: [], warnings: [], runtime: 'installed Edge; labelled private-state UI fixtures, native history and unload' };
 const check = (name, value) => { assert.ok(value, name); report.checks.push(name); };
@@ -48,6 +48,7 @@ const reply = (route, data) => route.fulfill({ status: 200, contentType: 'applic
     await confirmNavigation(() => page.goBack());
     check('Declining repeated Back does not duplicate prompts or lose edits', await page.locator('#project-summary').inputValue() === 'Retained private edits for history acceptance.' && new URL(page.url()).search === '');
     const waiting = page.waitForEvent('dialog'); const forward = page.goForward(); const discard = await waiting; await discard.accept(); await forward; await page.waitForURL(base + '/');
+    await page.locator('#hero-title').waitFor();
     check('Confirmed Forward discards private state and leaves for the public route', await page.locator('.admin-editor').count() === 0);
     await page.goBack(); await button(project.content.title).click(); await page.locator('#project-summary').waitFor();
     check('Returning after confirmed discard reloads only the saved server draft', await page.locator('#project-summary').inputValue() === project.content.summary);

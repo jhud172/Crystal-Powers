@@ -28,9 +28,26 @@ type AccountRequest = <T>(path: string, method?: string, value?: unknown) => Pro
 class SessionEnded extends Error {}
 class Unauthorised extends Error {}
 
+// Product sessions live only in this dashboard. Keep it open while the user reads help.
+function ProductHelpLink({ to, label, className, signedIn = true }: {
+  to: string; label: string; className?: string; signedIn?: boolean;
+}) {
+  if (!signedIn) return <Link className={className} to={to}>{label}</Link>;
+  return <a className={className} href={to} target="_blank" rel="noopener noreferrer"
+    aria-label={label + " (opens in a new tab)"}>{label} <span aria-hidden="true">↗</span></a>;
+}
+
 function deviceName(device: EnrolledDevice) {
   return `${device.label} · ${device.installationId.slice(0, 8).toUpperCase()}`;
 }
+
+const accountPurpose: Record<DashboardArea, string> = {
+  powers: "Open your products, workspaces and account settings.",
+  docks: "Manage the PCs connected to Crystal Docks, review shared reports and control support access.",
+  billing: "Check available Docks Premium prices or manage an existing subscription. Signing in won’t start a payment.",
+  account: "Manage your account preferences, workspace connections and product data.",
+  hub: "CrystalHub is still in development. Sign in to view your other products.",
+};
 
 async function request<T>(path: string, method = "GET", value?: unknown, token?: string,
     browserCookies = false, signal?: AbortSignal): Promise<T> {
@@ -387,7 +404,7 @@ export default function DocksReports() {
     <header className="product-dashboard-heading">
       <h1 id="docks-reports-title" ref={pageHeading} tabIndex={-1}>{signedIn ? "Your Crystal Powers dashboard" : "Sign in to Crystal Powers"}</h1>
       {signedIn && <p className="product-dashboard-role">{access ? workspaceRole(access) : "Member"}</p>}
-      {!signedIn && <p>{area === "docks" ? "Use your Crystal Powers account to manage Docks devices, reports and subscriptions." : "Open your products, workspaces and account settings."}</p>}
+      {!signedIn && <p>{accountPurpose[area]}</p>}
     </header>
     {workspace.unavailable && <p role="status">Some workspaces could not be checked. <button type="button" className="admin-secondary" onClick={workspace.refresh}>Check again</button></p>}
     {error && <p role="alert">{error}</p>}
@@ -408,7 +425,7 @@ export default function DocksReports() {
       <h2>CrystalHub</h2><p>Under construction.</p>
       <Link to="/account/dashboard">Return to your dashboard</Link>
     </section>}
-    {session && (area === "docks" || area === "billing") && <DocksWorkspaceNav active={docksView} />}
+    {session && area === "docks" && <DocksWorkspaceNav active={docksView} />}
     {area === "billing" && (session || workspaceBilling) && <section className="docks-workspace-panel">
       <h2>Billing and subscriptions</h2>
       <DashboardWorkspaceBilling access={access} />
@@ -426,11 +443,16 @@ export default function DocksReports() {
       </div>
       {deviceLoad === "loading" && <p role="status">Loading enrolled devices…</p>}
       {deviceLoad === "failed" && <p role="alert">Couldn’t load your devices. Use Refresh devices to try again.</p>}
-      {deviceLoad === "ready" && devices?.length === 0 && <p className="docks-workspace-state">No PCs are enrolled. Open Crystal Docks on a Windows PC and sign in to connect it.</p>}
+      {deviceLoad === "ready" && devices?.length === 0 && <div className="docks-workspace-state">
+        <p>No PCs are enrolled. Open Crystal Docks on a Windows PC and sign in to connect it, then refresh your devices here.</p>
+        <ProductHelpLink to="/projects/docks#get-docks" label="See Windows download options" />
+      </div>}
       {devices && devices.length > 0 && <ul className="docks-workspace-list" aria-label="Enrolled devices">{devices.map(device => <li key={device.id}>
         <div><h3>{device.label}</h3>
           <p>Device reference <code>{device.installationId.slice(0, 8).toUpperCase()}</code></p>
-          <p>Enrolled <time dateTime={device.enrolledAt}>{new Date(device.enrolledAt).toLocaleDateString("en-GB")}</time></p></div>
+          <p>Enrolled <time dateTime={device.enrolledAt}>{new Date(device.enrolledAt).toLocaleDateString("en-GB")}</time></p>
+          {reportLoad === "ready" && view?.reports.some(report => report.deviceId === device.id) &&
+            <Link className="docks-device-report" to="/account/dashboard/docks?view=reports">Review shared summaries</Link>}</div>
         <button className="admin-secondary" type="button" disabled={busy || deviceLoad !== "ready"}
           aria-label={"Remove " + deviceName(device)} onClick={() => setConfirmation({
             title: "Remove " + device.label + "?",
@@ -493,7 +515,7 @@ export default function DocksReports() {
     {session && area === "docks" && docksView === "support" && <section className="docks-workspace-panel" aria-labelledby="docks-support-heading">
       <div className="docks-workspace-heading">
         <div><h2 id="docks-support-heading">Support and shared access</h2><p>Review what support can see, check recent access and end it when you need to.</p></div>
-        <Link className="admin-secondary" to="/docks/support">Contact Docks support</Link>
+        <ProductHelpLink className="admin-secondary" to="/docks/support" label="Contact Docks support" />
       </div>
       <ReportSupport key={"reports-" + supportRevision} accountRequest={accountRequest}
         canGrant={reportLoad === "ready" && Boolean(view?.enabled && view.reports.length)} changingReports={busy} />
@@ -506,12 +528,19 @@ export default function DocksReports() {
         onSend={sendSignInCode} onVerify={verifySignInCode} onGoogle={startGoogle} />
       {!signedIn && <aside className="product-signin-context" aria-label="Account help">
         <img src="/branding/crystal-powers-liquid-mark.svg" width={56} height={66} alt="" />
-        <h2>New to Crystal Powers?</h2>
-        <p>Use your email or Google to create an account. The same account works in the Crystal Docks app and on this website.</p>
+        <h2>One Crystal Powers account</h2>
+        <p>Use the same sign-in method here and in the Windows app to find your devices and subscriptions.</p>
+        {(area === "docks" || area === "billing") && <Link className="product-signin-route"
+          to={area === "billing" ? "/projects/docks#docks-plans" : "/projects/docks#get-docks"}>
+          {area === "billing" ? "Compare Free and Premium" : "Get the Windows app"}
+        </Link>}
         <DashboardEntryLinks />
       </aside>}
     </div>}
-    <div className="product-dashboard-help"><Link to="/projects/docks">About Crystal Docks</Link><Link to="/docks/support">Get Crystal Docks support</Link></div>
+    <div className="product-dashboard-help">
+      <ProductHelpLink signedIn={Boolean(session)} to="/projects/docks" label="About Crystal Docks" />
+      <ProductHelpLink signedIn={Boolean(session)} to="/docks/support" label="Get Crystal Docks support" />
+    </div>
   </section>;
 }
 
@@ -642,6 +671,24 @@ function ReportSupport({ accountRequest, canGrant = false, changingReports = fal
   </section>;
 }
 
+function validPrice(amount: number | undefined): amount is number {
+  return typeof amount === "number" && Number.isSafeInteger(amount) && amount > 0;
+}
+
+function PlanCost({ plan, prices }: { plan: Plan; prices: Partial<Record<Plan, number>> }) {
+  const amount = prices[plan];
+  if (!validPrice(amount)) return <p role="alert">The renewal price isn’t available. Check subscription status before continuing.</p>;
+
+  const annual = plan.endsWith("_ANNUAL");
+  const household = plan.startsWith("HOUSEHOLD_");
+  const monthly = household ? prices.HOUSEHOLD_MONTHLY : prices.SINGLE_MONTHLY;
+  return <div role="status" aria-atomic="true" className="docks-plan-cost">
+    <strong>{pounds.format(amount / 100)} per {annual ? "year" : "month"}</strong>
+    <span>{household ? "Up to five devices" : "One device"}</span>
+    {annual && validPrice(monthly) && <span>Twelve monthly payments would total {pounds.format(monthly * 12 / 100)}.</span>}
+  </div>;
+}
+
 function PremiumBilling({ accountRequest, onCheckout }: { accountRequest: AccountRequest; onCheckout?: () => void }) {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [pricePence, setPricePence] = useState<Partial<Record<Plan, number>>>({});
@@ -686,7 +733,7 @@ function PremiumBilling({ accountRequest, onCheckout }: { accountRequest: Accoun
 
   async function prepare(event: FormEvent) {
     event.preventDefault();
-    if (!plan || busy) return;
+    if (!plan || busy || checking || loadFailed || (!testMode && !validPrice(pricePence[plan]))) return;
     setBusy(true);
     setLink("");
     setError("");
@@ -747,16 +794,17 @@ function PremiumBilling({ accountRequest, onCheckout }: { accountRequest: Accoun
     {subscription?.state === "payment_review" && <p>Manage your subscription or contact support for help with the payment.</p>}
     <button type="button" className="admin-secondary" disabled={busy || checking} onClick={refreshStatus}>Check subscription status</button>
     {loadFailed && !checking && <p role="alert">Couldn’t refresh your billing status. The details shown are from the last successful check.</p>}
-    {canPrepare && !loadFailed && <form onSubmit={prepare}>
+    {canPrepare && !loadFailed && <form className="docks-plan-choice" onSubmit={prepare}>
       <label>{testMode ? "Choose a test plan" : "Choose a Premium plan"}<select value={plan} disabled={busy} onChange={event => {
         setPlan(event.target.value as Plan); setLink("");
       }}>{plans.map(item => {
         const amount = pricePence[item];
-        const label = !testMode && typeof amount === "number"
+        const label = !testMode && validPrice(amount)
           ? planLabels[item] + " · " + pounds.format(amount / 100) : planLabels[item];
         return <option key={item} value={item}>{label}</option>;
       })}</select></label>
-      <button className="admin-secondary" disabled={busy || checking}>{testMode ? "Prepare test checkout" : "Prepare checkout"}</button>
+      {!testMode && plan && <PlanCost plan={plan} prices={pricePence} />}
+      <button className="admin-secondary" disabled={busy || checking || !plan || (!testMode && !validPrice(pricePence[plan]))}>{testMode ? "Prepare test checkout" : "Prepare checkout"}</button>
     </form>}
     {error && <p role="alert">{error}</p>}
     {link && <a className="studio-button" href={link} target="_blank" rel="noopener noreferrer">

@@ -39,11 +39,11 @@
 .owner-shell .admin-topbar { border-radius: 18px; background: var(--studio-panel-fill); padding: 24px; }
 .owner-shell .admin-project-row { border: 1px solid var(--studio-line); border-radius: 16px; padding: 20px; margin-block: 12px; background: var(--studio-panel-fill); }
 .owner-shell .client-workspace { max-width: 1600px; margin: auto; padding: clamp(24px, 4vw, 64px) clamp(18px, 4vw, 64px); }
-.client-workspace > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; }
+.owner-shell .client-workspace > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin: 0; padding: 0; border: 0; }
+.owner-shell .client-workspace > header h1 { margin: 4px 0; font-size: clamp(24px, 3vw, 40px); max-width: none; overflow-wrap: anywhere; }
 .client-welcome-identity { display: flex; align-items: flex-start; gap: 18px; min-width: 0; }
 .client-welcome-identity .workspace-person-avatar { flex-basis: 52px; width: 52px; height: 52px; border-radius: 18px; background: var(--studio-raised); font-size: 15px; }
 .client-welcome-identity > div { min-width: 0; }
-.client-welcome-identity h1 { margin-block: 10px 16px; }
 .client-welcome-identity p:last-child { color: var(--studio-muted); font-size: 14px; }
 .owner-shell .support-inbox-layout { gap: clamp(20px, 3vw, 40px); }
 .owner-shell .support-inbox-layout > aside { min-width: 0; }
@@ -80,3 +80,60 @@
   .owner-shell .support-request-detail { padding: 18px; border-radius: 16px; }
   .owner-shell .support-billing-list > li { padding: 16px; }
 }
+
+/* Keep project decisions and account actions within reach on a short screen. */
+.client-workspace :is(h2, #client-password, .client-project-panel) { scroll-margin-block-start: 108px; }
+.client-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin: 22px 0; padding-block: 8px; border-block: 1px solid var(--studio-line); }
+.client-shortcuts button { background: transparent; border: 0; text-align: left; display: inline-flex; align-items: center; min-height: 44px; padding-inline: 12px; border-radius: 12px; color: var(--studio-text); font-size: 14px; font-weight: 600; }
+.client-shortcuts button:is(:hover,:focus-visible) { background: var(--studio-highlight); text-decoration: underline; text-underline-offset: 4px; }
+.client-project-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.owner-shell .client-project-heading h2 { margin: 0; font-size: clamp(24px, 2.4vw, 34px); }
+.client-project-heading + p, .client-draft-hint { color: var(--studio-muted); font-size: 13px; }
+.client-project-panel { min-width: 0; }
+.client-project-panel > button { margin-bottom: 10px; min-height: 44px; }
+.client-project-panel > article { overflow-wrap: anywhere; }
+.owner-shell .client-project-overview .support-request-list { display: grid; max-height: none; gap: 12px; padding: 0; overflow: visible; }
+.owner-shell .client-workspace .support-request-list button { min-width: 0; height: 100%; border: 1px solid var(--studio-line); gap: 6px; }
+.owner-shell .client-workspace .support-request-list button:focus-visible { outline-offset: 2px; }
+.owner-shell .client-workspace .support-request-list button > span:first-of-type { text-transform: capitalize; }
+.client-next-step { font-size: 14px; }
+.client-next-step b { display: block; font-size: 12px; color: var(--studio-accent); }
+.owner-shell .client-project-overview .support-request-list strong { font-size: 17px; }
+.owner-shell .client-project-overview .support-request-list small { font-variant-numeric: tabular-nums; font-size: 13px; }
+.owner-shell .client-project-overview .workspace-filter { margin-block: 12px; gap: 4px 16px; padding: 12px 16px; }
+@media (min-width: 761px) {
+  .owner-shell .client-project-overview .workspace-filter { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+  .client-project-overview .workspace-filter-control { grid-row: 2; }
+  .client-project-overview .workspace-filter-hint { grid-column: 2; grid-row: 2; }
+  .owner-shell .client-project-overview .support-request-list button {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center; gap: 2px 20px; padding: 18px 22px;
+  }
+  .client-next-step { grid-area: 1 / 2 / 4 / 3; border-inline-start: 1px solid var(--studio-line); padding-inline-start: 20px; }
+}
+@media (max-width: 760px) {
+  .client-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 16px 0; }
+  .client-shortcuts button { padding-inline: 6px; font-size: 13px; }
+  .owner-shell .client-project-overview .support-request-list { margin-block: 14px; }
+}
+
+/* Channel controls follow the current permissions and section. */
+.owner-shell .team-channel-intro,
+.team-channel-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.team-channel-intro > div { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.team-channel-intro h2 { margin-block: 4px; line-height: 1.25; }
+.team-channel-intro p:not(.studio-eyebrow) { color: var(--studio-muted); font-size: 14px; }
+.team-channel-tools { margin: 16px 0 8px; }
+.team-sidebar > button[aria-current="page"] { border-color: var(--studio-accent); background: var(--studio-highlight); }
+.team-draft-tag { display: inline-block; margin-inline-start: 10px; padding-inline: 8px; border: 1px solid currentColor; border-radius: 8px; font-size: 12px; }
+.team-conversation > :is(.team-history-nav,.team-messages):empty { display: none; }
+.team-message-empty { margin-block: 16px; color: var(--studio-muted); }
+.owner-shell .team-conversation > .team-channel-header { background: var(--owner-surface); }
+.owner-shell .team-conversation .team-channel-preferences { margin: 6px 0 0; }
+.owner-shell .team-channel-preferences summary, .owner-shell .team-pinned-messages summary { padding-block: 10px; line-height: 1.6; }
+.owner-shell .team-pinned-messages { margin-block: 12px; padding-block: 4px; }
+.team-composer textarea { scroll-margin-block: 120px; }
+.owner-shell .support-update-editor { margin-block: 24px; padding: clamp(14px, 2vw, 24px); border: 1px solid var(--studio-line); border-radius: 18px; background: var(--studio-bg); }
+.support-update-editor #support-update-visibility { font-size: 14px; padding-inline-start: 12px; border-inline-start: 3px solid var(--studio-accent); }
+.owner-shell .support-update-editor[data-audience="INTERNAL"] { background: var(--owner-surface); border-color: var(--studio-control-line); }
+.support-update-editor[data-audience="INTERNAL"] #support-update-visibility { border-color: var(--studio-signal); font-weight: 600; }

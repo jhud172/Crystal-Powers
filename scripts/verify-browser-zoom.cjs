@@ -3,7 +3,7 @@
 const { chromium } = require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises'), path = require('node:path');
-const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084'; assert.equal(base, 'http://127.0.0.1:8084');
+const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084'; assert.ok(['http://127.0.0.1:8084', 'http://127.0.0.1:18084'].includes(base));
 const output = path.resolve('.codex-runtime/qa/browser-zoom-d5');
 const report = { checks: [], measurements: [], errors: [], scope: 'Installed headless Edge with its native tabs.setZoom API; same1440×1000 outer window, fresh isolated profile and loopback-only synthetic GETs. Browser zoom200/400%, not CSS zoom or device emulation. No real physical-device/assistive certification.' };
 const check = (name, value) => { assert.ok(value, name); report.checks.push(name); };
@@ -47,12 +47,11 @@ const check = (name, value) => { assert.ok(value, name); report.checks.push(name
         check(route + '/' + scale + ' real browser scaling', geometry.outer === baseline.outer && Math.abs(geometry.width * scale - baseline.width) <= scale && Math.abs(geometry.dpr - baseline.dpr * scale) < .05 && geometry.pinchScale === 1);
         check(route + '/' + scale + ' document and controls reflow: ' + JSON.stringify(geometry.clipped), geometry.headingVisible && geometry.document <= geometry.width + 1 && geometry.clipped.length === 0);
       }
-      await page.goto(base + '/contact'); await page.locator('#firstName').waitFor();
+      await page.goto(base + '/contact?intent=general'); await page.locator('#message').fill('Synthetic zoom check'); await page.getByRole('button', { name: 'Continue to contact details' }).click(); await page.locator('#firstName').waitFor();
       await page.locator('#firstName').focus(); await page.keyboard.type('Synthetic zoom check');
       await page.keyboard.press('Tab');
       check(scale + ' zoom retains native input and keyboard sequence', await page.locator('#firstName').inputValue() === 'Synthetic zoom check' && await page.locator('#lastName').evaluate(el => el === document.activeElement));
-      await page.getByRole('button', { name: 'Choose appearance', exact: true }).click();
-      await page.getByRole('button', { name: 'Dark', exact: true }).click();
+      await require('./lib/private-appearance.cjs').choosePrivateAppearance(page, 'Dark');
       check(scale + ' zoom appearance remains operable', await page.evaluate(() => document.body.dataset.theme === 'futuristic'));
       await page.screenshot({ path: path.join(output, 'contact-' + scale * 100 + '.png'), fullPage: true });
     }

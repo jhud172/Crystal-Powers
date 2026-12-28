@@ -1,14 +1,15 @@
 /* Built preview; read-only unavailable-account fixtures. No real sessions or writes. */
 const {chromium}=require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
-const base='http://127.0.0.1:8084',output=path.resolve('.codex-runtime/qa/appearance-stability-20261024');
+const base=process.env.CRYSTAL_QA_URL||'http://127.0.0.1:8084',output=path.resolve('.codex-runtime/qa/appearance-stability-20261024');
+assert.ok(['http://127.0.0.1:8084','http://127.0.0.1:18084'].includes(base));
 const report={checks:[],errors:[],scope:'Built preview, installed Edge, read-only API fixtures, public/private entry shells, emulated dimensions. Existing features only.'};
 const check=(name,value)=>{assert.ok(value,name);report.checks.push(name);};
 (async()=>{
  await fs.mkdir(output,{recursive:true});
  const browser=await chromium.launch({headless:true,executablePath:process.env.CRYSTAL_BROWSER_EXECUTABLE});
  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
- await page.addInitScript(()=>localStorage.setItem('crystal_prism_visit_v1','completed'));
+
  page.on('pageerror',error=>report.errors.push(error.message));
  await page.route('**/api/**',route=>{assert.equal(route.request().method(),'GET');const url=route.request().url();return route.fulfill({json:url.endsWith('/projects')?[]:url.endsWith('/auth/session')?{authenticated:false,setupRequired:false}:{ready:false}});});
  const trigger=page.getByRole('button',{name:'Choose appearance',exact:true});
@@ -24,6 +25,7 @@ const check=(name,value)=>{assert.ok(value,name);report.checks.push(name);};
     }));
     for(const label of ['Dark','Light','Warm dark','Fresh light','Warm light']){
      const option=panel.getByRole('button',{name:label,exact:true});await option.focus();await page.keyboard.press('Enter');
+     await page.locator('.appearance-transition[open]').waitFor({state:'hidden'});
      check(`${route} ${width} ${label} stays open with selected-option focus`,await option.getAttribute('aria-pressed')==='true' && await option.evaluate(node=>node===document.activeElement) && await trigger.getAttribute('aria-expanded')==='true');
     }
     const effects=panel.getByLabel('Reduce effects',{exact:true});const initial=await effects.isChecked();await effects.setChecked(!initial);

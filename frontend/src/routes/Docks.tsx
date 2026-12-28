@@ -25,10 +25,10 @@ function readRelease(data: unknown): Release {
   return { state: "available", version, sha256 };
 }
 
-function DocksActionIcon({ action }: { action: "download" | "sign-in" }) {
+function DocksActionIcon({ action }: { action: "download" | "sign-in" | "store" }) {
   return <span className="docks-action-icon" aria-hidden="true">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" focusable="false">
-      {action === "download" ? <>
+      {action === "store" ? <path d="M14 4h6v6m0-6L10 14m0-9H5v14h14v-5" /> : action === "download" ? <>
         <path d="M4.5 14.5 7 12h1m11.5 2.5L17 12h-1M4.5 14.5l2.2 4.2h10.6l2.2-4.2h-3.8l-1.3 1.4H9.6l-1.3-1.4H4.5Z" />
         <path className="docks-icon-crystal" d="M12 2.6 16 5.4 12 11.4 8 5.4 12 2.6ZM12 2.8v8.3" />
       </> : <>
@@ -85,8 +85,9 @@ export default function Docks() {
   const plans = { hash: "#docks-plans", search: location.search };
   const [release, setRelease] = useState<Release>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [termsAvailable, setTermsAvailable] = useState(false);
   usePageMetadata("Crystal Docks for Windows | Crystal Powers",
-    "Start with free Windows 11 diagnostics. Find what changed on your PC and unlock supported maintenance with Crystal Docks Premium.", "/projects/docks", preview);
+    "Check your Windows 11 PC, understand what Crystal Docks finds and review supported repairs.", "/projects/docks", preview);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -112,18 +113,32 @@ export default function Docks() {
     };
   }, [attempt]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/site/docks-terms", { signal: controller.signal, credentials: "omit", cache: "no-store", redirect: "error" })
+      .then(async response => {
+        if (!response.ok) return;
+        const terms = await response.json() as { body?: string };
+        if (!controller.signal.aborted) setTermsAvailable(typeof terms?.body === "string" && Boolean(terms.body.trim()));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setTermsAvailable(false);
+      });
+    return () => controller.abort();
+  }, []);
+
   return <article className="docks-page" aria-labelledby="docks-product-title">
     <section className="docks-hero">
       <div className="docks-hero-inner docks-width">
         <header className="docks-copy">
           <p className="docks-product-name"><img src="/branding/crystal-powers-liquid-mark.svg" alt="" width={20} height={24} /> Crystal Docks for Windows</p>
-          <h1 id="docks-product-title">Find out what’s slowing down your PC.</h1>
-          <p className="docks-lede">Run a free check to see what’s using memory, how much storage you have left and which warnings need attention. Save your results so you can spot what changes over time.</p>
+          <h1 id="docks-product-title">What’s slowing down your PC?</h1>
+          <p className="docks-lede">Run a free check for memory use, storage space and Windows warnings. Compare saved checks to see what’s changed.</p>
           <div className="docks-actions">
-            <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="download" /></a>
+            <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="store" /></a>
             <Link className="docks-secondary" to={plans} onClick={scrollToGuide} preventScrollReset>Compare Free and Premium</Link>
           </div>
-          <p className="docks-hero-note">Windows 11 (x64). Already use Docks? <Link className="docks-report-link" to="/account/dashboard/docks">Sign in</Link></p>
+          <p className="docks-hero-note">Windows 11 (x64). <Link className="docks-report-link" to="/account/dashboard/docks">Sign in</Link> with a free Crystal Powers account to run checks.</p>
         </header>
         <DocksPreview />
       </div>
@@ -169,18 +184,18 @@ export default function Docks() {
           </div> },
         { id: "docks-plans", label: "Free and Premium", icon: <DocksGuideIcon section="docks-plans" />,
           content: <div className="docks-slide docks-slide-plans">
-            <h2>Start free. Upgrade for maintenance.</h2>
+            <h2>What’s included?</h2>
             <div className="docks-plan-grid">
               <div>
                 <h3>Free diagnostics</h3>
-                <p>Find out what needs attention with device and health checks, local history, storage breakdowns and tools for common problems.</p>
+                <p>Run device and health checks, compare results on your PC and find out which folders take up space.</p>
                 <Link className="docks-secondary" to={getDocks} onClick={scrollToGuide} preventScrollReset>Get Docks for free <DocksActionIcon action="download" /></Link>
               </div>
               <div>
                 <h3>Premium maintenance</h3>
-                <p>Review and approve supported maintenance actions. The first Store release includes read-only startup and storage checks. Available repairs depend on your app version.</p>
+                <p>Review and approve repairs supported by your app version. The first Store release can inspect startup and storage but cannot change them.</p>
                 <Link className="docks-primary" to="/account/dashboard/billing">View Premium plans <DocksActionIcon action="sign-in" /></Link>
-                <p className="docks-plan-note">Sign in to see available plans before subscribing.</p>
+                <p className="docks-plan-note">Sign in to check current prices and availability for one device or a household of up to five devices.</p>
               </div>
             </div>
             <aside className="docks-privacy">
@@ -198,7 +213,7 @@ export default function Docks() {
               <h3>Download for Windows</h3>
               <p className="docks-requirements">Available free from Microsoft Store for Windows 11 (x64). A free Crystal Powers account is required to use the app.</p>
               <div className="docks-actions">
-                <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="download" /></a>
+                <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="store" /></a>
                 {release.state === "available" && <a className="docks-secondary" href={releasePath + "/" + release.version + "/download"}>Download MSIX {release.version} <DocksActionIcon action="download" /></a>}
                 {release.state === "error" && <button className="docks-secondary" type="button" onClick={() => {
                   setRelease({ state: "loading" });
@@ -206,6 +221,12 @@ export default function Docks() {
                 }}>Retry direct-download check</button>}
                 <Link className="docks-secondary" to="/account/dashboard/docks">Sign in with Crystal Powers <DocksActionIcon action="sign-in" /></Link>
               </div>
+              <p role="status" className="docks-release">{{
+                loading: "Checking for a direct installer…",
+                unlisted: "No direct installer is listed. Use Microsoft Store to install Docks.",
+                error: "We couldn’t check for a direct installer. You can still use Microsoft Store.",
+                available: "A direct installer is also available."
+              }[release.state]}</p>
               {release.state === "available" && <details className="docks-integrity">
                 <summary>Verify the installer</summary>
                 <p>Compare this SHA-256 checksum with the downloaded file before installing.</p>
@@ -221,24 +242,33 @@ export default function Docks() {
       <div className="docks-help">
         <details><summary>Do I need Premium to run a check?</summary><p>No. Device checks and local check history are available for free. Supported Premium repairs require active Premium access.</p></details>
         <details><summary>Do I have to share my reports?</summary><p>No. You can keep your check history on this PC. Sharing a device summary is optional.</p></details>
-        <div className="docks-help-links"><Link className="docks-report-link" to="/docks/support">Get Crystal Docks support</Link><Link className="docks-report-link" to="/projects/docks/terms">Read the Crystal Docks terms</Link></div>
+        <div className="docks-help-links"><Link className="docks-report-link" to="/docks/support">Get Crystal Docks support</Link>{termsAvailable && <Link className="docks-report-link" to="/projects/docks/terms">Read the Crystal Docks terms</Link>}</div>
       </div>
     </section>
 
     <section className="docks-close docks-width" aria-labelledby="docks-close-title">
       <div><h2 id="docks-close-title">Get to know this PC.</h2><p>Start with a free device check and save a result you can come back to.</p></div>
-      <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="download" /></a>
+      <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="store" /></a>
     </section>
   </article>;
 }
 
 const previewViews = {
-  Overview: { title: "Device overview", rows: [["Processor and memory", "Review use during a check"], ["Storage", "See space available on this PC"], ["Drive health", "Review warnings reported by Windows"]] },
+  Overview: { title: "Device overview", rows: [["Drive health", "Windows didn’t provide a reading for this check."]] },
   Findings: { title: "Check findings", rows: [["What Windows reported", "Read the finding and what it means"], ["Suggested next step", "See which action you can review"]] },
   History: { title: "Check history", rows: [["Saved checks", "Open a previous check on this PC"], ["Compare results", "See what changed between two checks"]] },
   Software: { title: "Installed software", rows: [["Software inventory", "Find installed apps and their versions"], ["Supported maintenance", "Review available actions before you approve them"]] }
 } as const;
 type PreviewView = keyof typeof previewViews;
+
+// These readings are from the approved app capture at /renders/docks/overview.png.
+function ExampleReadings() {
+  return <dl className="docks-readings">
+    <div><dt>Processor use</dt><dd>12%<meter aria-hidden="true" value={12} max={100} /></dd></div>
+    <div><dt>Memory use</dt><dd>48%<meter aria-hidden="true" value={48} max={100} /></dd></div>
+    <div><dt>Space on C:</dt><dd>184 GB free</dd></div>
+  </dl>;
+}
 
 function previewSlide(label: PreviewView) {
   const { title, rows } = previewViews[label];
@@ -247,7 +277,8 @@ function previewSlide(label: PreviewView) {
     label,
     content: <div className="docks-monitor-view">
       <h2>{title}</h2>
-      <dl>{rows.map(([name, description]) => <div key={name}><dt>{name}</dt><dd>{description}</dd></div>)}</dl>
+      {label === "Overview" && <ExampleReadings />}
+      <dl className="docks-preview-details">{rows.map(([name, description]) => <div key={name}><dt>{name}</dt><dd>{description}</dd></div>)}</dl>
     </div>
   };
 }
@@ -261,9 +292,9 @@ function DocksPreview() {
 
   return <figure className="docks-preview" data-preview-theme={theme}>
     <div className="docks-monitor">
-      <div className="docks-monitor-title"><span className="docks-monitor-mark" aria-hidden="true"><i /><i /><i /></span><span>Crystal Docks</span></div>
+      <div className="docks-monitor-title"><img src="/branding/crystal-powers-liquid-mark.svg" width="22" height="26" alt="" /><span>Crystal Docks</span><span className="docks-example-label">Example</span></div>
       <SectionSlider label="Explore Crystal Docks views" activeId={selected} onChange={setSelected} slides={previewSlides} />
     </div>
-    <figcaption>Explore what you’ll see in Crystal Docks.</figcaption>
+    <figcaption>Sample results from a saved check. This page can’t scan your PC. <a href={preview} className="docks-report-link">View the app screenshot</a></figcaption>
   </figure>;
 }

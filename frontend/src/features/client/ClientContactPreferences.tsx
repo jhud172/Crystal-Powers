@@ -55,7 +55,7 @@ export function ClientContactPreferences({ clientId, workspaceId, ready, disable
       if (live.current) { setSaving(false); onBusy(false); }
     }
   }
-  return <section className="support-request-detail" aria-labelledby="client-contact-preferences"><h2 id="client-contact-preferences">Support contact preferences</h2>
+  return <section className="support-request-detail" aria-labelledby="client-contact-preferences"><h2 id="client-contact-preferences" tabIndex={-1}>Support contact preferences</h2>
     <p>This choice applies to support updates across your linked projects. Email updates are sent when the team chooses to send one; they are not automatic notifications.</p>
     <p>Portal-only keeps future support updates in your client workspace. Emails already claimed for delivery may still arrive. Account invitations, security messages and billing communications use separate settings.</p>
     <OwnerError message={error} />{notice && <p role="status" className="admin-notice">{notice}</p>}{loading && <p role="status">Loading contact preferences…</p>}

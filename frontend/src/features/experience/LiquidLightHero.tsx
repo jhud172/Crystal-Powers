@@ -7,7 +7,7 @@ import { imageUrl, type PublicProject } from "../portfolio/projectApi";
 import { useExperience } from "./ExperienceContext";
 
 export type LiquidSettings = { colour: "coral" | "cyan" | "violet"; intensity: number; scale: number; duration: number; reduceEffects: boolean };
-export const defaultLiquidSettings: LiquidSettings = { colour: "coral", intensity: 85, scale: 100, duration: 750, reduceEffects: false };
+export const defaultLiquidSettings: LiquidSettings = { colour: "cyan", intensity: 96, scale: 100, duration: 750, reduceEffects: false };
 type PreviewProject = { title: string; image: string; href: string };
 type Props = { project?: PublicProject; settings?: LiquidSettings; previewProject?: PreviewProject };
 
@@ -52,7 +52,7 @@ function LightVeil({ open, settings, reduceEffects }: { open: boolean; settings:
       }
     };
   }, [open, settings.duration, quiet, failed]);
-  const hue = settings.colour === "cyan" ? 155 : settings.colour === "violet" ? 255 : 0;
+  const hue = settings.colour === "cyan" ? 195 : settings.colour === "violet" ? 255 : 0;
   const variables = { "--liquid-hue": `${hue}deg`, "--liquid-intensity": settings.intensity / 100, "--liquid-scale": settings.scale / 100 } as CSSProperties;
   return <div ref={host} className="liquid-light-art" style={variables} aria-hidden="true" data-failed={failed} data-ambient-paused={quiet}>
     {!failed && <div ref={veil} className="liquid-light-veil"><div className="liquid-light-flow"><LiquidLightArtwork alt="" priority onUnavailable={()=>setFailed(true)}/></div></div>}
@@ -68,18 +68,53 @@ export function LiquidLightHero({ project, settings = defaultLiquidSettings, pre
   const [replay, setReplay] = useState(0);
   const opener = useRef<HTMLButtonElement>(null);
   const shown = previewProject ?? (project ? { title: project.content.title, image: project.content.coverMediaId ? imageUrl(project.content.coverMediaId) : "", href: `/portfolio/${project.slug}` } : null);
+  const mobile = project?.content.screens?.mobile;
+  const desktop = project?.content.screens?.desktop;
+  const picture = desktop ? imageUrl(desktop.mediaId) : shown?.image;
+  const canSwitch = mobile && desktop && mobile.mediaId !== desktop.mediaId;
+  const phone = open && canSwitch;
   const calm = reduceEffects || reducedMotion || settings.reduceEffects;
   return <section className="liquid-hero" data-light={light} data-open={open} data-calm={calm} aria-labelledby="hero-title" onKeyDown={event => { if (event.key === "Escape" && open) { event.stopPropagation(); opener.current?.focus(); setOpen(false); } }}>
     <LightVeil key={replay} open={open} settings={settings} reduceEffects={reduceEffects} />
     <div className="liquid-hero-content">
-      <p className="liquid-wordmark" aria-label="Crystal Powers"><span aria-hidden="true">Crystal</span><span aria-hidden="true">Powers</span></p>
-      <div className="liquid-hero-copy"><p className="studio-eyebrow">INDEPENDENT DIGITAL STUDIO</p><h1 id="hero-title">Your idea.<br />A new dimension.</h1><p>Websites, apps and bespoke systems.<br />Designed and developed by James.</p>
-        <div className="liquid-actions"><NavLink to="/contact?intent=general" className="liquid-primary">Start a project</NavLink><button ref={opener} type="button" className="liquid-explore" aria-expanded={open} aria-controls={revealId} onClick={() => setOpen(value => !value)}>{open ? "Close the experience" : "Explore the work"}</button></div>
+      <div className="liquid-hero-copy">
+        <h1 id="hero-title">Websites, apps <span>and bespoke systems.</span></h1>
+        <p>Work directly with James at Crystal Powers, from the first sketch to the day your project goes live.</p>
+        <div className="liquid-actions">
+          <NavLink to="/contact" className="liquid-primary">Start a project <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></NavLink>
+          <NavLink to="/portfolio" className="liquid-explore">View the work</NavLink>
+        </div>
       </div>
-      <div className="liquid-reveal" data-open={open}><div className="liquid-reveal-copy"><p className="studio-eyebrow">SELECTED WORK</p><h2>{shown?.title ?? "An idea. Made real."}</h2><p>{shown ? "A closer look at the work behind the light." : "Explore the published portfolio and the way we would work together."}</p><NavLink to={shown?.href ?? "/portfolio"} className="studio-text-link">{shown ? "Explore the project" : "View the portfolio"}</NavLink></div>
+      <div className="liquid-reveal" data-open={open}>
+        <div className="liquid-window" data-phone={phone}>
+          <div className="liquid-bar">
+            <span className="window-mark" aria-hidden="true"><i/><i/><i/></span>
+            <span>{!picture ? "Crystal Powers" : phone || project?.content.displayDevice === "phone" && !desktop ? "Mobile" : "Desktop"}</span>
+            {picture && <button ref={opener} type="button" aria-expanded={open} aria-controls={revealId}
+              onClick={event => { event.currentTarget.focus({ preventScroll: true }); setOpen(value => !value); }}>
+              <span>{open ? "Close project preview" : canSwitch ? "View mobile" : "Preview selected work"}</span>
+              <svg width="15" height="15" viewBox="0 0 18 18" stroke="currentColor" fill="none" strokeWidth="1.5" aria-hidden="true">
+                <path d={open ? "M3 3l12 12M3 15 15 3" : "M3 8V3h5M10 15h5v-5M3 3l12 12"}/>
+              </svg>
+            </button>}
+          </div>
+          <div className="liquid-reveal-media">
+            {picture ? <ProjectArtwork src={phone ? imageUrl(mobile.mediaId) : picture}
+              alt={(phone ? mobile.alt : desktop?.alt || project?.content.coverAlt) || `${shown?.title} website preview`}
+              loading="eager" retry /> :
+              <div className="liquid-service-preview"><img alt="" src="/branding/crystal-powers-liquid-mark.svg" width="92" height="104" /></div>}
+          </div>
+        </div>
+        <div className="liquid-reveal-copy">
+          <h2>{shown?.title ?? "Services & pricing"}</h2>
+          <NavLink to={shown?.href ?? "/services"} className="studio-text-link">{shown ? "Case study" : "Explore services"} <span aria-hidden="true">↗</span></NavLink>
+        </div>
         <div id={revealId} className="liquid-reveal-detail" hidden={!open}>
-          {open && shown ? <div className="liquid-reveal-media"><ProjectArtwork src={shown.image || undefined} alt={`${shown.title} — project screenshot`} retry /></div> : <p>View the portfolio for project details, screenshots and the work behind each experience.</p>}
-          {open && <div className="liquid-reveal-controls">{!calm && <button type="button" className="liquid-replay" onClick={() => setReplay(value => value + 1)}>Replay opening</button>}<button type="button" className="liquid-replay" onClick={()=>{opener.current?.focus();setOpen(false);}}>Close preview</button></div>}
+          {picture && open && <><p>{(phone ? project?.content.approach || mobile.alt : project?.content.overview) || "See the brief, the design and the finished work in the portfolio."}</p>
+            <div className="liquid-reveal-controls">
+              {!calm && <button type="button" onClick={() => setReplay(value => value + 1)}>Replay light effect</button>}
+              <button type="button" onClick={() => {opener.current?.focus(); setOpen(false);}}>Close preview</button>
+            </div></>}
         </div>
       </div>
     </div>

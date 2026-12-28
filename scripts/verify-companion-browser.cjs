@@ -1,20 +1,78 @@
-const {chromium}=require(process.env.CRYSTAL_PLAYWRIGHT_MODULE||'playwright');
-const assert=require('node:assert/strict');const fs=require('node:fs/promises');
-(async()=>{const browser=await chromium.launch({headless:true,channel:'msedge'});const errors=[];const checks=[];
-const ctx=await browser.newContext({viewport:{width:1440,height:1000}});const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
-await page.route('**/api/**',r=>r.fulfill({json:r.request().url().endsWith('/projects')?[]:{ready:false}}));
-await page.goto('http://127.0.0.1:4175/');await page.locator('dialog[open]').waitFor();assert.equal(await page.getByText('Skip introduction ↗').count(),0);checks.push('first visit opens; skip initially absent');
-await page.getByText('Skip introduction ↗').waitFor();checks.push('delayed skip appears');
-await page.getByRole('button',{name:'Next chapter'}).click();await page.getByLabel('Size',{exact:true}).fill('1.3');await page.getByRole('button',{name:'Reset room'}).click();assert.equal(await page.getByLabel('Size',{exact:true}).inputValue(),'1');
-await page.waitForTimeout(3000);await fs.mkdir('.codex-runtime/qa/prism-companion',{recursive:true});await page.screenshot({path:'.codex-runtime/qa/prism-companion/desktop.png'});checks.push('logo controls reset');
-await page.getByRole('button',{name:'Next chapter'}).click();for(const name of ['Light','Warm dark','Fresh light','Warm light','Dark'])await page.getByRole('button',{name,exact:true}).click();checks.push('all themes selectable');
-await page.getByRole('button',{name:'Next chapter'}).click();await page.getByRole('button',{name:'App',exact:true}).click();await page.getByRole('button',{name:'Complete a task'}).click();await page.getByText('Task marked complete ✓').waitFor();checks.push('interactive app demo');
-await page.getByRole('button',{name:'Next chapter'}).click();await page.getByRole('button',{name:'Explore the website'}).click();await page.waitForTimeout(600);await page.getByRole('button',{name:'Ask Prism',exact:true}).click();await page.getByRole('button',{name:'Hide companion'}).click();await page.getByRole('button',{name:'Show Prism'}).click();checks.push('complete, chat, hide, restore');
-await page.reload();assert.equal(await page.locator('dialog[open]').count(),0);checks.push('return visitor skips tour');
-await page.getByRole('button',{name:'Ask Prism',exact:true}).click();await page.getByRole('button',{name:'Replay introduction'}).click();await page.keyboard.press('Escape');await page.waitForTimeout(600);assert.equal(await page.locator('dialog[open]').count(),0);checks.push('replay and Escape');
-await ctx.close();
-for(const width of [360,390,768]){const c=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.route('**/api/**',r=>r.fulfill({json:r.request().url().endsWith('/projects')?[]:{ready:false}}));await p.goto('http://127.0.0.1:4175/');await p.locator('dialog[open]').waitFor();assert.equal(await p.locator('dialog canvas').count(),0);assert.ok(await p.locator('dialog').evaluate(e=>e.scrollWidth<=e.clientWidth+1));await p.screenshot({path:`.codex-runtime/qa/prism-companion/mobile-${width}.png`});await p.keyboard.press('Escape');await c.close();checks.push(`reduced motion and reflow ${width}`);}
-const blocked=await browser.newContext({viewport:{width:390,height:900}});await blocked.addInitScript(()=>{Storage.prototype.getItem=()=>{throw new Error('blocked')};Storage.prototype.setItem=()=>{throw new Error('blocked')};});const bp=await blocked.newPage();await bp.route('**/api/**',r=>r.fulfill({json:[]}));await bp.goto('http://127.0.0.1:4175/');await bp.locator('dialog[open]').waitFor();await bp.keyboard.press('Escape');await bp.waitForTimeout(600);checks.push('blocked browser storage permits exit');await blocked.close();
-const failure=await browser.newContext({viewport:{width:1440,height:1000}});const fp=await failure.newPage();await fp.route('**/api/**',r=>r.fulfill({json:[]}));await fp.route('**/models/prism-companion.glb',r=>r.abort());await fp.goto('http://127.0.0.1:4175/');await fp.locator('dialog[open]').waitFor();await fp.waitForTimeout(1500);await fp.keyboard.press('Escape');await fp.waitForTimeout(600);assert.equal(await fp.locator('dialog[open]').count(),0);checks.push('model failure does not block exit');await failure.close();
-const direct=await browser.newPage();await direct.route('**/api/**',r=>r.fulfill({json:[]}));await direct.goto('http://127.0.0.1:4175/services');assert.equal(await direct.locator('dialog[open]').count(),0);checks.push('direct link does not interrupt');
-await browser.close();await fs.writeFile('.codex-runtime/qa/prism-companion/report.json',JSON.stringify({checks,errors},null,2));assert.deepEqual(errors,[]);console.log(JSON.stringify({checks,errors}));})().catch(e=>{console.error(e);process.exit(1)});
+// Regression for direct entry and deliberate text-only help. All chat requests are intercepted.
+const { chromium } = require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
+const assert = require('node:assert/strict');
+const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:18084';
+assert.match(base, /^http:\/\/127\.0\.0\.1:(5187|8084|18084)$/);
+const formerUI = '.prism-tour,.prism-dock,.prism-companion,.prism-guide,.prism-launcher,.prism-flight';
+let checks = 0;
+function check(value, message) { assert.ok(value, message); checks++; }
+
+async function run() {
+  const browser = await chromium.launch({executablePath:process.env.CRYSTAL_BROWSER_EXECUTABLE});
+  try {
+    for (const profile of ['fresh','returning','legacy','denied']) {
+      const width = profile === 'fresh' || profile === 'denied' ? 390 : 1440;
+      const context = await browser.newContext({viewport:{width,height:844},reducedMotion:width===390?'reduce':'no-preference'});
+      try {
+        if (profile === 'legacy') await context.addInitScript(()=>localStorage.setItem('crystal_prism_visit_v1','{"status":"started"}'));
+        if (profile === 'denied') await context.addInitScript(()=>{
+          Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Storage disabled','SecurityError')}});
+        });
+        const page = await context.newPage();
+        const resources = [], errors = [], questions = [];
+        page.setDefaultTimeout(8500);
+        page.on('pageerror', error => errors.push(error.message));
+        page.on('request', request => resources.push(request.url()));
+        await page.route('**/api/assistant/chat', async route => {
+          const data=route.request().postDataJSON();
+          questions.push(data);
+          if(questions.length===2) return route.fulfill({status:503,json:{message:'Fixture unavailable'}});
+          return route.fulfill({json:{answer:'Local reply',sources:[{href:'/services',label:'Services'},{href:'https://example.invalid',label:'External fixture'}]}});
+        });
+        await page.goto(base + '/');
+        if (profile === 'returning') await page.reload();
+        await page.locator('.liquid-primary').waitFor();
+        check(!await page.locator(formerUI).count(),profile+' has no welcome DOM');
+        check(await page.evaluate(()=>!document.querySelector('dialog[open],main[inert]') && !document.activeElement.closest('dialog')),profile+' has no initial focus capture');
+        check(await page.locator('.liquid-primary').evaluate(el=>el.getBoundingClientRect().bottom<innerHeight),profile+' has visible action');
+        await page.keyboard.press('Tab');
+        check(await page.locator('.studio-skip').evaluate(el=>el===document.activeElement),profile+' keeps normal first tab');
+        await page.mouse.wheel(0,300);
+        await page.waitForFunction(()=>scrollY>50);
+        await page.locator('.liquid-primary').click();
+        await page.waitForURL('**/contact');
+        await page.goBack();
+        await page.locator('.liquid-primary').waitFor();
+        check(!await page.locator(formerUI).count(),profile+' stays direct on Back');
+        await page.goto(base+'/services?intent=app');
+        await page.locator('main h1').first().waitFor();
+        check(!await page.locator(formerUI).count() && !await page.locator('#support-chat').count(),'no site-wide assistant');
+        await page.goto(base+'/support');
+        const open = page.getByRole('button',{name:'Ask the AI assistant'});
+        await open.waitFor();
+        check(!resources.some(url=>/prism-companion|prism-wave|StudioCanvas|SupportChat[-.]/i.test(url)), 'no tour or early chat downloads');
+        check(!questions.length,'no automatic assistant call');
+        await open.click();
+        const input = page.getByLabel('Your question',{exact:true});
+        await input.waitFor();
+        await page.waitForFunction(()=>document.activeElement.id==='support-question');
+        check(!questions.length,'opening does not send');
+        await input.fill('What services do you offer?');
+        await page.getByRole('button',{name:'Send question'}).click();
+        await page.getByText('Local reply',{exact:true}).waitFor();
+        check(questions.length===1 && questions[0].page==='/support','only an explicit send calls the endpoint');
+        check(!await page.getByText('External fixture').count(),'sources restricted to public routes');
+        await input.fill('One more question');
+        await page.getByRole('button',{name:'Send question'}).click();
+        await page.getByText(/I couldn’t answer/).waitFor();
+        check(await input.inputValue()==='One more question','failed request keeps draft');
+        await page.getByRole('button',{name:'Clear conversation'}).click();
+        await page.keyboard.press('Escape');
+        check(await open.evaluate(el=>el===document.activeElement) && !await input.count(),'dismiss returns focus and clears');
+        check(!errors.length,errors.join('\n'));
+      } finally { await context.close(); }
+    }
+    console.log('DIRECT_ENTRY_AND_SUPPORT_PASS', checks);
+  } finally { await browser.close(); }
+}
+run().catch(error=>{console.error(error);process.exitCode=1;});

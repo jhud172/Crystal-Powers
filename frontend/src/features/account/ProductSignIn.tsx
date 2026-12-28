@@ -160,7 +160,9 @@ export function ProductSignIn({ methods, checkingSession, completingGoogle, onRe
   }
 
   return <section className="product-signin" aria-labelledby={id + "-title"}>
-    <h2 id={id + "-title"}>{onCode ? "Check your email" : "Choose how to sign in"}</h2>
+    <h2 id={id + "-title"}>{onCode ? "Check your email"
+      : methods?.email && methods.google ? "Choose how to sign in"
+        : methods?.email ? "Sign in by email" : methods?.google ? "Sign in with Google" : "Account access"}</h2>
     {checkingSession || !methods || completingGoogle ? <p role="status" className="product-signin-status">
       {completingGoogle ? "Finishing Google sign-in…" : checkingSession ? "Checking your session…" : "Checking sign-in options…"}
     </p> : <>
@@ -174,8 +176,9 @@ export function ProductSignIn({ methods, checkingSession, completingGoogle, onRe
           <label htmlFor={id + "-email"}>Email address</label>
           <input disabled={disabled} id={id + "-email"} ref={emailInput} type="email" autoComplete="email"
             spellCheck={false} autoCapitalize="none" maxLength={254} value={email} required
-            aria-invalid={issue?.field === "email" || undefined} aria-describedby={id + "-help"}
+            aria-invalid={issue?.field === "email" || undefined} aria-describedby={id + "-how " + id + "-help"}
             onChange={event => { setEmail(event.target.value); if (issue?.field === "email") setIssue(null); }} />
+          <small className="product-signin-format" id={id + "-how"}>We’ll email you a nine-digit code. You won’t need a password.</small>
           <button type="submit" className="product-signin-primary" disabled={disabled}>{busy === "send" ? "Requesting code…" : "Send sign-in code"}</button>
           <button type="button" className="product-signin-text" disabled={disabled} onClick={() => {
             const address = validEmail();
@@ -200,7 +203,7 @@ export function ProductSignIn({ methods, checkingSession, completingGoogle, onRe
             }}
             onPaste={event => {
               const input = event.currentTarget;
-              const pasted = event.clipboardData.getData("text");
+              const pasted = event.clipboardData.getData("text").trim();
               const digits = pasted.replace(/-/g, "");
               event.preventDefault();
               if (!/^[0-9]{1,9}$/.test(digits) || (pasted !== digits && pasted !== formatCode(digits))) {

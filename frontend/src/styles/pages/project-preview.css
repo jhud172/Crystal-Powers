@@ -8,4 +8,10 @@
 .stage-project-monitor .stage-project-device::after { content: ""; position: absolute; width: 22%; height: 24px; left: 39%; bottom: -34px; background: #414b5d; border-radius: 0 0 4px 4px; }
 .stage-project-phone .stage-project-device { width: min(100%, 230px); border-radius: 28px; padding: 10px 0; }
 .stage-project-phone .stage-project-device img { border-radius: 14px; max-height: 490px; }
+/* Leave space for the device frame and the controls at the bottom of the 47vw stage. */
+@media (min-width: 1201px) {
+  .stage-project-poster { padding-bottom: 112px; }
+  .stage-project-poster .stage-project-device img { max-height: min(520px, calc(42vw - 132px)); }
+  .stage-project-phone .stage-project-device img { max-height: min(490px, calc(42vw - 152px)); }
+}
 @media (max-width: 1200px) { .stage-project-device { border-width: 6px; } .stage-project-phone .stage-project-device { width: min(100%, 150px); } .stage-project-poster .stage-project-device img { max-height: 300px; } }

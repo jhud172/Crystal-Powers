@@ -10,7 +10,7 @@ export type AppearanceChange = {
   reverting: boolean;
 };
 
-export const appearanceMotion = { cover: 420, reveal: 850 };
+export const appearanceMotion = { cover: 180, reveal: 260 };
 
 export function useAppearanceTransition(initial: () => ThemeId, reduced: boolean) {
   const [theme, setVisibleTheme] = useState(initial);
@@ -27,7 +27,7 @@ export function useAppearanceTransition(initial: () => ThemeId, reduced: boolean
     if (target === theme || current.current) return;
     advance({
       before: theme, from: theme, target, phase: "entering",
-      duration: 1500 + Math.floor(Math.random() * 1501), reverting: false
+      duration: 100, reverting: false
     });
   }, [theme, advance]);
 
@@ -36,7 +36,7 @@ export function useAppearanceTransition(initial: () => ThemeId, reduced: boolean
     if (!active || active.reverting) return;
     advance({
       ...active, from: theme, target: active.before, phase: "covering",
-      duration: 900, reverting: true
+      duration: 80, reverting: true
     });
   }
 
@@ -51,7 +51,7 @@ export function useAppearanceTransition(initial: () => ThemeId, reduced: boolean
       });
       return () => { cancelAnimationFrame(frame); cancelAnimationFrame(painted); };
     }
-    const delay = change.phase === "waiting" ? change.duration : reduced ? 0
+    const delay = reduced ? 0 : change.phase === "waiting" ? change.duration
       : change.phase === "covering" ? appearanceMotion.cover : appearanceMotion.reveal;
     const timer = window.setTimeout(() => {
       if (current.current !== change) return;

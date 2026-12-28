@@ -99,9 +99,10 @@
   background: var(--studio-highlight);
 }
 .owner-shell :is(.admin-studio, .team-conversation) .team-role-permissions label:focus-within { outline: 2px solid var(--studio-focus); outline-offset: 3px; }
-.owner-shell .admin-dashboard-heading { padding-block: 12px 20px; gap: 28px; }
-.owner-shell .admin-dashboard-heading h1 { font-size: clamp(36px, 4.8vw, 68px); margin-top: 16px; }
-.owner-shell .admin-list-summary { margin-block: 18px 24px; }
+.owner-shell .admin-dashboard-heading { align-items: center; gap: 16px; margin-bottom: 24px; }
+.owner-shell .admin-dashboard-heading h1 { font-size: clamp(30px, 3.6vw, 48px); margin: 0; }
+.owner-shell .admin-dashboard-heading p { margin-top: 8px; }
+.owner-shell .admin-list-summary { margin-block: 14px; font-size: 13px; }
 .owner-shell .admin-editor > .studio-soft { margin-block: 12px 24px; }
 .owner-shell .admin-account-settings { width: min(100%, 960px); max-width: 960px; margin-inline: auto; }
 .owner-shell .admin-account-settings > h1 { font-size: clamp(32px, 4vw, 48px); margin: 0; }
@@ -118,14 +119,37 @@
 }
 .owner-shell .admin-security-choices button:focus-visible { outline: 2px solid var(--studio-focus); outline-offset: 4px; }
 .owner-shell .admin-collection-controls {
-  padding: 24px;
+  padding: 16px;
   border: 1px solid var(--studio-line);
   border-radius: 20px;
   background: var(--owner-surface);
   gap: 22px;
 }
-.owner-shell .admin-projects { display: grid; gap: 22px; margin-top: 24px; }
-.owner-shell .admin-projects > .admin-project-row { padding: var(--owner-space); margin: 0; gap: 28px; border-radius: 22px; flex-direction: row; }
+.owner-shell .admin-collection-controls .studio-device-tabs { margin: 0; padding: 0; gap: 4px; border: 0; }
+.owner-shell .admin-collection-controls .studio-device-tabs button {
+  display: inline-flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  white-space: normal;
+  text-align: left;
+  min-width: 0;
+}
+.owner-shell .admin-collection-controls button span {
+  font-variant-numeric: tabular-nums;
+  color: var(--studio-accent);
+  font-weight: 700;
+}
+.owner-shell .admin-collection-controls :is(label,input,select) { min-width: 0; max-width: 100%; }
+.owner-shell .admin-projects { display: grid; gap: 18px; margin-top: 0; }
+.owner-shell .admin-project-row[data-private-edits="true"] .admin-draft-state {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--studio-accent);
+  color: var(--studio-text);
+  font-weight: 600;
+}
+.owner-shell .admin-projects > .admin-project-row { padding: clamp(18px, 2vw, 28px); margin: 0; gap: 16px; border-radius: 22px; flex-direction: row; }
 .owner-shell .admin-project-identity { flex: 1 1 420px; align-items: start; }
 .owner-shell .admin-project-actions { flex: 1 1 100%; flex-wrap: wrap; gap: 16px; padding-top: 22px; border-top: 1px solid var(--studio-line); }
 .owner-shell .admin-project-thumbnail { border-radius: 14px; }
@@ -165,7 +189,12 @@
   .owner-shell .admin-workspace-nav button { width: 100%; }
   .owner-shell :is(.admin-studio, .team-conversation) :is(.admin-panel,.admin-account-settings) { border-radius: 20px; }
   .owner-shell :is(.admin-studio, .team-conversation) .team-member-list > li { grid-template-columns: minmax(0,1fr); }
-  .owner-shell .admin-collection-controls { padding: 18px; }
+  .owner-shell .admin-dashboard-heading { align-items: start; }
+  .owner-shell .admin-collection-controls { padding: 12px; gap: 12px; }
+  .owner-shell .admin-collection-controls > :is(label, .admin-sort-field) { flex: 1 1 145px; min-width: 0; }
+  .owner-shell .admin-collection-controls .studio-device-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .owner-shell .admin-collection-controls .studio-device-tabs button { padding: 8px; gap: 5px; overflow-wrap: anywhere; }
+  .owner-shell .admin-collection-controls .studio-device-tabs button:first-child { grid-column: 1 / -1; }
   .owner-shell .admin-project-identity { flex-basis: 100%; }
   .owner-shell .admin-project-actions > :is(button,.admin-order-controls) { flex: 1 1 130px; }
 }
@@ -175,3 +204,4 @@
 @media (forced-colors: active) {
   .owner-shell :is(.admin-studio, .team-conversation) :is(.admin-panel,.team-member-list > li,.admin-collection-controls) { border-color: CanvasText; }
 }
+.owner-shell .admin-collection-controls :is(input,select) { height: 52px; font-size: 16px; }

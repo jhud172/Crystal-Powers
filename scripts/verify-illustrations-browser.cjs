@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:5175';
-assert.ok(/^http:\/\/127\.0\.0\.1:(5175|8084)$/.test(base), 'Only an explicit local QA runtime is allowed');
+assert.ok(/^http:\/\/127\.0\.0\.1:(5175|8084|18084)$/.test(base), 'Only an explicit local QA runtime is allowed');
 const output = path.resolve('.codex-runtime/qa/illustrations-pc');
 const report = { base, runtime: 'Installed Edge; six emulated widths, five appearances, native keyboard and synthetic enlarged text', checks: [], errors: [] };
 const check = (name, value) => { assert.ok(value, name); report.checks.push(name); };
@@ -26,7 +26,12 @@ function luminance(colour) { return colour.match(/[\d.]+/g).slice(0, 3).map(Numb
     for (const theme of ['Dark', 'Light', 'Warm dark', 'Fresh light', 'Warm light']) {
       await page.goto(base + '/about'); await page.locator('main h1').waitFor();
       await page.getByRole('button', { name: 'Choose appearance', exact: true }).click();
-      await page.getByRole('button', { name: theme, exact: true }).click(); await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: theme, exact: true }).click();
+      await page.locator('.appearance-transition[open]').waitFor({ state: 'hidden' });
+      await page.keyboard.press('Escape');
+      await page.locator('#appearance-panel').waitFor({ state: 'hidden' });
+      const themeId = { 'Dark': 'futuristic', 'Light': 'clean', 'Warm dark': 'classic', 'Fresh light': 'fresh', 'Warm light': 'summer-vibes' }[theme];
+      check(theme + ' applied before checking examples', await page.locator('body').getAttribute('data-theme') === themeId);
       for (const study of studies) {
         await page.goto(base + study.route); await page.locator(study.selector).waitFor();
         for (const width of [320, 390, 768, 1024, 1440, 1920]) {
@@ -53,7 +58,7 @@ function luminance(colour) { return colour.match(/[\d.]+/g).slice(0, 3).map(Numb
     await page.goto(base + '/services?intent=website');
     await page.locator('#packageSelection').selectOption('Basic');
     const services = page.getByRole('group', { name: 'Choose a service', exact: true });
-    for (const [name, kind] of [['App','app'], ['Bespoke system','system'], ['Website','website']]) {
+    for (const [name, kind] of [['App By quote','app'], ['Bespoke system By quote','system'], ['Website From £349.99','website']]) {
       const button = services.getByRole('button', { name, exact: true }); await button.focus(); await page.keyboard.press('Space');
       await page.locator(`.service-interface-${kind}`).waitFor();
       check(`Native keyboard selects ${name} and its explanatory example`, await button.getAttribute('aria-pressed') === 'true' && (await page.locator('.service-interface figcaption').innerText()).includes(`Illustrative ${kind} flow`));
@@ -61,7 +66,7 @@ function luminance(colour) { return colour.match(/[\d.]+/g).slice(0, 3).map(Numb
     check('Service example switching preserves the real website starting-point selection', await page.locator('#packageSelection').inputValue() === 'Basic');
     check('Examples explicitly limit client/package claims', (await page.locator('.service-example-note').innerText()).includes('not a client project or a list of package inclusions'));
     await page.goto(base + '/support');
-    check('Support map uses a real three-step list and limits ticket/response claims', await page.locator('.support-map ol > li').count() === 3 && (await page.locator('.support-map figcaption').innerText()).includes('rather than a live ticket status'));
+    check('Support map uses a real three-step list and limits ticket/response claims', await page.locator('.support-map ol > li').count() === 3 && (await page.locator('.support-map figcaption').innerText()).includes('Support depends on your agreed plan and availability.') && await page.locator('.support-map [role="status"]').count() === 0);
     await page.getByRole('link', { name: 'Request support ↗', exact: true }).focus(); await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Existing-client support', exact: true }).waitFor();
     check('Support diagram retains the original enquiry path and intent', await page.getByRole('button', { name: 'Existing-client support', exact: true }).getAttribute('aria-pressed') === 'true');

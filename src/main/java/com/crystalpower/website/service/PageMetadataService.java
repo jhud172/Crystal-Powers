@@ -46,7 +46,7 @@ public class PageMetadataService {
         String publicPath = path.equals("/projects/docks") ? "/docks" : path;
         String canonicalPath = publicPath.equals("/docks") ? "/projects/docks" : path;
         Meta meta = PAGES.getOrDefault(publicPath, new Meta("Page not found | Crystal Powers", "This page is unavailable. Explore the studio, published work or contact James."));
-        String image = base + (publicPath.equals("/docks") ? "/renders/docks/overview.png" : "/renders/liquid-light/hero.png");
+        String image = base + ((publicPath.equals("/docks") || publicPath.equals("/docks/support")) ? "/renders/docks/overview.png" : "/renders/liquid-light/hero.png");
         boolean ownerPage = path.equals("/admin") || path.startsWith("/admin/");
         boolean teamPage = path.equals("/team") || path.startsWith("/team/");
         boolean clientPage = path.equals("/client") || path.startsWith("/client/");

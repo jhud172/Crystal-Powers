@@ -1,6 +1,7 @@
 /* Opt-in visual/input acceptance inside existing synthetic functional journeys.
    This does not replace their transport/authority assertions or mutate any form value. */
 const assert = require('node:assert/strict');
+const { choosePrivateAppearance } = require('./private-appearance.cjs');
 const fs = require('node:fs/promises'), path = require('node:path');
 const { auditText } = require('../verify-rendered-ui-browser.cjs');
 const themes = [['Dark', 'futuristic'], ['Light', 'clean'], ['Warm dark', 'classic'], ['Fresh light', 'fresh'], ['Warm light', 'summer-vibes']];
@@ -18,11 +19,7 @@ function createPrivateDesignAudit(suite) {
     const state = { label, contrast: [], layouts: [], focus: [] }; report.states.push(state);
     const name = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const modal = await page.locator('dialog:modal').count() > 0;
-    async function choose(label) {
-      await page.getByRole('button', { name: 'Choose appearance', exact: true }).click();
-      await page.getByRole('button', { name: label, exact: true }).click(); await page.keyboard.press('Escape');
-      await page.waitForFunction(() => !document.body.classList.contains('theme-changing'));
-    }
+    const choose = label => choosePrivateAppearance(page, label);
     try {
       await page.setViewportSize({ width: 1440, height: 1000 });
       for (const [themeLabel, theme] of modal ? themes.filter(([, theme]) => theme === originalTheme) : themes) {

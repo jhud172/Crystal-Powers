@@ -3,7 +3,7 @@ const inspectPrivateDesign = require('./lib/private-design-audit.cjs').createPri
 const {chromium}=require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
 const assert=require('node:assert/strict'); const fs=require('node:fs/promises'); const path=require('node:path');
 const base=process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8080';
-assert.ok(/^http:\/\/127\.0\.0\.1:(8080|8083|8084)$/.test(base));
+assert.ok(/^http:\/\/127\.0\.0\.1:(8080|8083|8084|18084)$/.test(base));
 const output=path.resolve('.codex-runtime/qa/session-pc');
 const report={base,checks:[],errors:[],runtime:'installed Edge, explicit synthetic expiry/sign-in fixtures'};
 const check=(name,value)=>{assert.ok(value,name);report.checks.push(name);};
@@ -15,7 +15,7 @@ const reply=(route,body,status=200)=>route.fulfill({status,contentType:'applicat
  const project={id:'11111111-1111-4111-8111-111111111111',slug:'clare-session-ui-fixture',version:3,publishedVersion:2,featured:false,sortOrder:0,archived:false,updatedAt:'2026-10-10T12:00:00Z',content:{title:'Clare’s Life Celebrations · expiry UI fixture',category:'WEBSITE',summary:'Saved private summary.',overview:'',approach:'',outcome:'',liveUrl:'',technologies:[],displayDevice:'laptop',coverMediaId:mediaId,coverAlt:'Approved Clare screenshot',gallery:[]}};
  let auth=true,mfa=false,sessionFailure=false,wrongPassword=false,wrongMfa=false,holdLogin=false,releaseLogin,loginSeen;
  let saves=0,uploads=0,publishes=0;
- const source=await fs.readFile(path.resolve('.codex-runtime/qa/approved-clare/desktop.jpg'));
+ const source=await fs.readFile(path.resolve('assets/portfolio/clares-life-celebrations/desktop.jpg'));
  try {
   await page.route('**/api/admin/auth/csrf',r=>reply(r,{headerName:'X-CSRF-TOKEN',token:'synthetic-fixture'}));
   await page.route('**/api/admin/auth/session',r=>sessionFailure?reply(r,{message:'Session check unavailable.'},503):reply(r,{authenticated:auth,mfaRequired:mfa,enrolmentRequired:false,setupAvailable:false}));
@@ -51,7 +51,7 @@ const reply=(route,body,status=200)=>route.fulfill({status,contentType:'applicat
   check('Successful sign-in replaces the stale error with explicit retry and upload guidance',await page.getByText('Signed in again. Your draft is still here. Review and retry the action; nothing has been retried automatically. For an interrupted upload, choose the image again.',{exact:true}).isVisible()&&await page.locator('.admin-editor .admin-error').count()===0);
   await page.getByRole('button',{name:'Save draft',exact:true}).click();await page.getByText('Draft saved. The public version stays as it was until you publish.',{exact:true}).waitFor();check('Only an explicit confirmed retry saves the draft',saves===1&&project.version===4&&project.publishedVersion===2);
   await page.getByRole('button',{name:'Sign out',exact:true}).click();await page.getByLabel('Email address',{exact:true}).fill('session-ui-fixture@example.invalid');await page.getByLabel('Password',{exact:true}).fill('synthetic-session-fixture-password');await page.getByRole('button',{name:'Sign in ↗',exact:true}).click();await page.getByLabel('Authenticator or recovery code',{exact:true}).fill('synthetic-valid-fixture');await page.getByRole('button',{name:'Verify and continue ↗',exact:true}).click();await page.getByRole('button',{name:'New project +',exact:true}).waitFor();check('Sign-out and a fresh sign-in clear the old expired-session warning',await page.locator('#owner-resume-signin').count()===0);await page.getByRole('button',{name:project.content.title,exact:true}).click();
-  auth=false;await page.getByRole('button',{name:'Images',exact:true}).click();await page.locator('#project-upload').setInputFiles(path.resolve('.codex-runtime/qa/approved-clare/desktop.jpg'));await modal.waitFor();
+  auth=false;await page.getByRole('button',{name:'Images',exact:true}).click();await page.locator('#project-upload').setInputFiles(path.resolve('assets/portfolio/clares-life-celebrations/desktop.jpg'));await modal.waitFor();
   check('Expired upload does not claim success or add an image',uploads===0&&await page.locator('.admin-image-library article').count()===1&&await page.getByText('Image uploaded privately. Choose where it appears, then save your draft.',{exact:true}).count()===0);
   await modal.getByRole('button',{name:'Return to my draft',exact:true}).click();sessionFailure=true;await page.getByRole('button',{name:'Sign in again',exact:true}).click();await modal.getByRole('button',{name:'Retry session check',exact:true}).waitFor();check('Unavailable session check offers retry and still permits draft return',await modal.getByRole('button',{name:'Return to my draft',exact:true}).isEnabled());sessionFailure=false;mfa=true;await modal.getByRole('button',{name:'Retry session check',exact:true}).click();await modal.getByLabel('Authenticator or recovery code',{exact:true}).waitFor();check('Returning to a partial MFA session uses its current verification state',await modal.getByLabel('Email address',{exact:true}).count()===0);
   await modal.getByLabel('Authenticator or recovery code',{exact:true}).fill('synthetic-valid-fixture');await modal.getByRole('button',{name:'Verify and continue ↗',exact:true}).click();await modal.waitFor({state:'hidden'});

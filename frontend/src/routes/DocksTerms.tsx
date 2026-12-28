@@ -29,6 +29,9 @@ export default function DocksTerms() {
   }, []);
 
   const published = state.status === "published";
+  useEffect(() => {
+    document.querySelector('meta[name="robots"]')?.setAttribute("content", published ? "index, follow" : "noindex, nofollow");
+  }, [published]);
   usePageMetadata(
     published ? "Crystal Docks terms | Crystal Powers" : "Crystal Powers",
     published ? "Terms for the Crystal Docks website and account." : "Crystal Powers website and applications.",

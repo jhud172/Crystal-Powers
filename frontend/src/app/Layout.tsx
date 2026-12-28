@@ -1,6 +1,6 @@
 import { AppearanceTransition } from "./AppearanceTransition";
 import { useAppearanceTransition } from "./useAppearanceTransition";
-import { Companion } from "../features/companion/Companion";
+import { SupportHelp } from "../features/support/SupportHelp";
 import { BrandIdentity } from "../features/experience/BrandIdentity";
 import { SiteFooter } from "./SiteFooter";
 import { createContext, PropsWithChildren, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -23,7 +23,7 @@ export function useSiteTheme() {
 function initialTheme(): ThemeId {
   if (typeof document === "undefined") return defaultTheme;
   const value = document.cookie.split(";").map((item) => item.trim()).find((item) => item.startsWith("crystal_theme="))?.slice(14);
-  try { const decoded = decodeURIComponent(value ?? ""); return isThemeId(decoded) ? decoded : defaultTheme; }
+  try { const decoded = decodeURIComponent(value ?? ""); return isThemeId(decoded) ? decoded : window.matchMedia("(prefers-color-scheme: dark)").matches ? "futuristic" : defaultTheme; }
   catch { return defaultTheme; }
 }
 
@@ -142,7 +142,7 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
           <div className="studio-appearance">
             <button ref={appearanceButton} type="button" className="studio-icon-button" aria-label="Choose appearance" aria-expanded={appearanceOpen} aria-controls="appearance-panel" onClick={() => { setMenuOpen(false); setAppearanceOpen(open => !open); }}><span aria-hidden="true">{light ? "◐" : "◑"}</span></button>
             {appearanceOpen && <div id="appearance-panel" className="studio-appearance-panel" role="region" aria-label="Appearance settings">
-              <div className="studio-appearance-heading"><p>Make yourself at home.</p><button type="button" className="studio-appearance-close" aria-label="Close appearance" onClick={() => { setAppearanceOpen(false); appearanceButton.current?.focus(); }}><span aria-hidden="true">×</span></button></div>
+              <div className="studio-appearance-heading"><p>Appearance</p><button type="button" className="studio-appearance-close" aria-label="Close appearance" onClick={() => { setAppearanceOpen(false); appearanceButton.current?.focus(); }}><span aria-hidden="true">×</span></button></div>
               {appearanceOptions.map((option) => <button type="button" key={option.id} aria-pressed={theme === option.id} onClick={() => setTheme(option.id)}>{option.label}<span aria-hidden="true">{theme === option.id ? "●" : "○"}</span></button>)}
               <label className="studio-effects-choice"><input type="checkbox" checked={reduceEffects} onChange={event => setReduceEffects(event.target.checked)} aria-describedby="effects-description" /><span className="studio-choice-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3 8 3 3 7-7" /></svg></span><span>Reduce effects</span></label>
               <p id="effects-description">Use still artwork and turn off decorative motion and 3D.</p>
@@ -152,11 +152,12 @@ export function Layout({ children, owner = false }: PropsWithChildren<{ owner?: 
           {owner ? <NavLink to="/" className="owner-public-link">Public site <span aria-hidden="true">↗</span></NavLink> : <><NavLink to="/contact" className="studio-header-contact" aria-label="Start a project"><span className="studio-project-label">Start a project</span> <span aria-hidden="true">↗</span></NavLink>
           <button ref={menuButton} type="button" className="studio-menu-button" aria-expanded={menuOpen} aria-controls="studio-mobile-menu" onClick={() => { setAppearanceOpen(false); setMenuOpen(open => !open); }}><span className="studio-menu-label">{menuOpen ? "Close" : "Menu"}</span><span className="studio-menu-glyph" aria-hidden="true"><i /><i /></span></button></>}
         </div>
-        {menuOpen && <nav id="studio-mobile-menu" className="studio-mobile-menu" aria-label="Mobile navigation"><div className="studio-menu-intro"><p>FIND YOUR NEXT CHAPTER</p><span>Explore Crystal Powers.</span></div>{navItems.map((item, index) => <NavLink key={item.href} to={item.href} end={item.href === "/"}><span className="studio-index">0{index + 1}</span><span className="studio-menu-link-copy"><span>{item.label}</span><small>{({"/":"Ideas, projects and the interactive Prism Gate", "/portfolio":"Selected projects and the thinking behind them", "/services":"Websites, apps and bespoke systems", "/about":"Meet James and explore the process", "/support":"Help, changes and aftercare", "/contact":"Tell me what you have in mind"} as Record<string,string>)[item.href]}</small></span><span className="studio-menu-link-arrow" aria-hidden="true">↗</span></NavLink>)}</nav>}
+        {menuOpen && <nav id="studio-mobile-menu" className="studio-mobile-menu" aria-label="Mobile navigation"><div className="studio-menu-intro"><p>FIND YOUR NEXT CHAPTER</p><span>Explore Crystal Powers.</span></div>{navItems.map((item, index) => <NavLink key={item.href} to={item.href} end={item.href === "/"}><span className="studio-index">0{index + 1}</span><span className="studio-menu-link-copy"><span>{item.label}</span><small>{({"/":"Ideas, projects and the interactive Prism Gate", "/portfolio":"Selected projects and the thinking behind them", "/services":"Websites, apps and bespoke systems", "/about":"Meet James and explore the process", "/support":"Help, changes and aftercare", "/contact":"Tell me what you have in mind"} as Record<string,string>)[item.href]}</small></span><span className="studio-menu-link-arrow" aria-hidden="true">↗</span></NavLink>)}<NavLink to="/projects/docks"><span className="studio-menu-link-copy"><span>Crystal Docks</span><small>Windows diagnostics and product support</small></span><span className="studio-menu-link-arrow" aria-hidden="true">↗</span></NavLink></nav>}
       </header>
-      <main ref={main} tabIndex={-1} id="main-content" className="studio-main">{children}</main>
+      <main ref={main} tabIndex={-1} id="main-content" className="studio-main">{children}
+        {!owner && location.pathname.replace(/\/+$/, "") === "/support" && <SupportHelp />}
+      </main>
       <SiteFooter privateWorkspace={owner} />
-      {!owner && /^\/(?:|about|services|support|contact|portfolio(?:\/[^/]+)?)$/.test(location.pathname) && <Companion />}
     </MotionScope>
     {change && <AppearanceTransition change={change} reduced={reduceEffects || reducedMotion} onCancel={cancel} />}
   </ExperienceProvider></SiteThemeContext.Provider>;

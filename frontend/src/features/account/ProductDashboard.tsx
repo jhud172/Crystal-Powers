@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PasswordField } from "../admin/PasswordField";
 import { api, clearCsrf } from "../portfolio/projectApi";
@@ -36,18 +36,23 @@ export function dashboardStart(scope: string, member: boolean, access: Workspace
 
 function DashboardPreference({ scope, member, access }: { scope: string; member: boolean; access: WorkspaceAccess | null }) {
   const options = visibleAreas(member, access);
-  const [error, setError] = useState(false);
-  return <label className="product-dashboard-preference">Start page on this browser
-    <select defaultValue={options.find(item => item.route === dashboardStart(scope, member, access))?.id ?? "powers"} onChange={event => {
+  const id = useId();
+  const [status, setStatus] = useState("");
+  return <div className="product-dashboard-preference">
+    <label htmlFor={id}>Start page on this browser</label>
+    <select id={id} defaultValue={options.find(item => item.route === dashboardStart(scope, member, access))?.id ?? "powers"} onChange={event => {
       try {
         localStorage.setItem("crystal_dashboard_start:" + scope, event.currentTarget.value);
-        setError(false);
-      } catch { setError(true); }
+        setStatus("Start page saved on this browser.");
+      } catch {
+        event.currentTarget.value = options.find(item => item.route === dashboardStart(scope, member, access))?.id ?? "powers";
+        setStatus("Your browser could not save the start page.");
+      }
     }}>
       {options.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
     </select>
-    {error && <small role="status">Your browser could not save the start page.</small>}
-  </label>;
+    <small role="status">{status}</small>
+  </div>;
 }
 
 export function DashboardNavigation({ area, member, access }: { area: DashboardArea; member: boolean; access: WorkspaceAccess | null }) {

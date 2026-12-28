@@ -1,7 +1,7 @@
 /* Contrast roles and text-enlargement proxies; not an assistive-device audit. */
 const { chromium } = require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict'); const fs = require('node:fs/promises'); const path = require('node:path');
-const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084'; assert.equal(base, 'http://127.0.0.1:8084');
+const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084'; assert.ok(['http://127.0.0.1:8084', 'http://127.0.0.1:18084'].includes(base));
 const output = path.resolve('.codex-runtime/qa/liquid-accessibility-d5');
 const report = { checks: [], errors: [], contrast: [], scope: 'Built frontend; computed semantic-role contrast and synthetic doubled text at emulated widths. This is not real browser zoom, full-page contrast or assistive-device certification.' };
 function check(name, value) { assert.ok(value, name); report.checks.push(name); }
@@ -15,9 +15,9 @@ function check(name, value) { assert.ok(value, name); report.checks.push(name); 
     return route.fulfill({ json: new URL(route.request().url()).pathname === '/api/site/privacy/status' ? { ready: false } : [] });
   });
   try {
-    await page.goto(base + '/contact'); await page.locator('#firstName').waitFor();
+    await page.goto(base + '/contact'); await page.locator('#message').waitFor();
     for (const [label, theme] of [['Dark', 'futuristic'], ['Light', 'clean'], ['Warm dark', 'classic'], ['Fresh light', 'fresh'], ['Warm light', 'summer-vibes']]) {
-      await page.getByRole('button', { name: 'Choose appearance', exact: true }).click(); await page.getByRole('button', { name: label, exact: true }).click(); await page.keyboard.press('Escape');
+      await require('./lib/private-appearance.cjs').choosePrivateAppearance(page, label);
       const values = await page.evaluate(() => {
         const style = getComputedStyle(document.querySelector('.studio-shell'));
         const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -28,7 +28,7 @@ function check(name, value) { assert.ok(value, name); report.checks.push(name); 
         }
         const token = name => style.getPropertyValue('--studio-' + name).trim();
         const ratio = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
-        const field = getComputedStyle(document.querySelector('#firstName'));
+        const field = getComputedStyle(document.querySelector('#message'));
         return { text: ratio(token('text'), token('bg')), muted: ratio(token('muted'), token('bg')), accentAction: ratio(token('button-text'), token('accent')), fieldText: ratio(field.color, field.backgroundColor), fieldBoundary: ratio(field.borderTopColor, field.backgroundColor), focus: ratio(token('focus'), token('bg')) };
       });
       report.contrast.push({ theme, ...values });

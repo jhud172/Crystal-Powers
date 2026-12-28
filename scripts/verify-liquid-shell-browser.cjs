@@ -2,7 +2,7 @@
 const { chromium } = require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict'); const fs = require('node:fs/promises'); const path = require('node:path');
 const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084';
-assert.match(base, /^http:\/\/127\.0\.0\.1:(8080|8084)$/);
+assert.match(base, /^http:\/\/127\.0\.0\.1:(8080|8084|18084)$/);
 const output = path.resolve('.codex-runtime/qa/liquid-shell-d2');
 const report = { checks: [], errors: [], scope: 'Installed Edge, built frontend, read-only synthetic privacy/project GETs. Public layouts and shared interaction subset, not full release or authenticated workspace acceptance.' };
 function check(name, value) { assert.ok(value, name); report.checks.push(name); }
@@ -30,7 +30,7 @@ function check(name, value) { assert.ok(value, name); report.checks.push(name); 
     await page.goto(base + '/support'); await page.setViewportSize({ width: 1440, height: 1000 });
     for (const [label, theme] of [['Dark', 'futuristic'], ['Light', 'clean'], ['Warm dark', 'classic'], ['Fresh light', 'fresh'], ['Warm light', 'summer-vibes']]) {
       await page.getByRole('button', { name: 'Choose appearance', exact: true }).click();
-      await page.getByRole('button', { name: label, exact: true }).click(); await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: label, exact: true }).click(); await page.locator('.appearance-transition[open]').waitFor({state:'hidden'}); await page.keyboard.press('Escape');
       check(theme + ' support surfaces use theme colour roles', await page.locator('.support-pathways > a').first().evaluate(el => getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'));
       await page.screenshot({ path: path.join(output, 'support-' + theme + '.png') });
     }
@@ -38,7 +38,7 @@ function check(name, value) { assert.ok(value, name); report.checks.push(name); 
     await disclosure.focus(); await page.keyboard.press('Enter');
     check('Styled support disclosure keeps native keyboard operation', await disclosure.evaluate(el => el.parentElement.open));
     await page.goto(base + '/contact');
-    const name = page.locator('#firstName'); await name.waitFor();
+    const name = page.locator('#message'); await name.waitFor();
     const appearance = page.getByRole('button', { name: 'Choose appearance', exact: true });
     await appearance.click(); await name.click();
     check('Outside click dismisses appearance and leaves chosen field focused', await page.locator('#appearance-panel').count() === 0 && await name.evaluate(el => el === document.activeElement));

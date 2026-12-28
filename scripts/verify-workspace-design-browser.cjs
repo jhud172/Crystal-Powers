@@ -1,7 +1,8 @@
+const { choosePrivateAppearance } = require('./lib/private-appearance.cjs');
 /* Conversation design with read-only synthetic identities/channels/messages. */
 const { chromium } = require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict'); const fs = require('node:fs/promises'); const path = require('node:path');
-const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084'; assert.equal(base, 'http://127.0.0.1:8084');
+const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084'; assert.match(base, /^http:\/\/127\.0\.0\.1:(8084|18084)$/);
 const output = path.resolve('.codex-runtime/qa/workspace-design-d3');
 const report = { checks: [], errors: [], scope: 'Built frontend; read-only intercepted team data and local drafts. No real account/provider or server-authority proof.' };
 function check(name, value) { assert.ok(value, name); report.checks.push(name); }
@@ -33,7 +34,12 @@ function check(name, value) { assert.ok(value, name); report.checks.push(name); 
     check('Own message has a distinct visual boundary', await page.locator('.team-message[data-own="true"]').count() === 1);
     check('Message actions remain visible without hover', await page.locator('.team-message-actions').first().isVisible());
     check('Member view retains permission-limited navigation', await page.getByRole('button', { name: 'Team members', exact: true }).count() === 0 && await page.getByRole('button', { name: 'Client requests', exact: true }).count() === 0);
+    const jump = page.getByRole('button', { name: 'Write a message', exact: true });
+    await jump.press('Enter');
+    check('Channel header gives keyboard access directly to the composer', await composer.evaluate(el => el === document.activeElement));
     await composer.fill('Unsent design-review draft');
+    check('Typing exposes a draft marker and direct resume action', await page.locator('.team-draft-tag').count() === 1 &&
+      await page.getByRole('button', { name: 'Resume draft', exact: true }).isVisible());
     await page.getByRole('navigation', { name: 'Team channels' }).getByRole('button', { name: '# delivery', exact: true }).click();
     await composer.fill('Separate delivery draft');
     await page.getByRole('navigation', { name: 'Team channels' }).getByRole('button', { name: '# general', exact: true }).click();
@@ -47,7 +53,7 @@ function check(name, value) { assert.ok(value, name); report.checks.push(name); 
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
     for (const [label, theme] of [['Dark', 'futuristic'], ['Light', 'clean'], ['Warm dark', 'classic'], ['Fresh light', 'fresh'], ['Warm light', 'summer-vibes']]) {
-      await page.getByRole('button', { name: 'Choose appearance', exact: true }).click(); await page.getByRole('button', { name: label, exact: true }).click(); await page.keyboard.press('Escape');
+      await choosePrivateAppearance(page, label);
       await page.waitForFunction(theme => document.body.dataset.theme === theme, theme);
       check(theme + ' author/actions remain available', await page.locator('.team-message-meta strong').first().isVisible() && await composer.isVisible());
       await page.screenshot({ path: path.join(output, 'team-' + theme + '.png'), fullPage: true });
@@ -59,6 +65,13 @@ function check(name, value) { assert.ok(value, name); report.checks.push(name); 
     check('Compact selection closes navigation and preserves draft', !await page.locator('#team-workspace-navigation').isVisible() && await composer.inputValue() === 'Separate delivery draft');
     check('Compact selection moves focus into conversation', await page.locator('#team-conversation h2').first().evaluate(el => el === document.activeElement));
     await page.screenshot({ path: path.join(output, 'team-compact.png'), fullPage: true });
+    await composer.fill('');
+    permissions.splice(permissions.indexOf('SEND_MESSAGES'), 1);
+    await page.getByRole('button', { name: /^Open workspace navigation/ }).click();
+    await page.getByRole('button', { name: 'Refresh channels', exact: true }).click();
+    await page.getByText(/Your role allows you to read this channel/).waitFor();
+    check('View-only role can read but cannot reply, edit, compose or send', await page.locator('.team-message').count() === 2 &&
+      await composer.count() === 0 && await page.getByRole('button', { name: /^(Reply|Send message|Message actions|Resume draft|Write a message)$/ }).count() === 0);
     check('No unrequested renderer or uncaught errors', await page.locator('canvas').count() === 0 && report.errors.length === 0);
     console.log('WORKSPACE_DESIGN_PASS:', report.checks.length, 'checks;', output);
   } catch (error) { report.failure = String(error); await page.screenshot({ path: path.join(output, 'failure.png') }); throw error; }

@@ -1,7 +1,7 @@
 const inspectPrivateDesign = require('./lib/private-design-audit.cjs').createPrivateDesignAudit('project-order');
 const {chromium}=require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
-const base=process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084';assert.equal(base,'http://127.0.0.1:8084');
+const base=process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084';assert.match(base, /^http:\/\/127\.0\.0\.1:(8084|18084)$/);
 const output=path.resolve('.codex-runtime/qa/private-workflows-20261023');
 const report={checks:[],errors:[],scope:'Built Edge, synthetic authorised private data, intercepted order mutation and clipboard adapter. No real account, publication, scanner, email or payment operation.'};
 const check=(name,result)=>{assert.ok(result,name);report.checks.push(name);};

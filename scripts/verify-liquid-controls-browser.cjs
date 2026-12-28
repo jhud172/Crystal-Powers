@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8080';
-assert.match(base, /^http:\/\/127\.0\.0\.1:(8080|8084)$/);
+assert.match(base, /^http:\/\/127\.0\.0\.1:(8080|8084|18084)$/);
 const output = path.resolve('.codex-runtime/qa/liquid-controls-d1');
 const report = { base, checks: [], errors: [], scope: 'Installed Edge; real route controls; emulated layouts, reduced motion and forced colours. No physical device or full design acceptance.' };
 function check(name, value) { assert.ok(value, name); report.checks.push(name); }
@@ -17,13 +17,26 @@ function check(name, value) { assert.ok(value, name); report.checks.push(name); 
   await page.route('**/api/**', async route => {
     if (route.request().method() !== 'GET') throw new Error('Unexpected API write');
     const url = new URL(route.request().url());
-    const response = await page.request.get('http://127.0.0.1:8084' + url.pathname + url.search);
+    const response = await page.request.get(base + url.pathname + url.search);
     await route.fulfill({ response });
   });
   try {
     await page.goto(base + '/contact');
     const name = page.locator('#firstName');
-    await name.waitFor();
+    const addition = page.locator('.enquiry-additions input[type="checkbox"]').first();
+    async function showReplyFields() {
+      await page.getByRole('button', { name: 'Continue to contact details', exact: true }).click();
+      await name.waitFor();
+    }
+    async function showAdditions() {
+      const back = page.getByRole('button', { name: 'Back to your project', exact: true });
+      if (await back.isVisible()) await back.click();
+      await page.locator('#message').waitFor();
+      if (!await addition.isVisible()) await page.locator('summary').filter({ hasText: 'Website package' }).click();
+      await addition.waitFor();
+    }
+    await page.locator('#message').fill('Synthetic project, no submission.');
+    await showReplyFields();
     check('Text field shares Liquid Light geometry', await name.evaluate(el => getComputedStyle(el).borderRadius === '12px'));
     await name.focus();
     check('Keyboard field focus has a visible outline', await name.evaluate(el => getComputedStyle(el).outlineStyle === 'solid'));
@@ -34,25 +47,32 @@ function check(name, value) { assert.ok(value, name); report.checks.push(name); 
     const options = await select.locator('option').evaluateAll(items => items.map(item => item.value).filter(Boolean));
     await select.selectOption(options[0]);
     check('Native dropdown remains selectable', await select.inputValue() === options[0]);
-    const addition = page.locator('.enquiry-additions input[type="checkbox"]').first();
+    await showAdditions();
     await addition.focus(); await page.keyboard.press('Space');
     check('Styled checkbox toggles with Space', await addition.isChecked());
     check('Checked control renders the custom tick', await addition.evaluate(el => getComputedStyle(el, '::before').transform === 'matrix(1, 0, 0, 1, 0, 0)'));
     await page.keyboard.press('Space');
     check('Styled checkbox deselects without losing focus', !await addition.isChecked() && await addition.evaluate(el => el === document.activeElement));
     for (const theme of ['futuristic', 'clean', 'classic', 'fresh', 'summer-vibes']) {
+      await showReplyFields();
       await page.getByRole('button', { name: 'Choose appearance', exact: true }).click();
       const label = { futuristic: 'Dark', clean: 'Light', classic: 'Warm dark', fresh: 'Fresh light', 'summer-vibes': 'Warm light' }[theme];
-      await page.getByRole('button', { name: label, exact: true }).click(); await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: label, exact: true }).click();
+      await page.locator('.appearance-transition[open]').waitFor({ state: 'hidden' });
+      await page.keyboard.press('Escape');
+      await page.locator('#appearance-panel').waitFor({ state: 'hidden' });
+      check(theme + ' applied before checking fields', await page.locator('body').getAttribute('data-theme') === theme);
       check(theme + ' appearance preserves field contrast tokens', await name.evaluate(el => {
         const style = getComputedStyle(el);
         return style.color !== style.backgroundColor && style.backgroundColor !== 'rgba(0, 0, 0, 0)';
       }));
       await page.screenshot({ path: path.join(output, 'contact-' + theme + '.png') });
+      await showAdditions();
       await addition.check();
       await page.locator('.enquiry-additions').first().screenshot({ path: path.join(output, 'choices-' + theme + '.png') });
       await addition.uncheck();
     }
+    await showReplyFields();
     await page.getByRole('button', { name: 'Choose appearance', exact: true }).click();
     const reduced = page.getByRole('checkbox', { name: 'Reduce effects', exact: true });
     check('Appearance custom checkbox keeps its full-label hit area', await reduced.evaluate(el => getComputedStyle(el).opacity === '0'));
@@ -69,11 +89,14 @@ function check(name, value) { assert.ok(value, name); report.checks.push(name); 
       }
     }
     await page.emulateMedia({ forcedColors: 'active' });
-    await page.goto(base + '/contact'); await name.waitFor();
+    await page.goto(base + '/contact');
+    await page.locator('#message').fill('Synthetic project, no submission.');
+    await showAdditions();
     check('Forced colours restores native checkbox painting', await addition.evaluate(el => getComputedStyle(el).appearance === 'auto'));
     check('Forced colours removes the custom checkbox glyph', await addition.evaluate(el => getComputedStyle(el, '::before').content === 'none'));
     await addition.focus(); await page.keyboard.press('Space');
     check('Forced colours checkbox retains keyboard operation', await addition.isChecked());
+    await showReplyFields();
     await name.focus();
     check('Forced colours retains visible field focus', await name.evaluate(el => getComputedStyle(el).outlineStyle === 'solid'));
     check('No uncaught page errors', report.errors.length === 0);

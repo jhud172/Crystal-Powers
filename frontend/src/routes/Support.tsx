@@ -1,15 +1,64 @@
-import { ChapterLinks } from "../components/ChapterLinks";
+import { NavLink } from "react-router-dom";
 import { CopyButton } from "../components/CopyButton";
 import { PageMotif } from "../features/experience/PageMotif";
-import { NavLink } from "react-router-dom";
 import { SupportMap } from "../features/support/SupportMap";
+import { supportTopics } from "../features/support/supportTopics";
+
+const checklist = [
+  "Website address:",
+  "What happened:",
+  "What I expected:",
+  "Steps to reproduce:",
+  "Browser and device:",
+  "Screenshot if useful (no passwords or private account details)."
+].join("\n");
 
 export function Support() {
-  return <div className="studio-interior enquiry-page support-workspace liquid-interior"><header className="enquiry-heading refined-heading"><PageMotif kind="signal" /><p className="studio-eyebrow">CRYSTAL POWERS / AFTER LAUNCH</p><h1>A familiar face.<br /><span>A way forward.</span></h1><p>Help with the fixes, changes and next steps that keep your website useful.</p></header>
-    <ChapterLinks chapters={[{id:"support-pathways",label:"Choose your help"},{id:"support-preparation",label:"Prepare your request"}]} />
-    <section id="support-pathways" className="support-pathways" aria-label="Choose the help you need">{[["01", "Something isn’t working", "Share the website address, what happened and the steps that led to it."], ["02", "Content or design update", "Tell James which page needs changing and what you would like to update."], ["03", "A new feature or improvement", "Explain the goal and who it should help. The scope and cost are agreed before work begins."]].map(([number, title, text]) => <NavLink to="/contact?intent=support" key={number} data-spotlight><span className="studio-eyebrow">{number} / SUPPORT</span><h2>{title}</h2><p>{text}</p><span className="studio-text-link">Start a support request ↗</span></NavLink>)}</section>
+  return <div className="studio-interior enquiry-page support-workspace liquid-interior">
+    <header className="enquiry-heading refined-heading">
+      <PageMotif kind="signal" />
+      <h1>Website support</h1>
+      <p>Choose a request for an existing Crystal Powers website. James will check what your plan covers.</p>
+    </header>
+    <nav className="support-options" aria-label="Other ways to get help">
+      <NavLink to="/docks/support" className="studio-text-link">Get help with Crystal Docks ↗</NavLink>
+      <a href="#help-title" className="studio-text-link">General questions and chat ↓</a>
+    </nav>
+    <section id="support-pathways" className="support-pathways" aria-label="Choose the help you need">
+      {supportTopics.map(({ id, title, prompt }) => <NavLink to={`/contact?intent=support&topic=${id}`} key={id} data-spotlight>
+        <h2>{title}</h2>
+        <p>{prompt}</p>
+        <span className="studio-text-link">Start a support request ↗</span>
+      </NavLink>)}
+    </section>
     <SupportMap />
-    <section id="support-preparation" className="support-preparation"><div><p className="studio-eyebrow">BEFORE YOU SEND</p><h2>A little context.<br />A clearer answer.</h2><ol><li>Include the complete website address.</li><li>Describe what happened and what you expected.</li><li>Add steps and a screenshot if useful. Keep passwords and private account details out of the enquiry.</li></ol><CopyButton label="Copy support checklist" value={"Website address:\nWhat happened:\nWhat I expected:\nSteps to reproduce:\nBrowser and device:\nScreenshot if useful (no passwords or private account details)."} /></div><div><h2>What happens next?</h2><p>James reviews the request with you and confirms the work, timing and any cost. Response times depend on your agreed plan and availability.</p><details><summary>Is support included in my plan?</summary><p>That depends on your agreed support scope. Changes beyond that scope, new features and larger improvements are discussed separately.</p></details><details><summary>Can I ask about aftercare first?</summary><p>Yes. You can compare the existing plans or ask a general question without selecting a new website package.</p><NavLink to="/services#maintenance">View maintenance options ↗</NavLink></details><details><summary>Should I send login details?</summary><p>No. James will agree a suitable way to obtain access if the work needs it. Do not attach passwords or recovery codes.</p></details></div></section>
+    <section id="support-preparation" className="support-preparation">
+      <div>
+        <h2>What to include</h2>
+        <ol>
+          <li>Copy the full address of the page.</li>
+          <li>Explain what happened and what you expected.</li>
+          <li>Add steps or a screenshot if useful. Leave out passwords and private account details.</li>
+        </ol>
+        <CopyButton label="Copy support checklist" value={checklist} />
+      </div>
+      <div>
+        <h2>Before you send</h2>
+        <details>
+          <summary>Is support included in my plan?</summary>
+          <p>Your plan sets out what’s covered. James will confirm any extra cost with you first. Response times depend on your plan and availability.</p>
+        </details>
+        <details>
+          <summary>Can I ask about aftercare first?</summary>
+          <p>Yes. You can compare the plans or ask a general question without choosing a website package.</p>
+          <NavLink to="/services#maintenance" className="studio-text-link">View maintenance options ↗</NavLink>
+        </details>
+        <details>
+          <summary>Should I send login details?</summary>
+          <p>No. If James needs access, he’ll arrange it separately. Keep passwords and recovery codes out of the request and any files.</p>
+        </details>
+      </div>
+    </section>
     <NavLink to="/contact?intent=support" className="studio-button">Request support ↗</NavLink>
   </div>;
 }

@@ -1,4 +1,4 @@
-/* Existing-feature returning-visitor cold-context measurements; Companion acceptance excluded by James.
+/* Cold contexts include a genuine first visit on Home.
    Local cold-context measurements; not hosted, throttled or physical-device certification. */
 const { createRequire } = require('node:module');
 const fs = require('node:fs/promises');
@@ -17,7 +17,7 @@ const report = { candidateSha256:process.env.CRYSTAL_QA_CANDIDATE_SHA256, base, 
   const policy = await policyResponse.json();
   const browser = await chromium.launch({ executablePath: process.env.CRYSTAL_BROWSER_EXECUTABLE, headless: true });
   try {
-    for (const width of [390, 1440]) for (const reduced of [false, true]) for (const profile of routes.map(route => ({route, visitor: 'returning'}))) {
+    for (const width of [390, 1440]) for (const reduced of [false, true]) for (const profile of [{route:'/', visitor:'new'}, ...routes.map(route => ({route, visitor: 'returning'}))]) {
       const {route, visitor} = profile;
       const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'no-preference', serviceWorkers: 'block' });
       let closingContext = false;

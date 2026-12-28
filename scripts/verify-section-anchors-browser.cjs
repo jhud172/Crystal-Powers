@@ -1,16 +1,16 @@
-/* Existing public navigation, real packaged GETs, returning visitor; no provider writes. */
+/* Existing public navigation, real packaged GETs, fresh browser profile, no provider writes. */
 const {chromium}=require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const base=process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:18084';
 assert.match(base,/^http:\/\/127\.0\.0\.1:(8084|18084)$/);
 const fixtures=process.env.CRYSTAL_QA_READONLY_FIXTURES==='1';
 (async()=>{
- const report={candidateSha256:process.env.CRYSTAL_QA_CANDIDATE_SHA256,checks:[],errors:[],scope:fixtures?'Built preview, explicit read-only empty portfolio/privacy fixtures, native fragments at390/1440px. Existing features only.':'Existing public sections at390/1440px, actual packaged APIs and native fragments. Returning visitor; Companion feature acceptance excluded.'};
+ const report={candidateSha256:process.env.CRYSTAL_QA_CANDIDATE_SHA256,checks:[],errors:[],scope:fixtures?'Built preview, explicit read-only empty portfolio/privacy fixtures, native fragments at390/1440px. Existing features only.':'Existing public sections at390/1440px, actual packaged APIs and native fragments.'};
  const browser=await chromium.launch({headless:true,executablePath:process.env.CRYSTAL_BROWSER_EXECUTABLE});
  const check=(label,value)=>{assert.ok(value,label);report.checks.push(label);};
  try{
   const page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
-  await page.addInitScript(()=>localStorage.setItem('crystal_prism_visit_v1','completed'));
+
   page.on('pageerror',error=>report.errors.push(error.message));
   if(fixtures) await page.route('**/api/**',route=>{assert.equal(route.request().method(),'GET');return route.fulfill({json:route.request().url().endsWith('/projects')?[]:{ready:false}});});
   const policy=fixtures?{ready:false}:await(await page.request.get(base+'/api/site/privacy/status')).json();

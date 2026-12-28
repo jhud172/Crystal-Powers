@@ -1,7 +1,8 @@
+const { choosePrivateAppearance } = require('./lib/private-appearance.cjs');
 /* Explicit synthetic portal/session fixtures; server authority uses integration tests. */
 const { chromium } = require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
 const fs = require('node:fs/promises'), path = require('node:path'), assert = require('node:assert/strict');
-const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084'; assert.equal(base, 'http://127.0.0.1:8084');
+const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:8084'; assert.match(base, /^http:\/\/127\.0\.0\.1:(8084|18084)$/);
 const output = path.resolve('.codex-runtime/qa/client-recovery-pc');
 const report = { checks: [], errors: [], scope: 'Packaged portal; synthetic account/revocation/recovery/outage fixtures, no real account, password, email, publication or payment' };
 const check = (name, value) => { assert.ok(value, name); report.checks.push(name); };
@@ -42,10 +43,31 @@ const check = (name, value) => { assert.ok(value, name); report.checks.push(name
   const open = async () => { await choose().click(); await message().waitFor(); await page.getByText('Synthetic private team update', { exact: true }).waitFor(); };
   const signIn = async () => { await page.getByRole('button', { name: 'Return to sign-in', exact: true }).click(); await page.getByLabel('Email', { exact: true }).fill('synthetic@example.invalid'); await page.getByLabel('Password', { exact: true }).fill('Synthetic-fixture-password-2026'); await page.getByRole('button', { name: 'Open my projects', exact: true }).click(); await page.getByRole('heading', { name: 'Your projects', exact: true }).waitFor(); };
   try {
-    await page.goto(base + '/client'); await open();
+    await page.goto(base + '/client');
+    await choose().waitFor();
+    check('Single project opens from a summary without redundant pagination', await page.locator('.client-next-step').count() === 1 &&
+      await page.getByRole('navigation', { name: 'Client project pages' }).count() === 0);
+    await open();
+    check('Choosing a project moves focus into the detail', await page.locator('.client-project-panel').evaluate(el => el === document.activeElement));
+    await message().fill('Unsent message stays in this project');
+    const workspaceUrl = page.url();
+    await page.getByRole('button', { name: 'Payments', exact: true }).press('Enter');
+    check('Payments shortcut focuses billing without discarding the project draft', page.url() === workspaceUrl && await page.locator('#client-payments').evaluate(el => el === document.activeElement)
+      && await message().inputValue() === 'Unsent message stays in this project');
+    for (const [label, target] of [['Contact preferences', '#client-contact-preferences'], ['Password', '#client-password'], ['Projects', '#client-projects']]) {
+      await page.getByRole('button', { name: label, exact: true }).press('Enter');
+      check(label + ' shortcut keeps context and moves keyboard focus', page.url() === workspaceUrl &&
+        await page.locator(target).evaluate(el => el === document.activeElement) && await message().inputValue() === 'Unsent message stays in this project');
+    }
+    await page.getByRole('button', { name: '← All projects', exact: true }).click();
+    check('Project list regains focus and displays unsent work', await page.locator('#client-projects').evaluate(el => el === document.activeElement) &&
+      (await choose().innerText()).toLowerCase().includes('unsent message'));
+    await open();
+    check('Opening the same project restores its draft', await message().inputValue() === 'Unsent message stays in this project');
+    await message().fill('');
     check('Client route is private noindex', (await page.locator('meta[name=robots]').getAttribute('content')).includes('noindex'));
     for (const theme of ['Dark', 'Light', 'Warm dark', 'Fresh light', 'Warm light']) {
-      await page.getByRole('button', { name: 'Choose appearance', exact: true }).click(); await page.getByRole('button', { name: theme, exact: true }).click(); await page.keyboard.press('Escape');
+      await choosePrivateAppearance(page, theme);
       check(theme + ' contact choices have aligned radios and full label targets', await page.locator('.client-contact-choices label').evaluateAll(labels => labels.length === 2 && labels.every(label => { const a = label.getBoundingClientRect(), b = label.querySelector('input').getBoundingClientRect(); return a.height >= 44 && b.width <= 24 && b.height <= 24 && Math.abs((a.top + a.height / 2) - (b.top + b.height / 2)) <= 1; })));
       for (const width of [320, 390, 768, 1024, 1440, 1920]) { await page.setViewportSize({ width, height: 1000 }); check(theme + ' ' + width + ' portal has no overflow', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); }
     }

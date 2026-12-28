@@ -1,0 +1,16 @@
+.support-help {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:24px;
+  border-block-start:1px solid var(--studio-line);
+}
+.support-help h2 { font-size:var(--studio-type-form-section); line-height:1.25; margin-block-end:12px; }
+.support-help a { color:inherit; text-decoration:underline; text-underline-offset:.22em; }
+.support-help :is(p,label) { max-width:68ch; }
+#support-chat { flex:1 0 100%; min-width:0; }
+#support-chat form { max-width:760px; display:grid; gap:14px; }
+#support-chat [role=log] { max-height:38svh; overflow:auto; scrollbar-width:thin; }
+#support-chat [role=log] > div { padding-block:14px; border-top:1px solid var(--studio-line); }
+#support-chat [role=log] a { display:inline-block; padding:10px 20px 10px 0; }
+#support-chat textarea { width:100%; padding:14px; background:var(--studio-raised); color:var(--studio-text); border:1px solid var(--studio-control-line); border-radius:14px; font:inherit; font-size:1rem; resize:vertical; }
+#support-chat textarea:focus-visible { outline:2px solid var(--studio-focus); outline-offset:4px; }
+#support-chat [aria-disabled=true] { cursor:not-allowed; opacity:.65; }
+#support-chat .studio-text-link { background:none; color:inherit; cursor:pointer; }

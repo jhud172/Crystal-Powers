@@ -10,7 +10,7 @@
 .product-dashboard[data-signin="true"] .product-dashboard-heading > p { margin-top: .65rem; color: var(--studio-muted); }
 .product-signin-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  grid-template-columns: minmax(0, 34rem) minmax(0, 28rem);
   gap: clamp(1.1rem, 3vw, 2.6rem);
   align-items: start;
   margin-top: clamp(1.4rem, 4vw, 2.8rem);
@@ -28,9 +28,12 @@
   background: var(--studio-bg);
 }
 .product-signin-context {
-  background: radial-gradient(ellipse at 5% 0%, color-mix(in srgb, var(--studio-accent) 12%, transparent), transparent 70%), var(--studio-raised);
+  align-content: center;
   justify-items: start;
+  border: 0;
+  background: radial-gradient(ellipse at 12% 8%, color-mix(in srgb, var(--studio-signal) 9%, transparent), transparent 64%);
 }
+.product-signin-context .product-signin-route { display: inline-flex; align-items: center; min-height: 44px; font-weight: 710; text-decoration: underline; text-underline-offset: .24em; }
 .product-signin h2,
 .product-signin-context h2 { margin: 0; font-size: clamp(1.3rem, 2.5vw, 1.8rem); line-height: 1.25; }
 .product-signin p,
@@ -71,7 +74,7 @@
 }
 .product-signin-step .product-signin-code {
   font-family: ui-monospace, Consolas, monospace;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums slashed-zero;
   letter-spacing: 0.09em;
 }
 .product-signin-format {
@@ -126,6 +129,7 @@
 .product-signin .product-signin-text:disabled { color: var(--studio-muted); text-decoration: none; }
 .product-signin-recovery { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .75rem; }
 .product-signin-feedback:empty { display: none; }
+.product-signin-feedback [role="status"] { color: var(--studio-success); }
 .product-signin-feedback p[role="alert"] { color: var(--studio-error); }
 .product-signin .product-signin-privacy { display: inline-flex; align-items: center; justify-self: start; text-decoration: underline; text-underline-offset: .24em; }
 .product-signin-context .product-dashboard-entry { margin: .4rem 0 0; width: 100%; border-top: 1px solid var(--studio-line); }
@@ -135,3 +139,7 @@
   .product-signin-layout { grid-template-columns: minmax(0,1fr); }
   .product-signin-context img { width: 36px; height: auto; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .product-signin :is(.product-signin-steps, .product-signin-step, input, button) { transition:none; }
+}
+.studio-shell[data-reduced-effects="true"] .product-signin :is(.product-signin-steps, .product-signin-step, input, button) { transition:none; }

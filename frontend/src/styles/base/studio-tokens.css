@@ -53,11 +53,11 @@ body[data-theme="classic"] .studio-shell, .appearance-palette[data-sample-theme=
   --studio-control-line: #8d785f;
 }
 body[data-theme="clean"] .studio-shell, .appearance-palette[data-sample-theme="clean"] {
-  --studio-bg: #f8f4ed; --studio-raised: #efe7dd; --studio-text: #242222;
-  --studio-muted: #625851; --studio-line: #d2c4b8; --studio-accent: #a43f2d;
-  --studio-signal: #a43f2d; --studio-button-text: #f8f4ed;
-  --studio-error: #a22c28; --studio-success: #216345; --studio-focus: #a43f2d;
-  --studio-control-line: #9a8171;
+  --studio-bg: #f6f9ff; --studio-raised: #e7effa; --studio-text: #101f36;
+  --studio-muted: #445773; --studio-line: #bdcde1; --studio-accent: #2054a4;
+  --studio-signal: #2054a4; --studio-button-text: #f6f9ff;
+  --studio-error: #a22c28; --studio-success: #216345; --studio-focus: #2054a4;
+  --studio-control-line: #6882a4;
   color-scheme: light;
 }
 body[data-theme="fresh"] .studio-shell, .appearance-palette[data-sample-theme="fresh"] {

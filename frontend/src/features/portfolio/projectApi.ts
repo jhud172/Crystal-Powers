@@ -47,6 +47,15 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   return body as T;
 }
 
+function isPublishedProject(value: unknown): value is PublicProject {
+  const item = value as Partial<PublicProject> | null;
+  const content = item?.content;
+  return typeof item?.slug === "string" && !!item.slug && typeof content?.title === "string"
+    && typeof content.summary === "string" && Object.prototype.hasOwnProperty.call(categoryLabel, content.category)
+    && Array.isArray(content.gallery) && content.gallery.every(image => typeof image?.mediaId === "string")
+    && Array.isArray(content.technologies) && content.technologies.every(name => typeof name === "string");
+}
+
 /** Revalidate while visible so owner publication changes appear without a deployment. */
 export function usePublishedProjects(slug?: string) {
   const [projects, setProjects] = useState<PublicProject[]>([]);
@@ -60,8 +69,12 @@ export function usePublishedProjects(slug?: string) {
     setLoading(true);
     const fetchProjects = async () => {
       try {
-        const result = await api<PublicProject[] | PublicProject>(slug ? `/api/projects/${encodeURIComponent(slug)}` : "/api/projects", { signal: abort.signal });
-        if (live) { setProjects(Array.isArray(result) ? result : [result]); setError(null); }
+        const result = await api<unknown>(slug ? `/api/projects/${encodeURIComponent(slug)}` : "/api/projects", { signal: abort.signal });
+        const items = slug ? [result] : result;
+        if (!Array.isArray(items) || !items.every(isPublishedProject) || (slug && items[0].slug !== slug)) {
+          throw new ApiError(502, "We couldn’t read the published work. Please try again.");
+        }
+        if (live) { setProjects(items); setError(null); }
       } catch (failure) {
         if (live && !(failure instanceof DOMException && failure.name === "AbortError")) { setProjects([]); setError(failure as ApiError); }
       } finally { if (live) setLoading(false); }

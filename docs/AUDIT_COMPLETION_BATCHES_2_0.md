@@ -1,5 +1,66 @@
 # Crystal Powers 2.0 — completion checklists and batch execution
 
+## Studio upgrade, 27 December 2026
+
+This local acceptance record is separate from the historical 2.0 checklist below. Start at `7e4fcf311ce410d16d85a813622ce13f43780b40` on `James/crystal-studio-upgrade`, in the sibling `Crystal-Powers-Studio` worktree. The public index matched the baseline build's JS and CSS filenames. Preserve both older worktrees and their independent edits. The studio integration owner joins and verifies the batches. The public, Docks and private workflow owners test their respective changes with synthetic data.
+
+The goal is a fast route from seeing a real build to understanding the price and sending a useful brief. The service-led and project-led openings were compared at 390 and 1440 pixels. The project-led version shows the approved desktop design with its mobile alternative, the offer and a direct action. Use the published collection only. The only verified client example was Clare’s Life Celebrations. No automated greeting or tutorial should return. Keep the independent Prism Gate and optional Support text chat.
+
+| Batch | Share | Owner and acceptance evidence |
+| --- | ---: | --- |
+| CP1 | 5 | Integration. Verified baseline, isolated branch, before captures and three cold visits plus a warm revisit per route. |
+| CP2 | 10 | Integration. Direct visits, storage denial, optional Support, menu and navigation. |
+| CP3 | 15 | Integration. Home, appearance, design comparison, motion, fallbacks. |
+| CP4 | 15 | Public. Work, case, Studio, package choices, price and monthly treatment. |
+| CP5 | 15 | Public. Support, attachments, review and retry. Integration checks a single persisted row. |
+| CP6 | 10 | Docks. Public pages, releases, account access, recovery, dashboard and billing. |
+| CP7 | 10 | Private. Client, team and owner permissions, drafts and signed-in journeys. |
+| CP8 | 10 | Integration. Discoverability, accessibility, recovery, routes, performance and lifecycle. |
+| CP9 | 10 | Integration. Candidate inventory, independent review, regression checks and local handover. |
+
+Local acceptance is complete for CP1 through CP9, totalling 100% of the local scope. Production release is separate.
+
+### Accepted behaviour and test evidence
+
+The preview package has SHA-256 `0ed3453428b1c4b2c2fd457a43c1ff977a18712d5ab59bbc4f2a33f5d2c1c76b`. Its entry assets are `index-Bfy3vkf6.js` and `index-CC086dBq.css`. Evidence for this session is held locally under the chat's `studio` folder, with repository browser reports in ignored `.codex-runtime/qa`. Use `optical-prism-gate.log` for the corrected final Prism Gate run. A previous test pressed Escape before the new appearance had finished applying, cancelling the choice.
+
+* The desktop homepage brings the real site alongside the offer. A 390 px phone shows both actions and the project without dismissing a greeting. A missing or malformed project response leaves a usable service path and a working retry. There is no first-visit state, tutorial download or assistant call in the entry path. Optional text chat opens within Support. Closing it or leaving the page clears its memory.
+* A first-time visitor used to dismiss the welcome before seeing the offer. The project capture also required opening the experience. It is now visible on arrival, and the case study is one link away. The Services link still takes one navigation from Home, with the starting price visible immediately on the new Services page. In the 390 px comparison, the first usable chooser moved from about 1,289 px to 541 px down the page. Website support still takes one route choice from Support. A topic link now carries the issue into the form.
+* Counting page and stage actions from the case study, the old journey used Discuss, Review and Send plus a mandatory reply-method choice. The new one uses Discuss, Continue, Review and Send with email already selected. Both carry the example. Three manual inputs replace four for an ordinary email reply. This is one fewer required decision, with the same total action count when including the previous selector. Optional input, scope, files and drafts survive internal navigation in that tab. Reloading or closing the tab clears them. Users may also explicitly reset the draft.
+* Real synthetic POST requests on a fresh PostgreSQL preview returned the same ID and key on retry. The count changed from zero to one enquiry and one receipt, with one failed notification and zero sent. With delivery switched off, the expected 503 response displayed the saved state. Separate isolated and simulated cases cover slow replies, file errors, validation, success, re-entry, altered requests and duplicates.
+* Edge passed 750 commercial checks across the enquiry, retry, illustration, immersive and liquid controls suites. Another synthetic H2 owner session ran 249 checks including MFA, private uploads, publication, conflicts, revision rollback and archive. Its evidence is in `studio/portfolio-7d73f12b/.codex-runtime/qa/portfolio-pc/report.json`. The case screen fits 42 combinations of device choice and width in the PostgreSQL preview. Docks browser fixtures cover three sizes and four account scenarios. The actual loopback route verifier confirms an unlisted installer, disabled sign-in providers and protected reports.
+* The 21 private browser suites passed 1,250 checks using synthetic sessions. Five additional design audits passed 274 checks. Channels respect permissions, a changed grant hides the private content and clears the corresponding draft, the owner can find unpublished changes and the client view shows recent progress and outstanding actions.
+* Chromium, Firefox and WebKit passed 36 route and width cases each. The Chromium sample included automated axe checks. Separately, 28 document and redirect checks, 19 internal link paths and three social image paths passed. The shell, navigation, public anchors, direct entry, Home, appearance, enlarged text, 200% and 400% Edge zoom, motion lifecycle and separate Prism Gate checks passed. Profile changes, reduced motion, keyboard focus, deliberate WebGL loss and recovery were exercised. The design reference passed 334 checks.
+* Vite and TypeScript passed using the existing locked dependencies. Animation, font, Liquid Light, web asset and poster checks passed. Gradle ran offline with the freshly built frontend, and the package audit found 174 matching assets and no stale files. All 338 H2 tests passed. The isolated PostgreSQL baseline passed 338 checks. The updated Java sources passed 79 targeted PostgreSQL checks, including 28 for Docks. A combined filtered run left data between the Docks and owner fixtures. Both groups passed on independent fresh clusters. Do not infer that the order dependency has been repaired. The optional Three.js chunk still causes Vite's size warning. Home loads no 3D model on entry.
+
+### Measurements
+
+The comparison alternated the baseline and upgrade on the same PC with separate synthetic PostgreSQL databases. Chrome 159 ran at 390 × 844, 1× pixel density, native CPU and unthrottled loopback. Each version had three fresh contexts and one immediate revisit per page. Values below are cold medians. See `Crystal-Powers-review.html` for ranges, warm visits, transferred resources by type and 20 screenshots. No field INP, paid-project or conversion measurements were available.
+
+| Route | Resources in kB, before → after | Requests | LCP in ms | Long-task excess in ms |
+| --- | ---: | ---: | ---: | ---: |
+| Home | 1,261.8 → 888.2 | 13 → 11 | 284 → 316 | 41 → 53 |
+| Case study | 530.0 → 437.9 | 13 → 11 | 220 → 228 | 0 → 0 |
+| Services | 332.6 → 240.4 | 10 → 8 | 204 → 204 | 29 → 35 |
+| Contact | 332.6 → 240.4 | 10 → 8 | 200 → 176 | 15 → 8 |
+| Crystal Docks | 248.4 → 251.3 | 11 → 12 | 452 → 488 | 0 → 2 |
+
+Median layout shift was zero across the five routes. The first screen transferred 29.6% less on Home. A separate paint trace showed the old welcome graphic as the largest element and the real case-study capture in its place. That trade-off keeps the project immediately visible. Docks checks the terms endpoint before offering the link. Its extra request avoids presenting unpublished terms. Timing ranges overlap on short runs and the few milliseconds of movement on the case study cannot establish a durable change in speed.
+
+Seven desktop Home → case → Back cycles retained 476 DOM nodes and 239 JS event listeners after collection, with no active project canvas. Used JS heap grew from 4.07 to 4.96 MiB and levelled off over the final two cycles. The settled preview switch took 5–14 ms to two animation frames using an in-page timer. The first unpaused automation run included a 615 ms outlier across the browser driver, followed by 18–31 ms. These diagnostic timings cannot predict first use on a real handset.
+
+### Recovery and release boundary
+
+Use the local preview at `http://127.0.0.1:18084/`. From the local review folder run `stop-studio.ps1` in PowerShell 7 to stop the isolated Java and PostgreSQL preview. Use `start-studio.ps1` to open a fresh synthetic instance. Never enter real personal data. The approved client captures are local fixtures. Privacy and terms data in this preview are samples.
+
+For a production rollback, restore the last healthy Render deploy built from `7e4fcf311ce410d16d85a813622ce13f43780b40`. Revert the release commit on main before a later automatic deployment. Verify the health endpoint, public pages and published project after recovery. Leave the production database and storage intact.
+
+For rollback, stop the preview and use the original worktree. Neither older checkout was changed. To restore the exact baseline alongside this work, run `git worktree add --detach ../Crystal-Powers-baseline 7e4fcf311ce410d16d85a813622ce13f43780b40` from the new worktree with a vacant destination. The session patch contains the complete source delta and can be checked with `git apply --check` from that fresh baseline. It is unnecessary to reset a working copy. No database migration is required for this change.
+
+No deployment, mail delivery, live identity provider, payment, hosted AI or store transaction was attempted. Before release, review approved terms and privacy copy, production publishing permissions and installer availability, test the configured providers separately and check on physical phones and with assistive technology. Use authorised records to compare qualified enquiries per eligible visit, enquiry-to-paid conversion and booked value across matched periods. Deduplicate references and exclude spam, staff tests and general support. Keep personal messages and contact details out of analytics.
+
+## Earlier audit
+
 Started 30 October 2026 against `8d5bf15`, tracking the initial **24 open named audit items** and **eight phase sign-offs**. HUB-11, MOTION-03 and HUB-10 are now accepted locally: **135/156 checked,21 named items still open**. The main audit remains the acceptance authority. Completed implementation, local test evidence, real-provider evidence and owner sign-off are recorded separately.
 
 ## Execution contract

@@ -7,5 +7,62 @@
   "deliveryBytes": 929946,
   "sourceSha256": "8ca71dc8684d6b7ac4eb41af323b739e5b8f0984bbf4fe9ab8410891c66335f8",
   "deliverySha256": "9b28b6fc3bf95bb8923ab2cbc9de5cfcc41a74dc5d5c9a0635259cb48d6e096c",
-  "lossless": true
+  "lossless": true,
+  "derivatives": [
+    {
+      "file": "hero-768.webp",
+      "width": 768,
+      "height": 512,
+      "crop": null,
+      "resampling": "Lanczos",
+      "losslessEncoding": true,
+      "bytes": 277602,
+      "sha256": "c1b70e6e2f53207a989c581b12f22b9f17cbe642b20ba1137a081cee187289be",
+      "decodedPixelsSha256": "cf8923733bc191a2c1375fd8390c6938160121a4cc38d6b1b164d6a00c0811f7"
+    },
+    {
+      "file": "hero-1152.webp",
+      "width": 1152,
+      "height": 768,
+      "crop": null,
+      "resampling": "Lanczos",
+      "losslessEncoding": true,
+      "bytes": 643068,
+      "sha256": "67548de9989117d2a14b65ecc6542bc3a934f35d53b93bded28759655efcb687",
+      "decodedPixelsSha256": "81468c5026c03af189b25c4aa06ec0cedfe65530854aacc8d7581033e18c115d"
+    },
+    {
+      "file": "hero-portrait-360.webp",
+      "width": 360,
+      "height": 576,
+      "crop": [
+        556,
+        0,
+        1196,
+        1024
+      ],
+      "resampling": "Lanczos",
+      "losslessEncoding": true,
+      "bytes": 153574,
+      "sha256": "ab5ecbfe802e372532bf8ed842113784b2b3eabd9b7e4a0e3ee7cd8fecc33d86",
+      "decodedPixelsSha256": "b7b548d021eb5d6d87000dc15a7e8b7a240ac96ded006457b01a9f2dbbf39f99"
+    },
+    {
+      "file": "hero-portrait-640.webp",
+      "width": 640,
+      "height": 1024,
+      "crop": [
+        556,
+        0,
+        1196,
+        1024
+      ],
+      "resampling": "none",
+      "losslessEncoding": true,
+      "bytes": 452104,
+      "sha256": "97b0aced79e6edba48ff25a3b672388ee5fca29ca5a8158418e5d911cf6dcef2",
+      "decodedPixelsSha256": "da0d082869fd3b19ccda056a34ad16a80d0772b4b53dd273d9b870449f6c3a79"
+    }
+  ],
+  "portraitFocalPoint": "62% centre, matching existing CSS; only selected at aspect ratio <=5/8"
 }

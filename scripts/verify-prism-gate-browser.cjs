@@ -1,4 +1,4 @@
-/* Returning-visitor feature regression; first-visit Companion is verified separately. */
+/* Direct-entry regression on a new browser profile. */
 /* Local built frontend only; synthetic GETs, no business or provider writes. */
 const { chromium } = require(process.env.CRYSTAL_PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
@@ -26,7 +26,7 @@ function check(name, result) { assert.ok(result, name); report.checks.push(name)
       if (locations.has(location)) window.__prismOpticalPulse = value;
       return write.call(this, location, value);
     };
-    localStorage.setItem('crystal_prism_visit_v1', JSON.stringify({status:'completed',version:1}));
+
     // Observe actual canvas draw positions without exposing particle state in production.
     const clear = CanvasRenderingContext2D.prototype.clearRect;
     const arc = CanvasRenderingContext2D.prototype.arc;
@@ -196,8 +196,7 @@ function check(name, result) { assert.ok(result, name); report.checks.push(name)
     check('Explicit retry rebuilds one working canvas', await page.locator('.opening-canvas canvas').count() === 1);
     await page.keyboard.press('Escape'); await phase('closed');
     for (const label of ['Dark', 'Light', 'Warm dark', 'Fresh light', 'Warm light']) {
-      await page.getByRole('button', { name: 'Choose appearance', exact: true }).click();
-      await page.locator('#appearance-panel').getByRole('button', { name: label, exact: true }).click(); await page.keyboard.press('Escape');
+      await require('./lib/private-appearance.cjs').choosePrivateAppearance(page, label);
       await gate.scrollIntoViewIfNeeded();
       check(label + ': page has no horizontal overflow', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await gate.screenshot({ path: path.join(output, label.replaceAll(' ', '-') + '.png') });

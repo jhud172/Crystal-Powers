@@ -1,5 +1,6 @@
 import { createContext, Dispatch, PropsWithChildren, SetStateAction, useContext, useRef, useState, type MutableRefObject } from "react";
 import { ContactFormState, initialContactForm } from "./FormFields";
+import type { SupportTopic } from "../support/supportTopics";
 
 export const enquiryIntents = [
   { value: "website", label: "Website", detail: "A new site or a refresh." },
@@ -16,6 +17,8 @@ export function isEnquiryIntent(value: string | null): value is EnquiryIntent {
 type Brief = {
   form: ContactFormState;
   setForm: Dispatch<SetStateAction<ContactFormState>>;
+  supportTopic?: SupportTopic;
+  setSupportTopic: Dispatch<SetStateAction<SupportTopic | undefined>>;
   files: File[];
   setFiles: Dispatch<SetStateAction<File[]>>;
   sending: boolean;
@@ -29,12 +32,20 @@ const EnquiryContext = createContext<Brief | null>(null);
 /** Visit-level memory only: no personal fields or files in storage, cookies or URLs. */
 export function EnquiryProvider({ children, startingIntent = initialContactForm.intent }: PropsWithChildren<{ startingIntent?: string }>) {
   const [form, setForm] = useState(() => ({ ...initialContactForm, intent: startingIntent }));
+  const [supportTopic, setSupportTopic] = useState<SupportTopic>();
   const [files, setFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const submission=useRef<{signature:string;key:string;endpoint:string} | null>(null);
   const fileIds=useRef(new WeakMap<File,string>());
   function fileIdentity(file:File){let id=fileIds.current.get(file);if(!id){id=crypto.randomUUID();fileIds.current.set(file,id);}return id;}
-  return <EnquiryContext.Provider value={{ form, setForm, files, setFiles, sending, setSending, submission, fileIdentity, reset: (keepIntent = false) => { submission.current=null;fileIds.current=new WeakMap();setForm(current => ({ ...initialContactForm, intent: keepIntent ? current.intent : startingIntent })); setFiles([]); } }}>{children}</EnquiryContext.Provider>;
+  function reset(keepIntent = false) {
+    submission.current = null;
+    fileIds.current = new WeakMap();
+    setForm(current => ({ ...initialContactForm, intent: keepIntent ? current.intent : startingIntent }));
+    setSupportTopic(undefined);
+    setFiles([]);
+  }
+  return <EnquiryContext.Provider value={{ form, setForm, supportTopic, setSupportTopic, files, setFiles, sending, setSending, submission, fileIdentity, reset }}>{children}</EnquiryContext.Provider>;
 }
 
 export function useEnquiry() {

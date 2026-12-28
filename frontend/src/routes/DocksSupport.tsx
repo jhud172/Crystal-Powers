@@ -7,15 +7,15 @@ import "../styles/pages/docks-support.css";
 const topics = [
   {
     title: "Installing or opening the Windows app",
-    answer: <>Crystal Docks runs on Windows 11 (x64). You can download the installer without signing in. Once the app opens, sign in with your Crystal Powers account to run a device check.</>,
+    answer: <>Crystal Docks runs on Windows 11 (x64). Get it from Microsoft Store. A direct installer is also listed when available. Once the app opens, sign in with your Crystal Powers account to run a device check.</>,
     link: "/projects/docks#get-docks",
-    action: "Check installer availability",
+    action: "See Windows download options",
   },
   {
     title: "Signing in or finding your email code",
     answer: <>Use the email address you registered with, or continue with Google if that’s how you sign in. If your code hasn’t arrived, check your junk folder and the address you entered before requesting another code.</>,
-    link: "/account/dashboard",
-    action: "Open Crystal Powers sign-in",
+    link: "/account/dashboard/docks",
+    action: "Sign in to Crystal Docks",
   },
   {
     title: "Managing a subscription",
@@ -77,5 +77,6 @@ export default function DocksSupport() {
         <EnquiryProvider startingIntent="support"><EnquiryForm docksSupport /></EnquiryProvider>
       </div>
     </section>
+    <Link className="studio-text-link" to="/support">Support for a studio website project ↗</Link>
   </article>;
 }

@@ -65,7 +65,10 @@ function RequestDetail({ id, inboxExpired, permissions:workspacePermissions, onE
   const [updateRevision,setUpdateRevision]=useState(0),[historyOpen,setHistoryOpen]=useState(false);
   const [detail, setDetail] = useState<Detail | null>(null), [assignees, setAssignees] = useState<Assignee[]>([]), [reading,setReading]=useState(true);
   const requestRead=useRef<AbortController | null>(null);
-  const permissions=detail?.permissions || workspacePermissions;
+  // A request may predate the latest workspace refresh. Both grants must still apply.
+  const permissions = workspacePermissions.filter(permission => detail?.permissions.includes(permission));
+  const canReply = permissions.includes("REPLY_SUPPORT");
+  const canTrack = permissions.includes("UPDATE_TRACKING");
   const verified=useRef(false),recovered=useRef(false);
   const [expired,setExpired]=useState(false);
   const [error, setError] = useState(""), [requestBusy, setBusy] = useState(false), [notice, setNotice] = useState("");
@@ -80,6 +83,19 @@ function RequestDetail({ id, inboxExpired, permissions:workspacePermissions, onE
   const [body, setBody] = useState(""), [kind, setKind] = useState<"CLIENT" | "INTERNAL">("CLIENT");
   const live = useRef(true), pending = useRef(false), version = useRef(0);
   const messageKey = useRef<{ signature: string; key: string } | null>(null), loadGeneration = useRef(0);
+  useEffect(() => {
+    if (!detail) return;
+    if (!canReply) {
+      setBody(""); setKind("CLIENT"); setFilesToEmail([]); messageKey.current = null;
+    }
+    if (!canTrack) {
+      const request = detail.request;
+      version.current = request.version;
+      setTracking({ state: request.state, progress: request.progress, nextStep: request.nextStep,
+        projectScope: request.projectScope ?? "", assignedMemberId: request.assignedMemberId ?? "" });
+      setTrackingDirty(false);
+    }
+  }, [detail, canReply, canTrack]);
   const writeDisabled=busy || reading || expired || inboxExpired || !verified.current;
   const dirty = trackingDirty || !!body.trim() || billingDirty || clientAccessDirty;
   useNavigationProtection(dirty || busy, busy ? "A request change is in progress. Leave before its result is confirmed?" : "Discard unsaved request changes?");
@@ -101,13 +117,17 @@ function RequestDetail({ id, inboxExpired, permissions:workspacePermissions, onE
   }
   function retained():SupportDraft{return draftMemory.support.drafts[id] || {message:null,tracking:null};}
   function changeMessage(value:string,target:"CLIENT"|"INTERNAL"=kind){
+    if (target === "CLIENT" && kind === "INTERNAL" && value.trim() &&
+        !window.confirm("Use this private note as a client message? Check it for internal details before saving. Nothing will be shared yet.")) return;
     const previous=retained();const signature=JSON.stringify([target,value.trim()]);
     const submission=previous.message?.submission?.signature===signature ? previous.message.submission : null;
     if(putDraft({...previous,message:value.trim() ? {body:value,kind:target,submission} : null})){setBody(value);setKind(target);messageKey.current=submission;}
   }
   async function load(resetTracking: boolean) {
+    if (!live.current) return;
     const current = ++loadGeneration.current;requestRead.current?.abort();const abort=new AbortController();requestRead.current=abort;setReading(true);
-    try { const [result,eligible] = await Promise.all([api<Detail>(`/api/team/support/requests/${id}/overview`,{signal:abort.signal}),api<Assignee[]>("/api/team/support/assignees",{signal:abort.signal})]); if (live.current && current === loadGeneration.current) { if(result.actorScope!==actorScope || draftMemory.scope!==actorScope)throw new ApiError(401,"Your account changed. Confirm it again before recovering request drafts.");verified.current=true;setExpired(false);setDetail(result);setAssignees(eligible);setUpdateRevision(value=>value+1);onUpdate(result.request);
+    try { const [result,eligible] = await Promise.all([api<Detail>(`/api/team/support/requests/${id}/overview`,{signal:abort.signal}),api<Assignee[]>("/api/team/support/assignees",{signal:abort.signal})]); if (live.current && current === loadGeneration.current) { if(result.actorScope!==actorScope || draftMemory.scope!==actorScope)throw new ApiError(401,"Your account changed. Confirm it again before recovering request drafts.");if (!result.permissions?.includes("READ_SUPPORT")) throw new ApiError(403, "You no longer have access to this request.");
+      verified.current=true;setExpired(false);setDetail(result);setAssignees(eligible);setUpdateRevision(value=>value+1);onUpdate(result.request);
       const saved=retained();if(!result.permissions.includes("REPLY_SUPPORT"))saved.message=null;if(!result.permissions.includes("UPDATE_TRACKING"))saved.tracking=null;putDraft(saved);
       if(!recovered.current){recovered.current=true;if(saved.message){setBody(saved.message.body);setKind(saved.message.kind);messageKey.current=saved.message.submission;}if(saved.tracking){const {expectedVersion,...fields}=saved.tracking;version.current=expectedVersion;setTracking({...fields,projectScope:fields.projectScope ?? result.request.projectScope ?? ""});setTrackingDirty(true);setNotice(expectedVersion===result.request.version ? "Request drafts recovered. Review them before saving." : "Progress draft recovered against an earlier version. Review current progress; saving will report a conflict until you deliberately reload or resolve it.");}else{version.current=result.request.version;setTracking({state:result.request.state,progress:result.request.progress,nextStep:result.request.nextStep,projectScope:result.request.projectScope || "",assignedMemberId:result.request.assignedMemberId || ""});}if(saved.message && !saved.tracking)setNotice("Unsent request message recovered. Its retry key was retained; nothing was emailed or shared.");}
       else if(resetTracking){version.current=result.request.version;setTracking({state:result.request.state,progress:result.request.progress,nextStep:result.request.nextStep,projectScope:result.request.projectScope || "",assignedMemberId:result.request.assignedMemberId || ""});setTrackingDirty(false);putDraft({...retained(),tracking:null});} } }
@@ -122,7 +142,7 @@ function RequestDetail({ id, inboxExpired, permissions:workspacePermissions, onE
   async function saveMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();if(writeDisabled || !permissions.includes("REPLY_SUPPORT"))return; await perform(async () => { const signature = JSON.stringify([kind, body.trim()]); if (!messageKey.current || messageKey.current.signature !== signature) messageKey.current = { signature, key: crypto.randomUUID() }; if(!putDraft({...retained(),message:{body,kind,submission:messageKey.current}}))return;await api<Message>(`/api/team/support/requests/${id}/messages`, { method: "POST", body: JSON.stringify({ kind, body, submissionKey: messageKey.current.key }) }); if (live.current) {putDraft({...retained(),message:null}); setBody(""); messageKey.current = null; setNotice(kind === "INTERNAL" ? "Internal note saved. It has not been sent to the client." : "Client message saved. Review it, then share it to the private portal or send an email if available."); } await load(false); });
   }
-  async function send(message: Message) { if(message.deliveryState!=="SAVED" && !window.confirm("The previous email outcome is unconfirmed. Check the recipient and provider delivery record first. Retrying may send another email. Retry now?"))return; await perform(async () => { await api(`/api/team/support/requests/${id}/messages/${message.id}/send`, { method: "POST" }); if (live.current) setNotice("The email provider accepted the client message. This does not confirm that it was read."); await load(false); }); }
+  async function send(message: Message) { if(writeDisabled || !canReply)return; if(message.deliveryState!=="SAVED" && !window.confirm("The previous email outcome is unconfirmed. Check the recipient and provider delivery record first. Retrying may send another email. Retry now?"))return; await perform(async () => { await api(`/api/team/support/requests/${id}/messages/${message.id}/send`, { method: "POST" }); if (live.current) setNotice("The email provider accepted the client message. This does not confirm that it was read."); await load(false); }); }
   const selectedFiles = detail?.attachments.filter(file => filesToEmail.includes(file.id)
     && !file.removedAt && file.scanState === "CLEAN" && file.reviewState === "APPROVED") ?? [];
   const selectedBytes = selectedFiles.reduce((total, file) => total + file.sizeBytes, 0);
@@ -179,7 +199,21 @@ function RequestDetail({ id, inboxExpired, permissions:workspacePermissions, onE
           onClick={() => void emailFiles()}>Email selected attachments</button>
       </div>}
     </section>}
-    {permissions.includes("REPLY_SUPPORT") && <form className="admin-form" onSubmit={event => void saveMessage(event)}><h4>Write an update</h4><label htmlFor="support-message-kind">Who is this for?</label><select id="support-message-kind" disabled={writeDisabled} value={kind} onChange={event => changeMessage(body,event.target.value as "CLIENT" | "INTERNAL")}><option value="CLIENT">The client</option><option value="INTERNAL">Internal team note</option></select><label htmlFor="support-message-body">{kind === "CLIENT" ? "Message for the client" : "Private team note"}</label><textarea id="support-message-body" disabled={writeDisabled} required maxLength={4000} value={body} onChange={event => changeMessage(event.target.value)} /><p>{kind === "CLIENT" ? "Save and review your message, then share it to the private portal. Email is a separate action when available." : "Internal notes are visible to authorised staff and are never sent as client emails."}</p><button className="admin-primary" disabled={writeDisabled || !body.trim()}>Save {kind === "CLIENT" ? "client message" : "internal note"}</button><button type="button" className="admin-text-button" disabled={writeDisabled || !body.trim()} onClick={()=>{if(window.confirm("Discard this request’s unsent message?"))changeMessage("");}}>Discard message draft</button></form>}
+    {permissions.includes("REPLY_SUPPORT") && <form className="admin-form support-update-editor" data-audience={kind} onSubmit={event => void saveMessage(event)}>
+      <h4>Write an update</h4>
+      <label htmlFor="support-message-kind">Who is this for?</label>
+      <select id="support-message-kind" disabled={writeDisabled} value={kind} onChange={event => changeMessage(body,event.target.value as "CLIENT" | "INTERNAL")}>
+        <option value="CLIENT">The client</option>
+        <option value="INTERNAL">Internal team note</option>
+      </select>
+      <p id="support-update-visibility" role="status">{kind === "CLIENT"
+        ? "Save a draft for review. Sharing it in the client portal and emailing it are separate actions."
+        : "Only authorised staff can see this note. It stays out of the client portal and email."}</p>
+      <label htmlFor="support-message-body">{kind === "CLIENT" ? "Message for the client" : "Private team note"}</label>
+      <textarea id="support-message-body" aria-describedby="support-update-visibility" disabled={writeDisabled} required maxLength={4000} value={body} onChange={event => changeMessage(event.target.value)} />
+      <button className="admin-primary" disabled={writeDisabled || !body.trim()}>Save {kind === "CLIENT" ? "client message" : "internal note"}</button>
+      <button type="button" className="admin-text-button" disabled={writeDisabled || !body.trim()} onClick={()=>{if(window.confirm("Discard this request’s unsent message?"))changeMessage("");}}>Discard message draft</button>
+    </form>}
     {detail.contactPreference === "PORTAL_ONLY" ? <p>This client wants portal-only support updates. Save the client message, then share it to their portal. Refresh to check their latest preference.</p> : !detail.emailAvailable && <p>Company email is not configured yet. Client messages can be saved here.</p>}
     <SupportUpdateFeed<Message> key={`${id}:messages`} request={id} kind="MESSAGES" title="Conversation and notes" revision={updateRevision} disabled={writeDisabled} onExpired={onExpired} render={message=><><div><strong>{message.author}</strong><span>{message.kind === "INTERNAL" ? "Private team note" : "Client message"}</span><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString("en-GB")}</time></div><p>{message.body}</p>{message.kind === "CLIENT" && <><small>{deliveryLabel[message.deliveryState] || message.deliveryState}{message.portalVisible ? " · Shared to client portal" : " · Not shared to portal"}</small>{message.deliveryState === "SENDING" && <p>Refresh to check this email’s status. If it remains unconfirmed for 15 minutes, check the provider delivery record before retrying.</p>}{permissions.includes("REPLY_SUPPORT") && !message.portalVisible && <button className="admin-secondary" disabled={writeDisabled} onClick={() => { if (window.confirm("Share this message with the client in their private portal?")) void perform(async () => { await api(`/api/team/support/requests/${id}/messages/${message.id}/share`, { method: "POST" }); if (live.current) setNotice("Message shared to the private client portal. No email was sent."); await load(false); }); }}>Share to client portal</button>}{permissions.includes("REPLY_SUPPORT") && (["SAVED", "FAILED"].includes(message.deliveryState) || (message.deliveryState === "SENDING" && message.deliveryStartedAt !== null && Date.parse(message.deliveryStartedAt) <= Date.now()-15*60*1000)) && <button className="admin-secondary" disabled={writeDisabled || !detail.emailAvailable} onClick={() => void send(message)}>{message.deliveryState !== "SAVED" ? "Retry email" : "Send email to client"}</button>}</>}</>}/>
     <BillingDrafts actorScope={actorScope} draftMemory={draftMemory} onDraftPresence={onDraftPresence} requestId={id} canManage={permissions.includes("MANAGE_BILLING")} disabled={writeDisabled} onDirty={setBillingDirty} onBusy={setBillingBusy} onExpired={onExpired} />
