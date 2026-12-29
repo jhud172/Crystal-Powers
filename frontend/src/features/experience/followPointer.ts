@@ -1,4 +1,4 @@
-const actions = ".liquid-primary, .studio-button, .admin-primary, .studio-header-contact, .home-try";
+const actions = ".liquid-primary, .studio-button, .admin-primary, .studio-header-contact, .home-try, .docks-primary, .docks-secondary, .product-signin-primary, .product-signin-secondary";
 
 /** One passive pointer stream for both a card and its nested action. No idle loop. */
 export function followPointer(root: HTMLElement) {
