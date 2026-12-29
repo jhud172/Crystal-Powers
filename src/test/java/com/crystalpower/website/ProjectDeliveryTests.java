@@ -86,6 +86,14 @@ class ProjectDeliveryTests {
         submit(client, feedback, 200);
         var timeline = submit(root, command(root, 2, "REVISE", 1).put("body", "Date format updated."), 200);
         assertThat(timeline.at("/entries/1/change/target").asInt()).isEqualTo(1);
+        var overview = read(client, "/api/client/projects/" + request + "/overview");
+        assertThat(overview.path("deliveryIndex").size()).isEqualTo(2);
+        assertThat(overview.at("/deliveryIndex/0/title").asText()).isEqualTo("Booking screen");
+        assertThat(overview.at("/deliveryIndex/1/revision").asInt()).isEqualTo(3);
+        assertThat(overview.at("/deliveryIndex/1/action").asText()).isEqualTo("REVISE");
+        assertThat(overview.at("/deliveryIndex/1/target").asInt()).isEqualTo(1);
+        assertThat(overview.toString()).doesNotContain("Review the form", "Explain the date format",
+                "Date format updated", "preview.example.invalid", "Internal marker", "submissionKey", "Private brief");
         submit(client, command(client, 3, "APPROVE", 1), 409);
         submit(client, command(client, 2, "APPROVE", 3), 409);
         submit(root, command(root, 3, "APPROVE", 3), 403);
@@ -110,6 +118,9 @@ class ProjectDeliveryTests {
         submit(root, offer.put("days", "-1").put("price", "67.459"), 400);
         submit(root, offer.put("price", "67.45"), 200);
         var proposal = read(client, clientPath);
+        var index = read(client, "/api/client/projects/" + request + "/overview").path("deliveryIndex");
+        assertThat(index.at("/2/action").asText()).isEqualTo("OFFER_CHANGE");
+        assertThat(index.toString()).doesNotContain("pricePence", "calendarDays", "Extra work");
         assertThat(proposal.at("/entries/2/change/pricePence").asInt()).isEqualTo(6745);
         assertThat(proposal.at("/entries/2/change/calendarDays").asInt()).isEqualTo(-1);
         var staff = teams.create(workspace, "delivery-support@example.invalid", "Support", TeamRole.SUPPORT);
@@ -149,6 +160,8 @@ class ProjectDeliveryTests {
         var other = newRequest();
         mvc.perform(get(clientPath.replace(request.toString(), other.toString())).with(authentication(client)))
                 .andExpect(status().isNotFound());
+        mvc.perform(get("/api/client/projects/" + other + "/overview").with(authentication(client)))
+                .andExpect(status().isNotFound());
         mvc.perform(get(teamPath).with(authentication(client))).andExpect(status().isForbidden());
         var share = command(root, 0, "SHARE", null).put("title", "New").put("body", "Review");
         mvc.perform(post(teamPath).with(authentication(root)).contentType(MediaType.APPLICATION_JSON)
@@ -161,6 +174,8 @@ class ProjectDeliveryTests {
         submit(client, command(client, 0, "APPROVE", 1).put("actorScope", "CLIENT:" + UUID.randomUUID()), 403);
         db.update("UPDATE client_account SET credentials_version=credentials_version+1 WHERE id=?", clientId);
         mvc.perform(get(clientPath).with(authentication(client))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/client/projects/" + request + "/overview").with(authentication(client)))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test void concurrentRetriesAndConflictingDecisionsSerialiseOnTheProject() throws Exception {

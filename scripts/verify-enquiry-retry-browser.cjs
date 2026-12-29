@@ -176,7 +176,7 @@ const check = (name, value) => { assert.ok(value, name); report.checks.push(name
     check('Support sends only the current topic and no website plan', support.endpoint === '/api/contact' && support.body.includes('Support topic: Content or design update') && !support.body.includes('Discuss scope'));
     await page.locator('.studio-header').getByRole('link', { name: 'Crystal Powers home', exact: true }).click();
     await page.locator('main h1').waitFor();
-    await page.locator('.studio-header').getByRole('link', { name: 'Start a project', exact: true }).click();
+    await page.locator('.studio-header').getByRole('link', { name: 'Return to draft', exact: true }).click();
     await page.locator('#supportTopic').waitFor();
     check('A plain Contact return keeps the chosen topic in memory', await page.locator('#supportTopic').inputValue() === 'update' && !new URL(page.url()).searchParams.has('topic'));
     const supportRetry = await submit();

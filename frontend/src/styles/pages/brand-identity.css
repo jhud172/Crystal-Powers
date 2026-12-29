@@ -46,7 +46,7 @@
 .brand-finish-options button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--studio-line); border-radius: 12px; font-size: 12px; }
 .brand-finish-options button[aria-pressed="true"] { border-color: var(--studio-accent); background: var(--studio-raised); }
 .brand-finish-swatch { display: inline-block; flex: 0 0 14px; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--studio-control-line); }
-.brand-finish-glacier { background: #91cce9; }
+.brand-finish-glacier { background: #3e8dff; }
 .brand-finish-rose { background: #c997ae; }
 .brand-finish-pearl { background: #dce5ef; }
 @media(max-width:760px) {

@@ -808,13 +808,13 @@ function PremiumBilling({ accountRequest, onCheckout }: { accountRequest: Accoun
     </form>}
     {error && <p role="alert">{error}</p>}
     {link && <a className="studio-button" href={link} target="_blank" rel="noopener noreferrer">
-      {testMode ? "Open Stripe test checkout" : "Open Stripe checkout"} (opens in a new tab)
+      {testMode ? "Open Stripe test checkout" : "Open Stripe checkout"} (opens in a new tab) <span aria-hidden="true">↗</span>
     </a>}
     {canManage && !loadFailed && <button type="button" className="admin-secondary" disabled={busy || checking} onClick={() => void manage()}>
       {testMode ? "Manage test subscription" : "Manage subscription"}
     </button>}
     {portalLink && <a className="studio-button" href={portalLink} target="_blank" rel="noopener noreferrer">
-      {testMode ? "Open Stripe test portal" : "Open Stripe subscription management"} (opens in a new tab)
+      {testMode ? "Open Stripe test portal" : "Open Stripe subscription management"} (opens in a new tab) <span aria-hidden="true">↗</span>
     </a>}
   </section>;
 }

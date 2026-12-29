@@ -51,6 +51,16 @@ async function runQuoteJourney(teamPage, clientPage, inspect = async () => {}) {
   assert.equal(await client.locator('.quote-offer').count(), 0, 'Private draft never rendered to the client');
   await confirm(teamPage, 'Share reviewed quote', /^Share version 1 /);
   await wait(teamPage, 'Shared with the linked client. No email was sent.');
+  await clientPage.getByRole('button', { name: 'Refresh updates', exact: true }).click();
+  const review = clientPage.getByRole('button', { name: /Review quote version 1/ });
+  await review.waitFor();
+  assert.equal(await clientPage.getByText('The team has not added a next step yet.').count(), 0);
+  const clientUrl = clientPage.url();
+  const checkQuote = clientPage.waitForResponse(response => response.url().endsWith('/quotes') && response.request().method() === 'GET');
+  await review.press('Enter');
+  await checkQuote;
+  assert.equal(clientPage.url(), clientUrl);
+  assert.ok(await client.locator(':scope > summary').evaluate(node => node === document.activeElement));
   await click(clientPage, 'Reload quotes');
   await button(clientPage, 'Accept version 1').waitFor();
   await inspect(clientPage, 'client-quote');
@@ -59,6 +69,7 @@ async function runQuoteJourney(teamPage, clientPage, inspect = async () => {}) {
   await inspect(clientPage, 'client-feedback');
   await click(clientPage, 'Submit change request');
   await wait(clientPage, 'Your change request is with James.');
+  await clientPage.getByRole('button', { name: /Quote changes requested/ }).waitFor();
   await click(teamPage, 'Reload quotes');
   await wait(teamPage, 'Include a phone review.');
   await click(teamPage, 'Prepare new version');
@@ -69,9 +80,17 @@ async function runQuoteJourney(teamPage, clientPage, inspect = async () => {}) {
   await wait(teamPage, 'Shared with the linked client. No email was sent.');
   await click(clientPage, 'Reload quotes');
   await wait(clientPage, 'Prototype, phone review and launch.');
+  const difference = client.locator('.quote-difference');
+  await difference.getByText('Totals unchanged', { exact: true }).waitFor();
+  await difference.locator('summary').press('Enter');
+  assert.match(await difference.innerText(), /Prototype, client review and launch\./);
+  assert.match(await difference.innerText(), /Prototype, phone review and launch\./);
+  await inspect(clientPage, 'client-difference');
   assert.equal(await button(clientPage, 'Accept version 1').count(), 0, 'Earlier version cannot be accepted');
   await confirm(clientPage, 'Accept version 2', /^Accept version 2 for £450\.50 once and £25\.00 per month/);
   await wait(clientPage, 'Quote accepted. No payment was taken.');
+  assert.equal(await clientPage.getByRole('button', { name: /Review quote version 2/ }).count(), 0);
+  await clientPage.getByRole('button', { name: /View agreed quote/ }).waitFor();
   await click(teamPage, 'Reload quotes');
   await confirm(teamPage, 'Prepare invoice draft', /^Create one invoice draft for £450\.50 once from version 2/);
   await wait(teamPage, 'Draft prepared in billing. No payment was requested.');
@@ -133,7 +152,11 @@ async function standalone() {
       if (endpoint === '/api/client/projects/page') return reply({ clientId, workspaceId, projects: [summary], nextCursor: null, total: 1 });
       if (endpoint === '/api/client/auth/preferences') return reply({ clientId, workspaceId, contactPreference: 'PORTAL_ONLY', version: 0 });
       if (endpoint === '/api/client/billing/page') return reply({ accountId: clientId, workspaceId, paymentsEnabled: false, managementEnabled: false, liveMode: false, bills: [], nextCursor: null, total: 0 });
-      if (endpoint === project + '/overview') return reply({ clientId, workspaceId, project: summary, files: [] });
+      if (endpoint === project + '/overview') {
+        const { quotes: [quote], today } = clientData();
+        return reply({ clientId, workspaceId, project: { ...summary, nextStep: '' }, files: [], today,
+          sharedQuote: quote ? { revision: quote.revision, state: quote.state, expiresOn: quote.terms.expiresOn } : null, deliveryIndex: [] });
+      }
       if (endpoint === project + '/conversation') return reply({ items: [], nextCursor: null });
       if (endpoint.startsWith(root + '/quotes') || endpoint.startsWith(project + '/quotes')) {
         if (req.method() === 'GET') return reply(page === team ? pageData() : clientData());
@@ -205,6 +228,42 @@ async function standalone() {
       await choosePrivateAppearance(client, theme);
       await inspect(client, theme.replace(' ', '-'));
     }
+    // Separate read-only case. A revision can skip an unpublished draft, re-order
+    // lines and change prices in opposite directions. Never aggregate the cadences.
+    const previous = quotes[1];
+    const amended = { ...previous, id: id(88), revision: 3, state: 'PUBLISHED', feedback: '', decidedAt: null,
+      terms: { ...previous.terms, scope: 'Booking form and gallery.', exclusions: 'Hosting only.',
+        expiresOn: now.slice(0, 10), oneOffPence: 49050, monthlyPence: 2000, lines: [
+          { label: 'Website care', cadence: 'MONTHLY', amountPence: 2000 },
+          previous.terms.lines[0], { label: 'Gallery', cadence: 'ONCE', amountPence: 4000 },
+        ] } };
+    quotes.splice(0, quotes.length, amended, previous);
+    await client.setViewportSize({ width: 320, height: 800 });
+    await click(client, 'Reload quotes');
+    await client.getByRole('button', { name: /Review quote version 3.*Valid through today/ }).waitFor();
+    const changes = panel(client).locator('.quote-difference');
+    await changes.getByText(/One-off £40.00 more · Monthly £5.00 less/).waitFor();
+    await changes.locator('summary').tap();
+    await changes.locator('dl').waitFor();
+    const revision = await changes.innerText();
+    for (const label of ['Changes since version 1', 'Gallery', '£490.50', '£20.00', 'Hosting only.', 'Booking form and gallery.', 'Valid through (UK time)']) {
+      assert.ok(revision.includes(label), 'Missing changed term ' + label);
+    }
+    assert.ok(!revision.includes('Booking form · £450.50'), 'Unchanged, reordered item should not appear as a change');
+    await inspect(client, 'comparison-320');
+    await client.setViewportSize({ width: 1440, height: 960 });
+    await inspect(client, 'comparison-1440');
+    await click(client, 'Request quote changes');
+    const draft = panel(client).getByLabel('What should change in version 3?');
+    await draft.fill('Keep this text while checking updates.');
+    amended.state = 'WITHDRAWN';
+    await client.getByRole('button', { name: 'Refresh updates', exact: true }).click();
+    await panel(client).getByText(/The quote changed\. Copy any feedback/).waitFor();
+    assert.equal(await draft.inputValue(), 'Keep this text while checking updates.');
+    assert.ok(await button(client, 'Submit change request').isDisabled());
+    assert.equal(await client.getByRole('button', { name: /Review quote version 3/ }).count(), 0);
+    assert.equal(actions.length, 7, 'Reviewing revised terms and checking for updates are read-only');
+    checks.push('withdrawn version blocked and feedback retained');
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ browserName, base, checks, actions, result, errors }));
     await fs.writeFile(path.join(output, 'report.json'), JSON.stringify({ browserName, base, checks, actions, result, errors,

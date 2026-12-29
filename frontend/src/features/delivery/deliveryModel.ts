@@ -24,14 +24,16 @@ export type Delivery = { actorScope: string; clientId: string | null; active: bo
 export type Draft = {
   key: string; action: Action; target?: number; title?: string; body?: string; previewUrl?: string; price?: string; days?: string;
 };
-export type Review = { entry: Entry; label: string; title: string; history: Entry[] };
-export type Step = { entry: Entry; state: Action };
+export type DeliveryIndex = { revision: number } & Pick<Entry["change"], "action" | "target" | "title">;
+type Signal = { revision: number; change: Pick<Entry["change"], "action" | "target" | "title"> };
+type Review<T> = { entry: T; label: string; title: string; history: T[] };
+type Step<T> = { entry: T; state: Action };
 
-export function deliveryRecord(entries: Entry[]) {
-  const children = new Map<number, Entry[]>();
-  const groups = new Map<number, Entry[]>();
-  const steps: Step[] = [];
-  const requests: Entry[] = [];
+export function deliveryRecord<T extends Signal>(entries: T[]) {
+  const children = new Map<number, T[]>();
+  const groups = new Map<number, T[]>();
+  const steps: Step<T>[] = [];
+  const requests: T[] = [];
   for (const entry of entries) {
     const { action, target } = entry.change;
     if (target != null) {
@@ -50,7 +52,7 @@ export function deliveryRecord(entries: Entry[]) {
   }
   const related = (id: number) => children.get(id) ?? [];
   const find = (id: number, action: Action) => related(id).find(e => e.change.action === action);
-  const reviews: Review[] = [...groups.values()].reverse().map(group => ({
+  const reviews: Review<T>[] = [...groups.values()].reverse().map(group => ({
     entry: group[group.length - 1], label: "Version " + group.length,
     title: group[0].change.title!, history: group.slice(0, -1),
   }));

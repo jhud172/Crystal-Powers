@@ -191,7 +191,7 @@ class CrystalPowerApplicationTests {
 
     @Test
     void serviceGuidesAndIllustrationHavePublicCanonicalAddresses() throws Exception {
-        for (String path : new String[]{"/services/websites", "/services/apps", "/services/systems", "/examples/booking"}) {
+        for (String path : new String[]{"/services/websites", "/services/apps", "/services/systems", "/examples/booking", "/examples/workflow"}) {
             mockMvc.perform(get("/sitemap.xml")).andExpect(status().isOk())
                     .andExpect(content().string(containsString(path + "</loc>")));
             for (String suffix : new String[]{"", "/", "?view=studio"}) {

@@ -11,7 +11,8 @@ const routes = [
   ["/services/websites", "website", "Websites for service businesses"],
   ["/services/apps", "app", "Customer apps and portals"],
   ["/services/systems", "system", "Bespoke business systems"],
-  ["/examples/booking", null, "Interactive booking example"]
+  ["/examples/booking", null, "Interactive booking example"],
+  ["/examples/workflow", null, "Interactive workflow example"]
 ];
 const checks = [], errors = [];
 const dir = path.resolve(".codex-runtime/qa/growth", engine);
@@ -60,7 +61,7 @@ async function main() {
       await page.locator(".studio-service-row").first().waitFor();
       await page.evaluate(() => document.fonts.ready);
       check(theme + " current appearance", await page.evaluate(() => document.body.dataset.theme) === theme);
-      check(theme + " demo stays out of homepage", !Array.from(assets).some(p => /BookingExample|ServiceDetail|DaylightPrint|serviceJourneys|WebsitePlanner/.test(p)));
+      check(theme + " demo stays out of homepage", !Array.from(assets).some(p => /BookingExample|SystemExample|ServiceDetail|DaylightPrint|serviceJourneys|WebsitePlanner|WebsitePreview|PotteryPrint|HarbourPrint/.test(p)));
       await page.getByRole("link", {name:"Try a booking example"}).click();
       await button("Request this time").waitFor();
       await fit("example fits");
@@ -118,13 +119,24 @@ async function main() {
           await page.locator('.screen-notes-layout[data-phone=true] li').first().waitFor();
           await fit("mobile notes");
         } else {
-          await page.locator(".booking-actions").waitFor();
-          check(theme + " starts from " + intent, await button(intent === "app" ? "Request this time" : "Confirm booking").isVisible());
+          if (intent === "system") {
+            await button("Approve proof 1").waitFor();
+            check(theme + " starts from production queue", new URL(page.url()).pathname === "/examples/workflow");
+          } else {
+            await page.locator(".booking-actions").waitFor();
+            check(theme + " starts from customer view", await button("Request this time").isVisible());
+          }
           await act("Build something like this");
           await msg.waitFor();
           check(theme + " keeps " + intent, new URL(page.url()).searchParams.get("intent") === intent);
         }
       }
+      await page.goto(base + "/examples/booking?view=studio&intent=system");
+      await button("Confirm booking").waitFor();
+      check(theme + " original studio booking link still works", await button("Confirm booking").isVisible());
+      await act("Build something like this");
+      await msg.waitFor();
+      check(theme + " original booking intent kept", new URL(page.url()).searchParams.get("intent") === "system");
       if (width === 1440) {
         await page.goto(base + "/contact?intent=support");
         await page.locator("#websiteAddress").fill("https://studio.example.invalid");

@@ -2,6 +2,7 @@ package com.crystalpower.website.api;
 
 import com.crystalpower.website.repository.SalesRepository.FollowUp;
 import com.crystalpower.website.repository.SalesRepository.Segment;
+import com.crystalpower.website.repository.SalesRepository.TaskList;
 import com.crystalpower.website.service.SalesService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -29,14 +30,25 @@ public class SalesController {
         return sales.review(auth, id, input.expectedVersion(), input.outcome(), input.followUpOn(), input.lossReason());
     }
 
-    @GetMapping("/api/team/sales/due")
+    @GetMapping(value = "/api/team/sales/due", params = "!list")
     public SalesService.Agenda agenda(Authentication auth, @RequestParam(defaultValue = "false") boolean unreviewed,
                                       @RequestParam(defaultValue = "0") int page) {
         return sales.agenda(auth, unreviewed, page);
     }
 
+    @GetMapping(value = "/api/team/sales/due", params = {"list", "!unreviewed"})
+    public SalesService.Agenda agenda(Authentication auth, @RequestParam TaskList list,
+                                      @RequestParam(defaultValue = "0") int page) {
+        return sales.agenda(auth, list, page);
+    }
+
     @GetMapping("/api/admin/sales/report")
     public List<Segment> report(Authentication auth) {
         return sales.report(auth);
+    }
+
+    @GetMapping("/api/admin/sales/comparison")
+    public SalesService.Comparison compare(Authentication auth, @RequestParam int days) {
+        return sales.compare(auth, days);
     }
 }

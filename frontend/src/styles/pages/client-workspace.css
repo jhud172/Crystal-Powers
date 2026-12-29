@@ -36,3 +36,53 @@
 .client-workspace .support-request-detail > h2 { font-size: clamp(1.5rem, 3vw, 2.5rem); line-height: 1.2; }
 .client-workspace .support-request-detail > .admin-form { margin-block: 2rem; }
 .client-workspace .support-request-detail p, .client-workspace .support-request-detail strong { overflow-wrap: anywhere; }
+.studio-shell .client-reviews section {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 8px;
+  padding: 0;
+  margin: 18px 0 0;
+  border: 0;
+  background: transparent;
+}
+.studio-shell .client-reviews h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+.studio-shell .client-reviews button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  padding: 12px 14px;
+  gap: 12px;
+  border: 1px solid var(--studio-control-line);
+  border-radius: 12px;
+  background: var(--studio-raised);
+  color: var(--studio-text);
+  font-size: 15px;
+  line-height: 1.45;
+  scroll-margin-block: 110px 24px;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.client-reviews button > span { min-width: 0; overflow-wrap: anywhere; }
+.client-reviews button small { display: block; font-size: 13px; margin-top: 3px; color: var(--studio-muted); }
+.client-reviews button span[aria-hidden] {
+  flex-shrink: 0;
+  font-size: 20px;
+  color: var(--studio-accent);
+  transition: transform 160ms ease;
+}
+.studio-shell .client-reviews button:focus-visible { outline: 2px solid var(--studio-focus); outline-offset: 3px; }
+.studio-shell .client-reviews button:is(:hover,:focus-visible):enabled { border-color: var(--studio-accent); }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .client-reviews button:enabled:hover span[aria-hidden] { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .studio-shell .client-reviews button, .client-reviews button span[aria-hidden] { transition: none; }
+}
+@media (forced-colors:active) {
+  .studio-shell .client-reviews button:focus-visible { outline-color: Highlight; }
+}

@@ -93,6 +93,33 @@ class ProjectQuoteTests {
 
     @AfterEach void noSendsOrPayments() { verifyNoInteractions(mail, stripe); }
 
+    @Test void clientOverviewContainsOnlyTheLatestSharedDecisionMetadata() throws Exception {
+        String path = "/api/client/projects/" + request + "/overview";
+        var first = service.save(owner, request, draft(null)).quotes().get(0);
+        mvc.perform(get(path).with(authentication(client))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sharedQuote").doesNotExist())
+                .andExpect(jsonPath("$.deliveryIndex").isEmpty());
+        publish(first);
+        mvc.perform(get(path).with(authentication(client))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.today").value(today.toString()))
+                .andExpect(jsonPath("$.sharedQuote.revision").value(1))
+                .andExpect(jsonPath("$.sharedQuote.expiresOn").value(today.toString()))
+                .andExpect(jsonPath("$.sharedQuote.state").value("PUBLISHED"))
+                .andExpect(jsonPath("$.sharedQuote.terms").doesNotExist())
+                .andExpect(jsonPath("$.sharedQuote.id").doesNotExist());
+        service.decide(client, request, first.id(), changes(first, "Private feedback"));
+        var second = service.save(owner, request, draft(latest())).quotes().get(0);
+        mvc.perform(get(path).with(authentication(client))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sharedQuote.revision").value(1))
+                .andExpect(jsonPath("$.sharedQuote.state").value("CHANGES_REQUESTED"))
+                .andExpect(jsonPath("$.sharedQuote.feedback").doesNotExist());
+        publish(second);
+        service.decide(client, request, second.id(), accept(second));
+        mvc.perform(get(path).with(authentication(client))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sharedQuote.revision").value(2))
+                .andExpect(jsonPath("$.sharedQuote.state").value("ACCEPTED"));
+    }
+
     @Test void privateDraftReviewedThenChangedThenAcceptedAndBilled() throws Exception {
         var initial = draft(null);
         String teamPath = "/api/team/support/requests/" + request + "/quotes";

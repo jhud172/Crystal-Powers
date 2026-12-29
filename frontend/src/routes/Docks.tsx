@@ -138,7 +138,10 @@ export default function Docks() {
             <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="store" /></a>
             <Link className="docks-secondary" to={plans} onClick={scrollToGuide} preventScrollReset>Compare Free and Premium</Link>
           </div>
-          <p className="docks-hero-note">Windows 11 (x64). <Link className="docks-report-link" to="/account/dashboard/docks">Sign in</Link> with a free Crystal Powers account to run checks.</p>
+          <div className="docks-hero-note">
+            <p>Install on Windows&nbsp;11 (x64), then use a free Crystal Powers account to run checks.</p>
+            <Link className="docks-report-link docks-account-link" to="/account/dashboard/docks">Sign in <DocksActionIcon action="sign-in" /></Link>
+          </div>
         </header>
         <DocksPreview />
       </div>

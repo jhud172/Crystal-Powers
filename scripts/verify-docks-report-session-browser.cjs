@@ -209,6 +209,8 @@ async function main() {
           await expect(billing.getByRole('option')).toHaveText(['One device, monthly']);
           const openStripe = async (name, url) => {
             const link = billing.getByRole('link',{name});
+            await expect(link.locator('span[aria-hidden="true"]')).toHaveText('↗');
+            await expect(link).toHaveAccessibleName(name);
             const newTab = context.waitForEvent('page');
             await link.click();
             const stripe = await newTab;

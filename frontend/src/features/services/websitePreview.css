@@ -1,0 +1,267 @@
+.website-preview {
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-block-end: 32px;
+  color: var(--studio-text);
+  font-size: clamp(.93rem, 1.05vw, 1.04rem);
+  line-height: 1.55;
+}
+.website-preview .studio-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+#website-preview-title { scroll-margin-top: 8rem; }
+.design-workbench, .design-handover {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(355px, 1fr);
+  gap: 24px clamp(24px, 4vw, 60px);
+  align-items: start;
+}
+.design-workbench { margin-block: 10px 26px; }
+.design-toolbar, .design-cost > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.design-toolbar {
+  color: var(--studio-muted);
+  font-size: .93em;
+  margin-block-end: 12px;
+}
+.design-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--studio-control-line);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--studio-raised) 62%, transparent);
+}
+.design-options button {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  color: var(--studio-text);
+  border-radius: 11px;
+  font-size: .93em;
+  font-weight: 550;
+  cursor: pointer;
+}
+.design-options button[aria-pressed="true"] {
+  color: var(--studio-button-text);
+  background: var(--studio-text);
+  font-weight: 700;
+}
+.design-options button:focus-visible, .design-include input:focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .design-options button[aria-pressed="false"]:hover {
+    background: color-mix(in srgb, var(--studio-text) 10%, transparent);
+  }
+}
+.design-controls {
+  display: grid;
+  gap: 18px;
+}
+.design-controls fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.design-controls legend { margin-bottom: 6px; font-weight: 600; }
+.design-icon {
+  width: 22px;
+  height: 16px;
+  border: 1px solid currentColor;
+  padding: 2px;
+  border-radius: 3px;
+}
+.design-icon::after { display: block; content: ""; background: currentColor; }
+.design-icon-split::after { width: 50%; height: 100%; margin-inline-start: auto; }
+.design-icon-gallery::after { width: 100%; height: 60%; }
+.design-swatch {
+  border: 1px solid currentColor;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(125deg, var(--print-paper) 50%, var(--print-clay) 50%);
+}
+.design-cost {
+  border-top: 1px solid var(--studio-line);
+  padding-top: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.design-cost strong { font-size: 1.45em; font-weight: 600; }
+.design-extras { margin-top: -12px; }
+.design-extras p, .design-cost p, .design-handover .design-hint { font-size: .92em; color: var(--studio-muted); margin-block: 6px 0; }
+.design-handover {
+  border-top: 1px solid var(--studio-line);
+  padding-block-start: 22px;
+}
+.design-handover h3 { font-size: 1.22em; font-weight: 550; line-height: 1.35; }
+.design-handover p { margin-block: 8px; max-width: 58ch; }
+.design-include {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 12px;
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+.design-include input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--studio-accent); }
+.design-canvas {
+  min-height: clamp(340px, 35vw, 445px);
+  display: grid;
+  place-items: center;
+  background: var(--studio-highlight);
+  border-radius: 18px;
+  border: 1px solid var(--studio-line);
+  overflow: clip;
+}
+
+/* These colours belong to the illustrated example. The editor uses the active Crystal Powers appearance. */
+.site-study, .design-swatch {
+  --paper: #ffefdb;
+  --ink: #461f13;
+  --print-ink: #492f22;
+  --print-paper: #ffe9bd;
+  --print-back: #e9bbb0;
+  --print-base: #cd9275;
+  --print-sun: #ffe1ae;
+  --print-clay: #ad4223;
+}
+.website-preview [data-colour="Sea"] {
+  --paper: #e4ede5;
+  --ink: #143d43;
+  --print-ink: #143848;
+  --print-paper: #e5f1e7;
+  --print-back: #94c3be;
+  --print-base: #779f96;
+  --print-sun: #e1dbad;
+  --print-clay: #217884;
+}
+.website-preview [data-colour="Ink"] {
+  --paper: #211f34;
+  --ink: #fffbef;
+  --print-ink: #231b36;
+  --print-paper: #ebd5ed;
+  --print-back: #796da6;
+  --print-base: #675787;
+  --print-sun: #ffb781;
+  --print-clay: #df6c4c;
+}
+.site-study {
+  container-type: inline-size;
+  width: 100%;
+  color: var(--ink);
+  background: var(--paper);
+}
+.study-page {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: clamp(340px, 35vw, 445px);
+  padding: 0 5cqi 5cqi;
+}
+.study-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3cqi 0;
+}
+.study-brand strong { font: 600 max(15px, 3.1cqi)/1.3 Georgia, serif; }
+.study-brand span, .study-copy > span { font-size: max(11px, 2cqi); font-weight: 600; }
+.study-main {
+  display: grid;
+  grid-template-columns: 43% 52%;
+  gap: 5%;
+  align-items: center;
+}
+.study-copy strong {
+  display: block;
+  margin: 2cqi 0;
+  font: normal 6.45cqi/1.2 Georgia, serif;
+  text-wrap: balance;
+}
+.study-copy div > span {
+  display: block;
+  max-width: 46ch;
+  margin: 0 auto;
+  font-size: max(12px, 2cqi);
+  line-height: 1.4;
+}
+.study-copy button {
+  min-height: 44px;
+  font-size: max(12px, 2cqi);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .45em;
+  color: var(--ink);
+  cursor: pointer;
+}
+.study-copy button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.study-copy button:hover { text-decoration-thickness: 2px; }
+.study-copy:has(div > span) strong { font-size: 5.1cqi; }
+.study-art { align-self: stretch; position: relative; background: var(--print-back); overflow: hidden; }
+.site-study .pottery-print { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.site-study:not([data-layout="Gallery"]) .pottery-side,
+.site-study[data-device="Phone"] .pottery-side { display: none; }
+.site-study[data-layout="Gallery"] .study-main {
+  grid-template-columns: 100%;
+  grid-template-rows: minmax(23cqi, 1fr) auto;
+  gap: 3cqi;
+}
+.site-study[data-layout="Gallery"] .study-art { grid-row: 1; }
+.site-study[data-layout="Gallery"] .study-copy { text-align: center; }
+.site-study[data-layout="Gallery"] .study-copy strong { font-size: 5.4cqi; margin-block: .5cqi; }
+.site-study[data-device="Phone"] {
+  width: clamp(181px, 16vw, 236px);
+  border-radius: 18px;
+  border: 3px solid var(--studio-text);
+  box-shadow: var(--studio-elevation);
+  margin-block: 10px;
+}
+.site-study[data-device="Phone"] .study-page { min-height: 166cqi; padding-inline: 8cqi; }
+.site-study[data-device="Phone"] .study-brand { justify-content: center; padding-block: 6cqi; }
+.site-study[data-device="Phone"] .study-brand span { display: none; }
+.site-study[data-device="Phone"] .study-main {
+  grid-template-columns: 100%;
+  grid-template-rows: auto minmax(66cqi, 1fr);
+  gap: 7cqi;
+}
+.site-study[data-device="Phone"][data-layout="Gallery"] .study-main {
+  grid-template-rows: minmax(66cqi, 1fr) auto;
+}
+.site-study[data-device="Phone"] .study-copy strong { font-size: 10.6cqi; margin-block: 2cqi; }
+.site-study[data-device="Phone"] .study-copy:has(div > span) strong { font-size: 9cqi; }
+@media (max-width: 920px) {
+  .design-workbench, .design-handover { grid-template-columns: minmax(0, 1fr); }
+  .website-preview { max-width: 660px; }
+  .design-controls { gap: 14px; }
+}
+@media (max-width: 540px) {
+  .design-toolbar { font-size: .9rem; }
+  .design-controls fieldset:last-child button { padding-inline: 4px; }
+  .design-options button { gap: 6px; padding-inline: 7px; font-size: .855rem; }
+  .design-canvas, .study-page { min-height: 315px; }
+  .study-copy strong { font-size: 7.1cqi; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio-shell[data-motion="full"] .design-options button { transition: color .18s ease, background-color .18s ease; }
+  .studio-shell[data-motion="full"] .study-page { animation: study-change .23s var(--studio-ease); }
+  @keyframes study-change { from { opacity: .7; transform: translateY(5px); } }
+}
+@media (forced-colors: active) {
+  .design-options button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
+  .design-swatch, .site-study .pottery-print { forced-color-adjust: none; }
+}

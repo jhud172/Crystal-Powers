@@ -4,6 +4,7 @@ import com.crystalpower.website.repository.SalesRepository;
 import com.crystalpower.website.repository.SalesRepository.FollowUp;
 import com.crystalpower.website.repository.SalesRepository.Segment;
 import com.crystalpower.website.repository.SalesRepository.Task;
+import com.crystalpower.website.repository.SalesRepository.TaskList;
 import com.crystalpower.website.repository.SupportRepository;
 import com.crystalpower.website.repository.TeamIdentityRepository;
 import com.crystalpower.website.security.TeamPermission;
@@ -22,6 +23,9 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional
 public class SalesService {
     public record Agenda(LocalDate today, List<Task> tasks, boolean more) {}
+    public record Period(LocalDate from, LocalDate through, List<Segment> rows) {}
+    public record Comparison(Period recent, Period earlier) {}
+    private static final ZoneId UK = ZoneId.of("Europe/London");
     private static final Set<String> OUTCOMES = Set.of("OPEN","QUALIFIED","WON","LOST","TEST","DUPLICATE","NON_SALES");
     private static final Set<String> REASONS = Set.of("BUDGET","TIMING","OTHER_PROVIDER","NO_REPLY","NO_LONGER_NEEDED","OTHER");
     private final TeamAccessService access;
@@ -64,11 +68,15 @@ public class SalesService {
     }
 
     public Agenda agenda(Authentication authentication, boolean unreviewed, int page) {
+        return agenda(authentication, unreviewed ? TaskList.UNREVIEWED : TaskList.SCHEDULED, page);
+    }
+
+    public Agenda agenda(Authentication authentication, TaskList list, int page) {
         var actor = tracker(authentication, false);
         if (page < 0 || page > 100000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid page.");
-        var tasks = sales.tasks(actor.workspaceId(), unreviewed, page * 10);
-        return new Agenda(LocalDate.now(ZoneId.of("Europe/London")), tasks.subList(0, Math.min(tasks.size(), 10)),
-                tasks.size() > 10);
+        LocalDate today = LocalDate.now(UK);
+        var tasks = sales.tasks(actor.workspaceId(), list, today, page * 10);
+        return new Agenda(today, tasks.subList(0, Math.min(tasks.size(), 10)), tasks.size() > 10);
     }
 
     public FollowUp review(Authentication authentication, UUID requestId, int expectedVersion, String outcome,
@@ -101,10 +109,28 @@ public class SalesService {
     }
 
     public List<Segment> report(Authentication authentication) {
+        return sales.report(ownerWorkspace(authentication));
+    }
+
+    public Comparison compare(Authentication authentication, int days) {
+        UUID workspace = ownerWorkspace(authentication);
+        if (days != 7 && days != 30 && days != 90) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose 7, 30 or 90 complete days.");
+        }
+        LocalDate end = LocalDate.now(UK);
+        LocalDate split = end.minusDays(days);
+        LocalDate start = split.minusDays(days);
+        var periods = sales.compare(workspace, start.atStartOfDay(UK).toOffsetDateTime(),
+                split.atStartOfDay(UK).toOffsetDateTime(), end.atStartOfDay(UK).toOffsetDateTime());
+        return new Comparison(new Period(split, end.minusDays(1), periods.recent()),
+                new Period(start, split.minusDays(1), periods.earlier()));
+    }
+
+    private UUID ownerWorkspace(Authentication authentication) {
         var actor = access.resolve(authentication);
         if (actor.ownerId() == null || actor.memberId() != null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can view enquiry outcomes.");
         }
-        return sales.report(actor.workspaceId());
+        return actor.workspaceId();
     }
 }

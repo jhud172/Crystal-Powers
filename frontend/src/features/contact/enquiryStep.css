@@ -1,0 +1,22 @@
+/* Clip the travelling panel without creating a scroll container or cutting focus rings. */
+.enquiry-step-window {
+  overflow-x: clip;
+  margin-inline: -10px;
+  padding-inline: 10px;
+}
+
+/* Keep the progress labels clear of the sticky header when focus follows a step. */
+.enquiry-step-window :is(.builder-heading h2, .enquiry-stage-heading, .enquiry-review) {
+  animation: none;
+}
+.enquiry-form .enquiry-step-window :is(.enquiry-stage-heading, .enquiry-review h2) {
+  scroll-margin-block-start: min(10.75rem, 35svh);
+}
+.enquiry-builder .enquiry-step-window .builder-heading h2 {
+  scroll-margin-block-start: min(13.75rem, 42svh);
+}
+@media (max-width: 380px) {
+  .enquiry-builder .enquiry-step-window .builder-heading h2 {
+    scroll-margin-block-start: min(17.25rem, 42svh);
+  }
+}

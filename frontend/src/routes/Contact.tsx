@@ -7,13 +7,14 @@ import { EnquiryForm } from "../features/contact/EnquiryForm";
 import { WebsiteEstimate } from "../features/services/WebsiteEstimate";
 
 export function Contact() {
-  const { form, setForm, files, sending, supportTopic: draftTopic, setSupportTopic } = useEnquiry();
+  const { form, setForm, files, sending, previewLine, supportTopic: draftTopic, setSupportTopic } = useEnquiry();
   const [search, setSearch] = useSearchParams();
   const incoming = search.get("intent");
-  const confirmSwitch = isEnquiryIntent(incoming) && incoming !== form.intent && hasEnquiryInput(form, files);
+  const confirmSwitch = isEnquiryIntent(incoming) && incoming !== form.intent && (hasEnquiryInput(form, files) || (form.intent === "support" && !!draftTopic));
   const support = form.intent === "support";
   const incomingTopic = search.get("topic");
   const supportTopic = support ? draftTopic : undefined;
+  const canEditPreview = form.intent === "website" && previewLine.current && form.message.split("\n").includes(previewLine.current);
   const hasEstimate = form.intent === "website" && !!(form.packageSelection || form.maintenanceSelection || form.selectedAdditions);
 
   useEffect(() => {
@@ -65,6 +66,10 @@ export function Contact() {
             <option value="">General website support</option>
             {supportTopics.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select>
+        </div>}
+        {canEditPreview && !sending && <div className="brief-design-return">
+          <span>Design notes included</span>
+          <NavLink to="/services?intent=website&planner=preview" className="studio-text-link">Edit your design ↗</NavLink>
         </div>}
         <EnquiryForm fromServices={search.get("from") === "services"} supportTopic={supportTopic}
           onReset={() => { if (incomingTopic !== null) chooseIntent(form.intent, ""); }} />

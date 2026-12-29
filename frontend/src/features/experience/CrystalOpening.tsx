@@ -168,7 +168,9 @@ export function CrystalOpening() {
     }} onPointerDown={event => {
       if (!event.isPrimary || event.button !== 0) return;
       const motion = interaction.current;
-      drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: motion.yaw, pitch: motion.pitch, moved: false };
+      // Start from the angle the visitor is looking at so taking hold of a
+      // tilted gate doesn't snap it back to the last resting angle.
+      drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: motion.yaw + motion.hoverX, pitch: motion.pitch + motion.hoverY, moved: false };
       // Touch keeps native vertical scrolling; capture only a deliberate drag.
       if (event.pointerType !== "touch") event.currentTarget.setPointerCapture(event.pointerId);
     }} onPointerMove={event => {
@@ -184,10 +186,10 @@ export function CrystalOpening() {
           motion.hoverX = 0; motion.hoverY = 0;
           updateView();
         }
-      } else if (!reduced && event.pointerType === "mouse") {
+      } else if (ready && !reduced && event.pointerType === "mouse" && !event.buttons) {
         const bounds = event.currentTarget.getBoundingClientRect();
-        motion.hoverX = ((event.clientX - bounds.left) / bounds.width - 0.5) * 0.18;
-        motion.hoverY = ((event.clientY - bounds.top) / bounds.height - 0.5) * 0.12;
+        motion.hoverX = ((event.clientX - bounds.left) / bounds.width - 0.5) * 0.36;
+        motion.hoverY = ((event.clientY - bounds.top) / bounds.height - 0.5) * 0.24;
         motion.invalidate?.();
       }
     }} onPointerUp={event => {

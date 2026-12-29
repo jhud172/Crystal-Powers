@@ -113,6 +113,51 @@
 }
 .project-quotes .quote-history details { margin-block: .65rem; padding: .75rem; }
 .project-quotes .quote-history summary { padding-block: .55rem; }
+.studio-shell .project-quotes .quote-offer .quote-difference {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--studio-control-line);
+  border-radius: .75rem;
+  background: transparent;
+}
+.project-quotes .quote-difference summary {
+  min-height: 44px;
+  font-weight: 650;
+  color: var(--studio-text);
+  padding: .85rem 1rem;
+}
+.project-quotes .quote-difference summary span {
+  display: block;
+  font-weight: 500;
+  font-size: .88rem;
+  line-height: 1.5;
+  margin-block-start: .3rem;
+  color: var(--studio-accent);
+}
+.project-quotes .quote-difference summary span:last-child,
+.project-quotes .quote-matching { color: var(--studio-muted); }
+.project-quotes .quote-difference[open] summary span:last-child { display: none; }
+.project-quotes .quote-difference dl { padding-inline: 1rem; }
+.project-quotes .quote-difference dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .45rem 1rem;
+  border-block-start: 1px solid var(--studio-line);
+  padding-block: .8rem;
+}
+.project-quotes .quote-difference dt {
+  grid-column: 1 / -1;
+  font-weight: 650;
+  color: var(--studio-text);
+  font-size: .925rem;
+}
+.project-quotes .quote-difference dd { white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.project-quotes .quote-difference dd b { display: block; color: var(--studio-muted); font-size: .82rem; }
+@container (min-width: 32rem) {
+  .project-quotes .quote-difference dl > div:has(dd + dd) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @container (max-width: 38rem) {
   .project-quotes .quote-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .project-quotes .quote-line > :first-child,

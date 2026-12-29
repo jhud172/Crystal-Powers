@@ -1,5 +1,63 @@
 # Crystal Powers 2.0 — completion checklists and batch execution
 
+## Crystal Powers 3.0 · global UI preferences
+
+This local update builds on the accepted 3.0 preview below. The final package has SHA-256 `3bfbddb50dbc9c64ff69c0db1659ffb7722f35a82a86d634e972dae2b536c1e3`. It uses the current Studio navigation, real project preview and optional 3D artwork. Charlie and the welcome tour remain absent.
+
+| Area | Result and local evidence |
+| --- | --- |
+| Appearance and navigation | System follows device changes until a visitor pins one of the five appearances. The picker supports a return to System, cancellation, blocked cookies, touch and Escape. Mobile menus close on the current page. Reading progress follows changes in page height. Covered by `verify-system-appearance-browser.cjs`. |
+| Home, Services and Contact | The project and its caption share one frame. Pointer lighting follows the edge of a stationary button. Keyboard and touch keep the same actions. Stage transitions follow order and distance, including rapid reversal. The Services enquiry link has a 44 px minimum target. `verify-preferences-browser.cjs` passed 60 checks in each of Chromium, Firefox and WebKit. Both the website builder and enquiry retained the draft through step changes. |
+| Crystal Studio and Prism Gate | The blue glass model reacts to light and movement. Changing 3D detail now restores the still image during preparation. `verify-scene-startup-browser.cjs` passed 95 checks on the preceding package, including failed shader recovery and a phone fallback. The last two product adjustments touched only the enquiry link and billing icons. |
+| Crystal Docks and accounts | Touch swipes, keyboard repeats, return motion and the sign-in door passed across five widths. Downloads remain public. The final Docks session test used synthetic accounts and intercepted checkout and portal pages. Existing prices, authorisation and provider settings are unchanged. |
+| Verification | The release run passed 359 backend tests with no skips. The final frontend build and repack matched all 189 expected static files with no stale entries. The final browser pass covered 24 routes at two sizes in each engine, 144 visits in all, plus 32 automated accessibility scans in Chromium. The metadata check covered 33 documents. The local comparison includes 13 paired views. |
+
+The six measured journeys took the same number of actions as before. Home to an editable enquiry still takes one click. Across five routes, a new visit transferred 3,798 to 4,247 additional resource bytes. Median local Home LCP was 324 ms compared with 300 ms previously. There was no measured layout shift. These are three new visits per route and build in mobile Chromium emulation on loopback, with other tests running. They provide no basis for claiming faster real-world loads. The optional Three.js chunk still triggers the build size warning.
+
+The preview uses a local database and fixtures. Physical devices, real provider sessions, production traffic and commercial outcomes were outside this pass.
+
+## Crystal Powers 3.0 · local acceptance
+
+The preview starts from release `f0fec7c` in the isolated `James/crystal-experience` worktree. The packaged preview and the independent build have SHA-256 `46222c872aeef0d7101e85c1225430e473538cf8f8af0fde43b5e03336c398d5`. This round stays local.
+
+| Weight | Outcome | Evidence |
+| --- | --- | --- |
+| 25% | Help visitors choose a service and see published work in context | Home links directly to three different examples. Work compares real desktop and phone captures. The public journey passed 93 checks per engine, including 320 px, draft recovery, and unavailable artwork or preview. The portfolio suite passed 250 checks. |
+| 20% | Let visitors try a design, understand costs and edit an enquiry | The pottery example offers two layouts, three palettes, three tasks and two sizes. The plan requires a separate opt-in. The design and existing planner passed 56 and 72 checks per engine. |
+| 20% | Show clients the next decision and what has changed | Quote differences, shared work, proposed changes, stale approvals, handover and optional aftercare passed across three engines. The two-session rehearsal exercised the packaged API and PostgreSQL. |
+| 15% | Find missed follow-ups and compare outcomes | Four inbox views include due and undated work. The owner can compare 7, 30 or 90 complete UK days by enquiry date. The report separates quoted, invoiced, paid and refunded amounts. Sales passed 108 checks per engine, with additional permission and date tests in Java. |
+| 20% | Rehearse the journey, compare load cost and repeat independent review | Two fresh reviews of the corrected package found no outstanding material issue in scope. Chromium, Firefox and WebKit covered 24 routes at two widths each. All 189 packaged assets matched. |
+
+### What changed after testing
+
+- A distinct print studio replaced a second view of the booking example on the systems route. Both original booking links still work. Visitors can compare revised proofs, undo a decision and request relevant features. The print example passed 120 checks per engine.
+- The interactive example lets the visitor try the task their customer would complete, then carry the result into a brief. Visitors can inspect the design without choosing any paid options. Editing extras retains the layout, palette, task and size. Changing from workshops to a journal and explicitly removing the booking form brings the example to £394.98. Existing notes stay editable.
+- A faint draft icon, a phone comparison above the viewport and draft protection for package-only or support-topic-only visits were corrected. The client panel now makes clear which version an approval covers after a change is agreed.
+- Loading the whole Services page on demand raised the first local median largest contentful paint from 164 to 428 ms. The final version renders prices, links and headings immediately and loads the artwork separately. Delaying or failing the illustration leaves the builder usable. A failed design preview offers a keyboard route back to the brief.
+- The last two reviewers checked the corrected app on desktop and mobile. The first repeated the delayed and blocked downloads, checked the £419.98 estimate and returned to a selected package. The second used a keyboard and a 320 px touch viewport to compare proofs, approve only the current artwork and revise the selected features without duplicating or overwriting the visitor’s own text. The private design reviews used source and synthetic screenshots. The separate automated journey exercised authenticated actions.
+
+### Measured comparison
+
+Local Chrome, emulated 390 × 844, native CPU and unthrottled loopback. Both apps used matching local project fixtures. The table compares three new browser contexts per route and build, alternating the order. One repeat visit per route and build brought the total to 40. Times are medians. Transfer counts cover subresources reported by the browser.
+
+| Route | Release LCP | Preview LCP | Release bytes | Preview bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Home | 232 ms | 232 ms | 891,403 | 893,579 |
+| Case study | 188 ms | 184 ms | 441,034 | 443,210 |
+| Services | 164 ms | 164 ms | 243,587 | 251,112 |
+| Contact | 140 ms | 140 ms | 243,587 | 245,763 |
+| Docks | 448 ms | 436 ms | 254,484 | 256,662 |
+
+Services transferred an extra 7,525 bytes. The other measured routes each added 2,176 to 2,178 bytes. Median LCP was unchanged on Home, Contact and Services. The small differences on the case study and Docks are within the variation of these short runs. No layout shift was recorded on the final package. These measurements cannot predict real-user speed, conversion or revenue. The same six tasks took the same number of actions in both builds. Home to an editable enquiry, case study or website builder each took one click. The enquiry took six further actions to review, the builder took five and the app service route took two clicks from Home to the enquiry.
+
+### Verification and limits
+
+- The repository release script built the frontend and Spring package and checked fonts, models, animation and poster delivery. All 359 tests passed without skips on H2 and isolated PostgreSQL. The PostgreSQL test run used byte-identical Java sources and tests with an earlier frontend bundle. The final browser rehearsal ran against the final package and a fresh PostgreSQL database.
+- A synthetic retry saved one enquiry and one receipt. The notification failed with outbound mail disabled. Quote revision and acceptance produced one unissued invoice. Marking the enquiry won did not create a payment. Approval of a superseded version returned HTTP 409 and the current version could be reviewed. No real messages, invoices, payments or provider changes were made.
+- All five appearances, touch, keyboard, reduced motion and targeted automated accessibility scans were covered. Metadata verification covered 33 documents and redirects, three share images and 24 internal links. Additional Chromium runs covered forms, retry, account permissions, billing, support, responsive artwork, motion, navigation and portfolio recovery.
+- Earlier builds with superseded assets were excluded. A WebKit run interrupted a privacy-status read during rapid navigation. The test now requires the response to finish successfully before leaving the page. The final verification used the same package hash throughout. The existing large 3D bundle and deprecated Spring test annotation still produce build warnings.
+- Real phones, assistive-technology user studies, production traffic, external delivery and live financial transactions were outside the local rehearsal. The preview uses synthetic accounts and approved project fixtures. No deployment was performed.
+
 ## Discovery to aftercare · local acceptance
 
 The isolated `James/crystal-growth` worktree starts at `dc0d289a3b2c05b6782edd5ca4c1ad9405624de7`. Compare the exact candidate with the archived production build on loopback using separate disposable databases. Keep delivery, payments and external messages off. Credit only verified outcomes.

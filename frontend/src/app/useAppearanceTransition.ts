@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ThemeId } from "../data/site";
 
 export type AppearanceChange = {
+  preference: ThemeId | null;
   before: ThemeId;
   from: ThemeId;
   target: ThemeId;
@@ -12,24 +13,31 @@ export type AppearanceChange = {
 
 export const appearanceMotion = { cover: 180, reveal: 260 };
 
-export function useAppearanceTransition(initial: () => ThemeId, reduced: boolean) {
-  const [theme, setVisibleTheme] = useState(initial);
-  const [savedTheme, saveTheme] = useState(theme);
+export function useAppearanceTransition(initial: () => ThemeId | null, systemTheme: ThemeId, reduced: boolean) {
+  const [savedTheme, saveTheme] = useState(initial);
   const [change, setChange] = useState<AppearanceChange | null>(null);
   const current = useRef<AppearanceChange | null>(null);
+  // Freeze the preview during the transition. A cancelled change resumes the
+  // original preference, including any device change while the dialog was open.
+  const theme = change ? (change.phase === "revealing" ? change.target : change.from) : savedTheme ?? systemTheme;
 
   const advance = useCallback((next: AppearanceChange | null) => {
     current.current = next;
     setChange(next);
   }, []);
 
-  const setTheme = useCallback((target: ThemeId) => {
-    if (target === theme || current.current) return;
+  const setTheme = useCallback((preference: ThemeId | null) => {
+    if (preference === savedTheme || current.current) return;
+    const target = preference ?? systemTheme;
+    if (reduced || target === theme) {
+      saveTheme(preference);
+      return;
+    }
     advance({
-      before: theme, from: theme, target, phase: "entering",
+      preference, before: theme, from: theme, target, phase: "entering",
       duration: 100, reverting: false
     });
-  }, [theme, advance]);
+  }, [theme, savedTheme, systemTheme, reduced, advance]);
 
   function cancel() {
     const active = current.current;
@@ -58,10 +66,9 @@ export function useAppearanceTransition(initial: () => ThemeId, reduced: boolean
       if (change.phase === "covering") {
         advance({ ...change, phase: "waiting" });
       } else if (change.phase === "waiting") {
-        setVisibleTheme(change.target);
         advance({ ...change, phase: "revealing" });
       } else {
-        saveTheme(change.target);
+        if (!change.reverting) saveTheme(change.preference);
         advance(null);
       }
     }, delay);

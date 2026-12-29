@@ -10,6 +10,8 @@
 .opening-poster,.opening-canvas { position:absolute; inset:0; pointer-events:none; }
 .opening-poster img { display:block; width:100%; height:100%; object-fit:contain; }
 .crystal-opening[data-ready="true"] .opening-poster { opacity:0; }
+.crystal-opening:has(canvas[data-preparing="true"]) .opening-poster { opacity:1; }
+.opening-canvas canvas[data-preparing="true"] { visibility:hidden; }
 /* Light comes from the glass material, not a drawn silhouette outline. */
 .opening-canvas { z-index:3; }
 .opening-canvas, .opening-canvas * { pointer-events:none !important; touch-action:pan-y !important; }

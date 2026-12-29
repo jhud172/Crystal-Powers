@@ -9,6 +9,7 @@ import com.crystalpower.website.security.TeamPrincipal;
 import com.crystalpower.website.security.TeamRole;
 import com.crystalpower.website.service.SalesService;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
@@ -157,6 +158,87 @@ class SalesWorkflowTests {
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
                 .andReturn().getResponse().getContentAsString();
         assertThat(response).doesNotContain("private","Private","example.invalid",unknown.toString(),pending.toString(),client.toString());
+    }
+
+    @Test void dueNowAndUndatedQueuesCoverOnlyActiveSalesAndKeepPagination() throws Exception {
+        var today = sales.agenda(root, false, 0).today();
+        var late = request("website", "Contact page");
+        var due = request("system", "Services page");
+        sales.review(root, late, 0, "OPEN", today.minusDays(3), null);
+        sales.review(root, due, 0, "QUALIFIED", today, null);
+        sales.review(root, request("website", "Contact page"), 0, "OPEN", today.plusDays(1), null);
+        sales.review(root, request("website", "Contact page"), 0, "LOST", null, "BUDGET");
+        sales.review(root, request("app", "Services page"), 0, "WON", null, null);
+        sales.review(root, request("website", "Contact page"), 0, "DUPLICATE", null, null);
+        request("website", "Contact page");
+        request("support", "Contact page");
+        for (int i = 0; i < 11; i++) {
+            sales.review(staff, request("website", "Services page"), 0, i == 0 ? "OPEN" : "QUALIFIED", null, null);
+        }
+        String url = "/api/team/sales/due";
+        mvc.perform(get(url).param("list", "DUE").with(authentication(staff)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tasks.length()").value(2))
+                .andExpect(jsonPath("$.tasks[0].requestId").value(late.toString()))
+                .andExpect(jsonPath("$.tasks[1].requestId").value(due.toString()));
+        mvc.perform(get(url).param("list", "UNDATED").with(authentication(root)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tasks.length()").value(10))
+                .andExpect(jsonPath("$.more").value(true));
+        mvc.perform(get(url).param("list", "UNDATED").param("page", "1").with(authentication(staff)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tasks.length()").value(1))
+                .andExpect(jsonPath("$.more").value(false));
+        mvc.perform(get(url).param("list", "OTHER").with(authentication(root))).andExpect(status().isBadRequest());
+        mvc.perform(get(url).param("unreviewed", "true").with(authentication(staff)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tasks.length()").value(1));
+        db.update("UPDATE team_account SET role='MEMBER' WHERE id=?", member);
+        mvc.perform(get(url).param("list", "UNDATED").with(authentication(staff))).andExpect(status().isForbidden());
+    }
+
+    private UUID received(LocalDate day, long seconds) {
+        UUID id = request("website", "Services page");
+        db.update("UPDATE support_request SET created_at=? WHERE id=?",
+                day.atStartOfDay(ZoneId.of("Europe/London")).plusSeconds(seconds).toOffsetDateTime(), id);
+        return id;
+    }
+
+    @Test void comparisonUsesCompleteUkEnquiryDaysAndAllSubsequentOutcomes() throws Exception {
+        var today = sales.agenda(root, false, 0).today();
+        var split = today.minusDays(7);
+        var start = today.minusDays(14);
+        sales.review(root, received(start, -1), 0, "WON", null, null);
+        var earlier = received(start, 0);
+        sales.review(root, earlier, 0, "WON", null, null);
+        payment(bill(earlier, "FULL", 90000, true), 90000, 90000, true);
+        received(split, -1);
+        var latest = received(split, 0);
+        sales.review(root, latest, 0, "QUALIFIED", null, null);
+        quote(latest, 1, 75000, 1000, "PUBLISHED");
+        payment(bill(latest, "DEPOSIT", 30000, true), 30000, 10000, true);
+        sales.review(root, received(split, 1), 0, "TEST", null, null);
+        received(today, -1);
+        received(today, 0);
+        var report = sales.compare(root, 7);
+        assertThat(report.earlier().from()).isEqualTo(start);
+        assertThat(report.earlier().through()).isEqualTo(split.minusDays(1));
+        assertThat(report.recent().from()).isEqualTo(split);
+        assertThat(report.recent().through()).isEqualTo(today.minusDays(1));
+        assertThat(report.earlier().rows()).containsExactly(
+                new Segment("website","services",1,1,0,1,0,0,0,0,90000,0,90000,90000,0));
+        assertThat(report.recent().rows()).containsExactly(
+                new Segment("website","services",1,1,1,0,0,1,75000,1000,30000,1,30000,10000,0));
+        String url = "/api/admin/sales/comparison";
+        String response = mvc.perform(get(url).param("days", "7").with(authentication(root)))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.recent.rows[0].paid").value(1))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(response).doesNotContain("private", "Private", "example.invalid", earlier.toString(), latest.toString());
+        for (int days : List.of(30, 90)) {
+            var longer = sales.compare(root, days);
+            assertThat(longer.recent().rows().get(0).enquiries()).isEqualTo(3);
+            assertThat(longer.earlier().rows()).isEmpty();
+        }
+        mvc.perform(get(url).param("days", "1000").with(authentication(root))).andExpect(status().isBadRequest());
+        mvc.perform(get(url).param("days", "7").with(authentication(staff))).andExpect(status().isForbidden());
+        assertThatThrownBy(() -> sales.compare(staff, 7)).isInstanceOf(ResponseStatusException.class);
     }
 
     @Test void eachQuoteInvoiceAndCaptureIsCountedOnceAndTestModeIsIgnored() {

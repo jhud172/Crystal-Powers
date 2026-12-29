@@ -1,0 +1,40 @@
+/* Printed pieces keep the inks of the examples. Controls and captions inherit the visitor's theme. */
+.sample-art {
+  aspect-ratio: 1.66;
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  isolation: isolate;
+  display: grid;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  place-items: center;
+  background: var(--studio-highlight);
+}
+.sample-art svg { display: block; grid-area: 1/1; height: 100%; width: 100%; min-height: 0; }
+.sample-art-app svg { height: auto; }
+.sample-art-website {
+  --print-ink: #492f22;
+  --print-paper: #ffe9bd;
+  --print-back: #e9bbb0;
+  --print-base: #cd9275;
+  --print-sun: #ffe1ae;
+  --print-clay: #ad4223;
+  background: linear-gradient(to top, var(--print-base) 30%, var(--print-back) 30%);
+}
+.sample-art-website svg { position: static; width: auto; height: 100%; overflow: hidden; }
+.sample-art-system { background: linear-gradient(142deg,#adcecb,#e1e6d8 47%,#b6ccc2 48%,#82a8a8); }
+.sample-art-system svg {
+  position: absolute;
+  width: auto;
+  height: 83%;
+  transform: translate(29%,1%) rotate(7deg);
+  box-shadow: 0 8px 13px #142d3e40, 0 3px 3px #142d3e33;
+}
+.sample-art-system svg + svg { transform: translate(-29%,-1%) rotate(-7deg); }
+@media (prefers-reduced-motion:no-preference) {
+  .studio-shell[data-motion="full"] .sample-art svg { transition: transform 450ms var(--studio-ease); }
+  .studio-shell[data-motion="full"] a:is(:hover,:focus-visible) .sample-art-system svg:first-child { transform: translate(56%,0) rotate(4deg); }
+  .studio-shell[data-motion="full"] a:is(:hover,:focus-visible) .sample-art-system svg + svg { transform: translate(-56%,0) rotate(-4deg); }
+  .studio-shell[data-motion="full"] a:is(:hover,:focus-visible) .sample-art-app svg { transform: scale(1.055); }
+}
+@media (forced-colors:active) { .sample-art { forced-color-adjust:none; } }

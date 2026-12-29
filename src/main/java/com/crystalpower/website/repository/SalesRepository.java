@@ -1,6 +1,10 @@
 package com.crystalpower.website.repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,6 +14,8 @@ import org.springframework.stereotype.Repository;
 public class SalesRepository {
     public record FollowUp(int version, String outcome, LocalDate followUpOn, String lossReason) {}
     public record Task(UUID requestId, String service, String outcome, LocalDate followUpOn, LocalDate receivedOn) {}
+    public enum TaskList { SCHEDULED, DUE, UNDATED, UNREVIEWED }
+    public record Periods(List<Segment> recent, List<Segment> earlier) {}
     public record Segment(String service, String source, long unreviewed, long enquiries, long qualified, long won,
                           long lost, long quoted, long quotedPence, long monthlyPence, long invoicedPence,
                           long paid, long paidPence, long refundedPence, long needsReconciliation) {}
@@ -36,9 +42,14 @@ public class SalesRepository {
         }
     }
 
-    public List<Task> tasks(UUID workspace, boolean unreviewed, int offset) {
-        String order = unreviewed ? "AND f.request_id IS NULL ORDER BY r.created_at, r.id"
-                : "AND f.follow_up_on IS NOT NULL ORDER BY f.follow_up_on, r.id";
+    public List<Task> tasks(UUID workspace, TaskList list, LocalDate today, int offset) {
+        String order = switch (list) {
+            case UNREVIEWED -> "AND f.request_id IS NULL ORDER BY r.created_at, r.id";
+            case UNDATED -> "AND f.outcome IN ('OPEN','QUALIFIED') AND f.follow_up_on IS NULL ORDER BY r.created_at, r.id";
+            case DUE -> "AND f.follow_up_on <= ? ORDER BY f.follow_up_on, r.id";
+            case SCHEDULED -> "AND f.follow_up_on IS NOT NULL ORDER BY f.follow_up_on, r.id";
+        };
+        Object[] params = list == TaskList.DUE ? new Object[]{workspace, today, offset} : new Object[]{workspace, offset};
         return db.query("""
                 SELECT r.id, r.intent, COALESCE(f.outcome, 'UNREVIEWED'), f.follow_up_on, r.created_at
                 FROM support_request r LEFT JOIN sales_follow_up f ON f.request_id = r.id
@@ -46,7 +57,7 @@ public class SalesRepository {
                 """ + order + " LIMIT 11 OFFSET ?", (row, index) ->
                 new Task(row.getObject(1, UUID.class), row.getString(2), row.getString(3),
                         row.getObject(4, LocalDate.class), row.getObject(5, java.time.OffsetDateTime.class)
-                        .atZoneSameInstant(java.time.ZoneId.of("Europe/London")).toLocalDate()), workspace, offset);
+                        .atZoneSameInstant(java.time.ZoneId.of("Europe/London")).toLocalDate()), params);
     }
 
     // Issue is recorded by billing_intent. A monthly price is not a billed month:
@@ -109,9 +120,10 @@ public class SalesRepository {
                    COUNT(one_off_pence), COALESCE(SUM(one_off_pence),0), COALESCE(SUM(monthly_pence),0),
                    COALESCE(SUM(invoiced),0), SUM(CASE WHEN gross > refunded THEN 1 ELSE 0 END),
                    COALESCE(SUM(gross),0), COALESCE(SUM(refunded),0),
-                   SUM(CASE WHEN uncertain=1 OR marked_paid>COALESCE(gross,0) THEN 1 ELSE 0 END)
+                   SUM(CASE WHEN uncertain=1 OR marked_paid>COALESCE(gross,0) THEN 1 ELSE 0 END), recent_group
             FROM (
-                SELECT CASE WHEN r.intent IN ('website','app','system','general') THEN r.intent ELSE 'unknown' END AS service,
+                SELECT %s AS recent_group,
+                       CASE WHEN r.intent IN ('website','app','system','general') THEN r.intent ELSE 'unknown' END AS service,
                        CASE r.source_label WHEN 'Contact page' THEN 'contact' WHEN 'Services page' THEN 'services'
                             ELSE 'unknown' END AS origin,
                        f.outcome, q.one_off_pence, q.monthly_pence, bills.invoiced, bills.marked_paid,
@@ -124,15 +136,31 @@ public class SalesRepository {
                         WHERE v.request_id=r.id AND v.workspace_id=r.workspace_id AND v.published_at IS NOT NULL)
                 LEFT JOIN (%s) bills ON bills.workspace_id=r.workspace_id AND bills.request_id=f.request_id
                 LEFT JOIN (%s) receipts ON receipts.workspace_id=r.workspace_id AND receipts.request_id=f.request_id
-                WHERE r.workspace_id=? AND r.intent<>'support'
+                WHERE r.workspace_id=? AND r.intent<>'support' %s
                     AND (f.outcome IS NULL OR f.outcome IN ('OPEN','QUALIFIED','WON','LOST'))
-            ) segments GROUP BY service, origin ORDER BY service, origin
-            """.formatted(INVOICES, RECEIPTS);
+            ) segments GROUP BY service, origin, recent_group ORDER BY service, origin
+            """;
 
     public List<Segment> report(UUID workspace) {
-        return db.query(REPORT, (row, index) -> new Segment(row.getString(1), row.getString(2),
+        return db.query(REPORT.formatted("TRUE", INVOICES, RECEIPTS, ""), (row, index) -> segment(row), workspace);
+    }
+
+    // Keep both groups in one snapshot and bound the enquiry dates, never the individual payments.
+    public Periods compare(UUID workspace, OffsetDateTime start, OffsetDateTime split, OffsetDateTime end) {
+        var recent = new ArrayList<Segment>();
+        var earlier = new ArrayList<Segment>();
+        String query = REPORT.formatted("r.created_at >= ?", INVOICES, RECEIPTS,
+                "AND r.created_at >= ? AND r.created_at < ?");
+        db.query(query, row -> {
+            (row.getBoolean("recent_group") ? recent : earlier).add(segment(row));
+        }, split, workspace, start, end);
+        return new Periods(recent, earlier);
+    }
+
+    private Segment segment(ResultSet row) throws SQLException {
+        return new Segment(row.getString(1), row.getString(2),
                 row.getLong(3), row.getLong(4), row.getLong(5), row.getLong(6), row.getLong(7), row.getLong(8),
                 row.getLong(9), row.getLong(10), row.getLong(11), row.getLong(12), row.getLong(13),
-                row.getLong(14), row.getLong(15)), workspace);
+                row.getLong(14), row.getLong(15));
     }
 }

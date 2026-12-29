@@ -3,14 +3,14 @@ const assert = require('node:assert/strict');
 const { chromium, expect } = require(process.env.CRYSTAL_PLAYWRIGHT_TEST_MODULE || 'playwright/test');
 
 const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:5198';
-assert.match(base, /^http:\/\/127\.0\.0\.1:(5198|5199|8084|18084)$/);
+assert.match(base, /^http:\/\/127\.0\.0\.1:(5187|5198|5199|8084|18084)$/);
 const releasePath = '/api/docks/releases/windows-x64';
 const termsPath = '/projects/docks/terms';
 const checksum = 'a'.repeat(64);
 const store = 'https://apps.microsoft.com/detail/9N25MFFM8780';
 
 async function check(browser, width, theme, reducedMotion) {
-  const context = await browser.newContext({ viewport: { width, height: 860 }, reducedMotion, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width, height: 860 }, hasTouch: width < 900, reducedMotion, serviceWorkers: 'block' });
   try {
     await context.addCookies([{ name: 'crystal_theme', value: theme, url: base }]);
     const page = await context.newPage();
@@ -44,16 +44,86 @@ async function check(browser, width, theme, reducedMotion) {
 
     await page.goto(base + '/projects/docks');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('your PC');
+    await expect(page.locator('.docks-preview')).toHaveAttribute('data-preview-theme', theme);
     const storeLink = link('Get it from Microsoft Store').first();
     await expect(storeLink).toHaveAttribute('href', store);
     await expect(storeLink).toBeInViewport();
     await expect(link('View the app screenshot')).toHaveAttribute('href', '/renders/docks/overview.png');
     await checkWidth('Docks product');
+    const account = page.locator('.docks-copy').getByRole('link', { name: 'Sign in' });
+    await expect(account).toHaveAttribute('href', '/account/dashboard/docks');
+    const door = account.locator('.docks-icon-door');
+    const doorLight = account.locator('.docks-icon-door-light');
+    await expect(doorLight).toHaveCSS('opacity', '0');
+    if (width >= 900) {
+      const bounds = await account.boundingBox();
+      await account.hover();
+      await expect(doorLight).toHaveCSS('opacity', '1');
+      assert.deepEqual(await account.boundingBox(), bounds);
+      await page.mouse.move(0, 0);
+      await expect(doorLight).toHaveCSS('opacity', '0');
+    }
+    await link('Compare Free and Premium').press('Tab');
+    await expect(account).toBeFocused();
+    await expect(doorLight).toHaveCSS('opacity', reducedMotion === 'reduce' ? '0' : '1');
+    if (reducedMotion === 'reduce') await expect(door).toHaveCSS('transition-duration', '0s');
+    await page.keyboard.press('Tab');
+    await expect(doorLight).toHaveCSS('opacity', '0');
     const tab = name => page.getByRole('tab', { name, exact: true });
+    const rail = page.locator('.docks-monitor .section-slider-track');
+    if (width < 900) {
+      const cdp = await context.newCDPSession(page);
+      await rail.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      const box = await rail.boundingBox();
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      const touch = (type, dx, dy = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: dx == null ? [] : [{ x: x + dx, y: y + dy }] });
+      await touch('touchStart', 0);
+      await touch('touchMove', -34);
+      await touch('touchCancel');
+      await expect(tab('Overview')).toHaveAttribute('aria-selected', 'true');
+      await expect.poll(async () => (await rail.boundingBox()).x).toBe(box.x);
+      await touch('touchStart', 0);
+      await touch('touchMove', -85);
+      if (reducedMotion === 'reduce') {
+        await expect(rail).toHaveCSS('transition-duration', '0s');
+        assert.equal((await rail.boundingBox()).x, box.x);
+      } else {
+        await expect.poll(async () => (await rail.boundingBox()).x).toBeLessThan(box.x - 60);
+      }
+      await touch('touchEnd');
+      await expect(tab('Findings')).toHaveAttribute('aria-selected', 'true');
+      await touch('touchStart', 0);
+      await touch('touchMove', 85);
+      await touch('touchEnd');
+      await expect(tab('Overview')).toHaveAttribute('aria-selected', 'true');
+      const top = await page.evaluate(() => window.scrollY);
+      await touch('touchStart', 0);
+      await touch('touchMove', 0, -95);
+      await touch('touchEnd');
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(top);
+      await expect(tab('Overview')).toHaveAttribute('aria-selected', 'true');
+      await cdp.detach();
+    }
     await tab('Overview').press('ArrowRight');
     await expect(tab('Findings')).toHaveAttribute('aria-selected', 'true');
+    const duration = () => rail.evaluate(node => parseFloat(getComputedStyle(node).transitionDuration));
+    const adjacent = await duration();
     await tab('Findings').press('End');
     await expect(page.getByRole('heading', { name: 'Installed software' })).toBeVisible();
+    if (reducedMotion === 'reduce') assert.equal(await duration(), 0);
+    else assert.ok(await duration() > adjacent && adjacent > 0);
+    await tab('Software').press('Home');
+    await expect(tab('Overview')).toBeFocused();
+    // Presses may arrive together before React Router paints the new tab.
+    await tab('First check').focus();
+    await page.evaluate(() => {
+      for (let i = 0; i < 3; i++) document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    });
+    await expect(page).toHaveURL(/#get-docks$/);
+    await page.keyboard.press('Home');
+    await expect(tab('First check')).toHaveAttribute('aria-selected', 'true');
     await link('Compare Free and Premium').click();
     await expect(page).toHaveURL(/#docks-plans$/);
     await expect(link('View Premium plans')).toHaveAttribute('href', '/account/dashboard/billing');
@@ -113,7 +183,7 @@ async function check(browser, width, theme, reducedMotion) {
     await expect(page.getByText(/terms couldn’t be loaded/)).toBeVisible();
     await expect(robots).toHaveAttribute('content', 'noindex, nofollow');
     assert.deepEqual(errors, []);
-    console.log(width + 'px ' + theme + ' (' + reducedMotion + '): product, installer, terms, support, account and alias verified');
+    console.log(width + 'px ' + theme + ' (' + reducedMotion + '): product, motion, installer, terms, support, account and alias verified');
   } finally {
     await context.close();
   }
@@ -123,7 +193,9 @@ async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CRYSTAL_BROWSER_EXECUTABLE });
   try {
     await check(browser, 320, 'clean', 'reduce');
+    await check(browser, 390, 'futuristic', 'no-preference');
     await check(browser, 820, 'fresh', 'reduce');
+    await check(browser, 1024, 'summer-vibes', 'no-preference');
     await check(browser, 1440, 'classic', 'no-preference');
   } finally {
     await browser.close();

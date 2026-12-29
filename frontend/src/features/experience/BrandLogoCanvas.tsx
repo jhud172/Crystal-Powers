@@ -71,6 +71,7 @@ function BrandScene(props: SceneProps) {
   const profile = renderProfiles[props.tier];
   const environment = useEnvironmentPreparation(gl, Math.min(256, profile.environmentResolution), props.onFailure);
   const controls = useRef<Controls>(null);
+  const jewel = useRef<Group>(null);
   useEffect(() => {
     camera.position.set(0, 0, 12); camera.up.set(0, 1, 0); camera.lookAt(0, 0, 0);
     controls.current?.target.set(0, 0, 0); controls.current?.update(); invalidate();
@@ -91,22 +92,53 @@ function BrandScene(props: SceneProps) {
     return () => gl.domElement.removeEventListener("webglcontextlost", lost);
   }, [gl, props.onFailure]);
   return <>
-    <StudioLights lighting={props.lighting} brightness={props.brightness} />
+    <StudioLights lighting={props.lighting} brightness={props.brightness} jewel={jewel} />
     {environment.ready && <Environment resolution={Math.min(256, profile.environmentResolution)} frames={1}>
       <mesh scale={25}><sphereGeometry args={[1, 16, 8]} /><meshBasicMaterial color="#18243a" side={BackSide} /></mesh>
       <Lightformer form="rect" intensity={4} position={[-3, 3, 4]} rotation-y={Math.PI - .55} scale={[2, 6, 1]} color="#e4faff" />
       <Lightformer form="rect" intensity={3} position={[4, -1, 3]} rotation-y={Math.PI + .7} scale={[1, 5, 1]} color="#9fdfff" />
       <Lightformer form="rect" intensity={3.5} position={[0, 4, 2]} rotation-x={Math.PI / 2} scale={[5, 1.4, 1]} color="#f4fbff" />
     </Environment>}
-    {props.variant === "liquid" ? <LiquidBrandModel unfolded={props.unfolded} rotation={props.rotation * Math.PI / 180} finish={props.finish} lighting={props.lighting} scale={props.scale} part={props.part} topology={props.topology} tier={props.tier} onSample={props.onSample} /> : <Logo {...props} />}
+    <group ref={jewel}>
+      {props.variant === "liquid" ? <LiquidBrandModel unfolded={props.unfolded} rotation={props.rotation * Math.PI / 180} finish={props.finish} lighting={props.lighting} scale={props.scale} part={props.part} topology={props.topology} tier={props.tier} onSample={props.onSample} /> : <Logo {...props} />}
+    </group>
     <OrbitControls ref={controls} enablePan={false} enableZoom={false} minPolarAngle={Math.PI / 3} maxPolarAngle={Math.PI * 2 / 3} />
     <PreparedScene environmentReady={environment.ready} onCompiled={environment.release} revision={`${props.variant}-${props.topology}-${props.tier}`} onReady={props.onReady} onFailure={props.onFailure} />
   </>;
 }
 
 /** Retarget existing lights; changing a preset never replaces a light or its scene. */
-function StudioLights({ lighting, brightness }: Pick<Props, "lighting" | "brightness">) {
-  const { invalidate } = useThree();
+function StudioLights({ lighting, brightness, jewel }: Pick<Props, "lighting" | "brightness"> & { jewel: React.RefObject<Group | null> }) {
+  const { gl, invalidate } = useThree();
+  const pointer = useRef({ x: 0, y: 0 });
+  const aim = useMemo(() => new Vector3(), []);
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const reset = () => {
+      if (!pointer.current.x && !pointer.current.y) return;
+      pointer.current.x = pointer.current.y = 0;
+      invalidate();
+    };
+    const track = (event: PointerEvent) => {
+      // OrbitControls owns every drag. A passing mouse only catches the light.
+      if (event.pointerType !== "mouse" || event.buttons || !canvas.clientWidth || !canvas.clientHeight) return;
+      pointer.current.x = event.offsetX / canvas.clientWidth * 2 - 1;
+      pointer.current.y = event.offsetY / canvas.clientHeight * 2 - 1;
+      invalidate();
+    };
+    canvas.addEventListener("pointermove", track);
+    canvas.addEventListener("pointerdown", reset);
+    canvas.addEventListener("pointerleave", reset);
+    canvas.addEventListener("pointercancel", reset);
+    window.addEventListener("blur", reset);
+    return () => {
+      canvas.removeEventListener("pointermove", track);
+      canvas.removeEventListener("pointerdown", reset);
+      canvas.removeEventListener("pointerleave", reset);
+      canvas.removeEventListener("pointercancel", reset);
+      window.removeEventListener("blur", reset);
+    };
+  }, [gl, invalidate]);
   const ambient = useRef<AmbientLight>(null), key = useRef<DirectionalLight>(null), rim = useRef<DirectionalLight>(null);
   const seed = useRef({ ...brandLighting[lighting], power: brightness / 100 });
   const target = useMemo(() => ({ key: new Color(brandLighting[lighting].key), rim: new Color(brandLighting[lighting].rim), position: new Vector3(...brandLighting[lighting].position), power: brightness / 100 }), [lighting, brightness]);
@@ -118,9 +150,18 @@ function StudioLights({ lighting, brightness }: Pick<Props, "lighting" | "bright
     key.current.intensity += (3 * target.power - key.current.intensity) * blend;
     rim.current.intensity += (2.2 * target.power - rim.current.intensity) * blend;
     key.current.color.lerp(target.key, blend); rim.current.color.lerp(target.rim, blend);
-    key.current.position.lerp(target.position, blend);
+    const { x, y } = pointer.current;
+    const follow = 1 - Math.exp(-Math.min(delta, .05) * 10);
+    aim.copy(target.position);
+    aim.x += x * 4;
+    aim.y -= y * 3;
+    key.current.position.lerp(aim, follow);
+    if (jewel.current) {
+      jewel.current.rotation.y += (x * .16 - jewel.current.rotation.y) * follow;
+      jewel.current.rotation.x += (y * .12 - jewel.current.rotation.x) * follow;
+    }
     const colourError = Math.abs(key.current.color.r - target.key.r) + Math.abs(key.current.color.g - target.key.g) + Math.abs(key.current.color.b - target.key.b) + Math.abs(rim.current.color.r - target.rim.r) + Math.abs(rim.current.color.g - target.rim.g) + Math.abs(rim.current.color.b - target.rim.b);
-    if (colourError + key.current.position.distanceTo(target.position) + Math.abs(ambient.current.intensity - .4 * target.power) + Math.abs(key.current.intensity - 3 * target.power) + Math.abs(rim.current.intensity - 2.2 * target.power) > .002) invalidate();
+    if (colourError + key.current.position.distanceTo(aim) + Math.abs(ambient.current.intensity - .4 * target.power) + Math.abs(key.current.intensity - 3 * target.power) + Math.abs(rim.current.intensity - 2.2 * target.power) > .002) invalidate();
   });
   return <>
     <ambientLight ref={ambient} intensity={.4 * seed.current.power} />

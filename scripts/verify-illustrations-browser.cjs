@@ -6,7 +6,7 @@ const path = require('node:path');
 const base = process.env.CRYSTAL_QA_URL || 'http://127.0.0.1:5175';
 assert.ok(/^http:\/\/127\.0\.0\.1:(5175|8084|18084)$/.test(base), 'Only an explicit local QA runtime is allowed');
 const output = path.resolve('.codex-runtime/qa/illustrations-pc');
-const report = { base, runtime: 'Installed Edge; six emulated widths, five appearances, native keyboard and synthetic enlarged text', checks: [], errors: [] };
+const report = { base, runtime: 'Chromium via Playwright; six emulated widths, five appearances, native keyboard and synthetic enlarged text', checks: [], errors: [] };
 const check = (name, value) => { assert.ok(value, name); report.checks.push(name); };
 const studies = [
   { route: '/about', selector: '.workspace-layers', name: 'Studio workspace' },
@@ -34,13 +34,14 @@ function luminance(colour) { return colour.match(/[\d.]+/g).slice(0, 3).map(Numb
       check(theme + ' applied before checking examples', await page.locator('body').getAttribute('data-theme') === themeId);
       for (const study of studies) {
         await page.goto(base + study.route); await page.locator(study.selector).waitFor();
+        if (study.selector === '.service-example') await page.locator('.sample-art svg').first().waitFor();
         for (const width of [320, 390, 768, 1024, 1440, 1920]) {
           await page.setViewportSize({ width, height: 900 });
           check(`${theme} / ${study.name} / ${width}px normal-flow readable bounds`, await page.locator(study.selector).evaluate(root => {
             const box = root.getBoundingClientRect();
             return document.documentElement.scrollWidth <= innerWidth + 1 && box.left >= -1 && box.right <= innerWidth + 1 && [...root.querySelectorAll('h2,h3,p,figcaption,li')].every(node => { const rect = node.getBoundingClientRect(); return rect.width > 0 && rect.left >= -1 && rect.right <= innerWidth + 1 && node.scrollWidth <= node.clientWidth + 1; });
           }));
-          check(`${theme} / ${study.name} / ${width}px static HTML without fake controls or canvas`, await page.locator(study.selector).evaluate(root => root.querySelectorAll('canvas,video,button,input,select,a,[tabindex]').length === 0 && [...root.querySelectorAll('*')].every(node => getComputedStyle(node).animationName === 'none')) && await page.locator('canvas').count() === 0);
+          check(`${theme} / ${study.name} / ${width}px static HTML without fake controls or canvas`, await page.locator(study.selector === '.service-example' ? '.service-interface' : study.selector).evaluate(root => root.querySelectorAll('canvas,video,button,input,select,a,[tabindex]').length === 0 && [...root.querySelectorAll('*')].every(node => getComputedStyle(node).animationName === 'none')) && await page.locator('canvas').count() === 0);
           // The fixed global header would overlap an auto-scrolled element capture.
           // Hide it in diagram-only exports; all layout/keyboard checks use the real header.
           if (['Dark', 'Light'].includes(theme) && [390, 1440].includes(width)) await page.locator(study.selector).screenshot({ path: path.join(output, `${study.name.replaceAll(' ', '-')}-${theme}-${width}.png`), style: '.studio-header { visibility: hidden; }' });
@@ -61,6 +62,9 @@ function luminance(colour) { return colour.match(/[\d.]+/g).slice(0, 3).map(Numb
     for (const [name, kind] of [['App By quote','app'], ['Bespoke system By quote','system'], ['Website From £349.99','website']]) {
       const button = services.getByRole('button', { name, exact: true }); await button.focus(); await page.keyboard.press('Space');
       await page.locator(`.service-interface-${kind}`).waitFor();
+      const demo = page.locator('.service-example a');
+      const expected = {website:'/services?intent=website&planner=preview',app:'/examples/booking?intent=app',system:'/examples/workflow'};
+      check(kind + ' has one usable example link', await demo.count() === 1 && await demo.getAttribute('href') === expected[kind]);
       check(`Native keyboard selects ${name} and its explanatory example`, await button.getAttribute('aria-pressed') === 'true' && (await page.locator('.service-interface figcaption').innerText()).includes(`Illustrative ${kind} flow`));
     }
     check('Service example switching preserves the real website starting-point selection', await page.locator('#packageSelection').inputValue() === 'Basic');

@@ -29,6 +29,15 @@ async function runDeliveryJourney(team, client, inspect = async () => {}) {
   await form(team).getByRole("textbox", { name: /What should the client/ }).fill("Confirm the date selector and contact fields.");
   await form(team).getByLabel("HTTPS preview link", { exact: false }).fill("https://preview.example.invalid/booking");
   await save(team);
+  await button(client, "Refresh updates").click();
+  const review = client.getByRole("button", { name: /Booking form.*Review version 1/ });
+  await review.waitFor();
+  await inspect(client, "review");
+  const clientUrl = client.url();
+  await review.tap();
+  await panel(client).locator('[data-review="review-1"]:focus').waitFor();
+  assert.equal(client.url(), clientUrl);
+  await panel(client).locator(":scope > summary").click();
   await open(client);
   assert.equal(await panel(client).getByRole("link").getAttribute("href"), "https://preview.example.invalid/booking");
   await click(client, "Leave feedback");
@@ -48,9 +57,13 @@ async function runDeliveryJourney(team, client, inspect = async () => {}) {
   await save(team);
   await refresh(client);
   await panel(client).getByText("£125.50 extra · 3 calendar days later", { exact: true }).waitFor();
+  await client.getByRole("button", { name: /Review change.*Booking form/ }).press("Enter");
+  await panel(client).locator('[data-review="change-4"]:focus').waitFor();
   await click(client, "Accept change");
   await inspect(client, "change");
   await save(client);
+  await panel(client).getByText(/Approval covers only the work shown in version 1/).waitFor();
+  assert.equal(await panel(client).getByText("Ready for client review").count(), 0);
   await refresh(team);
   await panel(team).getByText(/Change accepted/).waitFor();
   await click(team, "Share next version");
@@ -78,8 +91,11 @@ async function runDeliveryJourney(team, client, inspect = async () => {}) {
   await click(team, "Mark as delivered");
   await save(team);
   await refresh(client);
+  await client.getByRole("button", { name: /Review handover.*Booking administration/ }).press("Enter");
+  await panel(client).locator('[data-review="step-8"]:focus').waitFor();
   await click(client, "Confirm receipt");
   await save(client);
+  await client.getByRole("button", { name: /Explore aftercare/ }).waitFor();
   await click(client, "Request aftercare");
   await form(client).locator("textarea").fill("Can we discuss support for launch week?");
   await save(client);
@@ -90,6 +106,8 @@ async function runDeliveryJourney(team, client, inspect = async () => {}) {
   await save(team);
   await refresh(client);
   await panel(client).getByText("Which dates do you need?").waitFor();
+  await client.getByRole("button", { name: /Read aftercare reply/ }).press("Enter");
+  await panel(client).locator('[data-review="aftercare"]:focus').waitFor();
   await inspect(client, "client");
   await inspect(team, "team");
 }
@@ -118,6 +136,7 @@ async function synthetic() {
     const page = await browser.newPage({ viewport: { width: team ? 1440 : 390, height: 960 }, reducedMotion: "reduce", hasTouch: !team });
     const actorScope = team ? "TEAM:" + staff : "CLIENT:" + clientId;
     page.setDefaultTimeout(8000);
+    if (base.endsWith(":5187")) await page.routeWebSocket("ws://127.0.0.1:5187/**", () => {});
     page.on("pageerror", err => errors.push(err.message));
     await page.route("**/*", async route => {
       const req = route.request(), url = new URL(req.url()), endpoint = url.pathname;
@@ -135,7 +154,9 @@ async function synthetic() {
       if (endpoint.endsWith("/billing/settings")) return reply({ paymentsEnabled: false, managementEnabled: false, liveMode: false });
       if (endpoint === "/api/team/billing/events") return reply({ events: [], nextCursor: null, serverTime: 1, totals: { pending: 0, due: 0, waiting: 0, review: 0 } });
       if (endpoint.endsWith("/billing/page")) return reply(team ? { items: [], nextCursor: null, total: 0, unissued: 0 } : { accountId: clientId, workspaceId, paymentsEnabled: false, managementEnabled: false, liveMode: false, bills: [], nextCursor: null, total: 0 });
-      if (endpoint.endsWith("/overview")) return reply(team ? { request, actorScope, permissions, brief: { message: "Synthetic project" }, attachments: [], emailAvailable: false, contactPreference: "PORTAL_ONLY" } : { clientId, workspaceId, project, files: [] });
+      if (endpoint.endsWith("/overview")) return reply(team ? { request, actorScope, permissions, brief: { message: "Synthetic project" }, attachments: [], emailAvailable: false, contactPreference: "PORTAL_ONLY" } : {
+        clientId, workspaceId, project, files: [], deliveryIndex: entries.filter(e => e.change.action !== "FEEDBACK")
+          .map(({ revision, change: { action, target, title } }) => ({ revision, action, target, title })) });
       if (/\/(updates|conversation|history)$/.test(endpoint)) return reply({ items: [], nextCursor: null });
       if (endpoint === (team ? "/api/team/support/requests/" : "/api/client/projects/") + id + "/delivery") {
         if (deny) return reply({ message: "Permission revoked." }, 403);
@@ -181,10 +202,11 @@ async function synthetic() {
           .filter(animation => animation.effect.getComputedTiming().endTime < 1200)
           .map(animation => animation.finished));
       });
-      assert.ok(await panel(page).evaluate(node => node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= innerWidth + 1), name + " overflow at " + width);
+      const scope = name === "review" ? page.locator(".project-progress") : panel(page);
+      assert.ok(await scope.evaluate(node => node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= innerWidth + 1), name + " overflow at " + width);
       checks.push(name + " " + appearance + " " + width);
       if (process.env.CRYSTAL_AXE_MODULE) {
-        const issues = await panel(page).evaluate(async node => (await window.axe.run(node)).violations
+        const issues = await scope.evaluate(async node => (await window.axe.run(node)).violations
           .map(rule => ({ id: rule.id, nodes: rule.nodes.map(node => node.target.join(" ") + " " + node.failureSummary) })));
         assert.deepEqual(issues, []);
         checks.push(name + " " + appearance + " accessibility scan");
@@ -192,7 +214,7 @@ async function synthetic() {
     }
     await page.setViewportSize(original);
     await applyTheme(theme);
-    await panel(page).screenshot({ path: path.join(output, name + ".png"), animations: "disabled" });
+    await (name === "review" ? page.locator(".project-progress") : panel(page)).screenshot({ path: path.join(output, name + ".png"), animations: "disabled" });
   }
   try {
     const team = await surface(true), client = await surface(false);
@@ -212,6 +234,10 @@ async function synthetic() {
     await click(team, "Refresh delivery");
     await panel(team).getByText("Permission revoked.").waitFor();
     assert.equal(await panel(team).getByText("Booking form").count(), 0);
+    await click(client, "Refresh delivery");
+    await panel(client).getByText("Permission revoked.").waitFor();
+    assert.equal(await panel(client).getByText("Booking form").count(), 0);
+    assert.equal(await client.locator(".client-reviews").count(), 0, "Remove the decision index when access is lost");
     assert.deepEqual(errors, []);
     console.log("PASS delivery journey, stale decisions, role loss, retries, touch, keyboard and responsive themes", engine);
   } finally {

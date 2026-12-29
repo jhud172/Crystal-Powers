@@ -52,7 +52,7 @@ public class ProjectQuoteService {
         this.billing = billing;
     }
 
-    private static LocalDate today() { return LocalDate.now(ZoneId.of("Europe/London")); }
+    static LocalDate today() { return LocalDate.now(ZoneId.of("Europe/London")); }
 
     private static String scope(Actor actor) {
         return actor.memberId() == null ? "OWNER:" + actor.ownerId() : "TEAM:" + actor.memberId();
@@ -216,19 +216,19 @@ public class ProjectQuoteService {
         return page(actor, request);
     }
 
-    private ClientPage page(ClientPortalService.Overview project) {
+    private ClientPage page(ClientPortalService.Access project) {
         UUID request = project.project().id();
         return new ClientPage(project.clientId(), project.workspaceId(), request, today(),
                 quotes.published(project.workspaceId(), request, project.clientId()));
     }
 
     public ClientPage client(Authentication auth, UUID request) {
-        return page(portal.overview(auth, request));
+        return page(portal.requireProject(auth, request));
     }
 
     public ClientPage decide(Authentication auth, UUID request, UUID id, Decision input) {
         // The portal checks the project link and locks the active client credentials after the request.
-        var project = portal.overview(auth, request);
+        var project = portal.requireProject(auth, request);
         if (!project.clientId().equals(input.clientId()) || !project.workspaceId().equals(input.workspaceId()))
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please confirm your client account again.");
         var latest = current(project.workspaceId(), request, id, input.revision());

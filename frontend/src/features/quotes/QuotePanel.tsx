@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { api, ApiError } from "../portfolio/projectApi";
+import { pounds, quoteDate, QuoteChanges } from "./QuoteChanges";
 import "./quotes.css";
+export { pounds };
 
 export type CommonProps = {
   requestId: string;
@@ -8,6 +10,7 @@ export type CommonProps = {
   onBusy: (value: boolean) => void;
   onDirty: (value: boolean) => void;
   onExpired: () => void;
+  onChecked?: (page: Page | null) => void;
 };
 export type Quote = {
   id: string;
@@ -29,9 +32,6 @@ export type Quote = {
 };
 export type Page = { requestId: string; today: string; quotes: Quote[] };
 
-const prices = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
-export const pounds = (pence: number) => prices.format(pence / 100);
-const calendar = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
 const status = {
   DRAFT: "Private draft",
   PUBLISHED: "Ready for review",
@@ -56,15 +56,16 @@ export function Totals({ once, monthly }: { once: number; monthly: number }) {
   </dl>;
 }
 
-function Offer({ quote }: { quote: Quote }) {
+function Offer({ quote, previous }: { quote: Quote; previous?: Quote }) {
   const { terms } = quote;
   return <div className="quote-offer">
     <Totals once={terms.oneOffPence} monthly={terms.monthlyPence} />
     <div className="quote-dates">
-      {quote.publishedAt && <span>Shared {calendar.format(new Date(quote.publishedAt))}</span>}
-      <span>Valid through {calendar.format(new Date(terms.expiresOn + "T12:00:00Z"))} UK time</span>
-      {quote.decidedAt && <span>{status[quote.state]} on {calendar.format(new Date(quote.decidedAt))}</span>}
+      {quote.publishedAt && <span>Shared {quoteDate(quote.publishedAt)}</span>}
+      <span>Valid through {quoteDate(terms.expiresOn)} UK time</span>
+      {quote.decidedAt && <span>{status[quote.state]} on {quoteDate(quote.decidedAt)}</span>}
     </div>
+    {previous && <QuoteChanges key={quote.id} current={quote} previous={previous} />}
     <dl className="quote-scope">
       <div><dt>Included</dt><dd>{terms.scope}</dd></div>
       <div><dt>Excluded</dt><dd>{terms.exclusions}</dd></div>
@@ -112,6 +113,7 @@ export function useQuotes<T extends Page>(props: CommonProps, path: string, auth
       if (!result || !Array.isArray(result.quotes) || result.requestId !== props.requestId || !authorised(result))
         throw new ApiError(401, "Please confirm your account before opening this quote.");
       setPage(result);
+      callbacks.current.onChecked?.(result);
       setNotice(success);
       if (success) requestAnimationFrame(() => message.current?.focus());
       return true;
@@ -119,6 +121,7 @@ export function useQuotes<T extends Page>(props: CommonProps, path: string, auth
       if (attempt.signal.aborted) return false;
       const failure = problem instanceof ApiError ? problem : new ApiError(0, "The quote could not be confirmed. Try again.");
       if ([401, 403, 404].includes(failure.status)) setPage(null);
+      callbacks.current.onChecked?.(null);
       setError(failure);
       requestAnimationFrame(() => message.current?.focus());
       return false;
@@ -133,15 +136,26 @@ export function useQuotes<T extends Page>(props: CommonProps, path: string, auth
   return { page, busy, dirty, disabled: busy || props.disabled, run, error, notice, message, onExpired: props.onExpired };
 }
 
-export function QuotePanel({ state, children, editing = false, discard }: {
+export function QuotePanel({ state, children, editing = false, discard, reviewRef }: {
   state: ReturnType<typeof useQuotes<Page>>;
   children: ReactNode;
   editing?: boolean;
   discard: () => void;
+  reviewRef?: Ref<() => void>;
 }) {
   const { page, busy, dirty, disabled, run, error, notice, message, onExpired } = state;
   const current = page?.quotes[0];
-  return <details className="project-quotes" onToggle={event => {
+  const panel = useRef<HTMLDetailsElement>(null);
+  useImperativeHandle(reviewRef, () => () => {
+    const details = panel.current;
+    if (!details || disabled) return;
+    if (!details.open) details.open = true;
+    else if (!dirty && !editing) void run();
+    const summary = details.querySelector("summary");
+    summary?.focus({ preventScroll: true });
+    summary?.scrollIntoView({ block: "start", behavior: "instant" });
+  });
+  return <details className="project-quotes" ref={panel} onToggle={event => {
     if (event.currentTarget.open && !dirty && !editing && !disabled) void run();
   }}>
     <summary>Project quotes{page && current && <span>{describe(current, page.today)}</span>}</summary>
@@ -158,7 +172,7 @@ export function QuotePanel({ state, children, editing = false, discard }: {
             if (window.confirm("Discard unsaved quote edits and reload the latest version?")) { discard(); void run(); }
           }}>Discard edits and reload</button>
           : !editing && !dirty && <button type="button" className="admin-secondary quote-refresh" disabled={disabled} onClick={() => void run()}>Reload quotes</button>}
-      {page && current && !editing && <Offer quote={current} />}
+      {page && current && !editing && <Offer quote={current} previous={page.quotes.slice(1).find(item => !!item.publishedAt)} />}
       {page && children}
       {page && page.quotes.length > 1 && !editing && <div className="quote-history">
         <strong>Earlier versions</strong>

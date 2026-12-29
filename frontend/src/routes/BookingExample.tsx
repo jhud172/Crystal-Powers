@@ -12,10 +12,10 @@ type Booking = { state: "new" | "requested" | "confirmed"; slot: string }
   | { state: "offered"; slot: string; alternative: string };
 
 function FeatureBrief({ intent }: { intent: "website" | "app" | "system" }) {
-  const { form, setForm, files, sending, bookingLine } = useEnquiry();
+  const { form, setForm, files, sending, supportTopic, bookingLine } = useEnquiry();
   const [selected, setSelected] = useState(features);
   const navigate = useNavigate();
-  const hasDraft = files.length > 0 || (Object.keys(form) as (keyof typeof form)[])
+  const hasDraft = (form.intent === 'support' && !!supportTopic) || files.length > 0 || (Object.keys(form) as (keyof typeof form)[])
     .some(key => key !== "intent" && form[key] !== initialContactForm[key]);
   const target = hasDraft ? form.intent : intent;
   const label = enquiryIntents.find(item => item.value === target)?.label;

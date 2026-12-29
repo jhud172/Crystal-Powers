@@ -110,7 +110,7 @@ const check = (name, value = true) => { assert.ok(value, name); report.checks.pu
     await page.locator('#referenceFiles').setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: image });
     await page.getByRole('link', { name: 'Explore services ↗', exact: true }).click();
     await page.locator('#packageSelection').waitFor();
-    await page.locator('.studio-header').getByRole('link', { name: 'Start a project', exact: true }).click();
+    await page.locator('.studio-header').getByRole('link', { name: 'Return to draft', exact: true }).click();
     await toContact();
     check('Internal edits retain personal details in memory', await page.locator('#firstName').inputValue() === 'Synthetic browser QA');
     await toProject();

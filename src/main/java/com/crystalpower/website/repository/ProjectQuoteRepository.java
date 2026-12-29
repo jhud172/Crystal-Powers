@@ -20,6 +20,7 @@ public class ProjectQuoteRepository {
     public record Quote(UUID id, int revision, String state, Terms terms, OffsetDateTime publishedAt,
                         OffsetDateTime decidedAt, String feedback, UUID billingDraftId) {}
     public record Row(Quote quote, String creator, UUID key, UUID clientId) {}
+    public record Shared(int revision, String state, LocalDate expiresOn) {}
 
     private final JdbcTemplate db;
     private final ObjectMapper json;
@@ -57,6 +58,15 @@ public class ProjectQuoteRepository {
         return db.query("""
             SELECT * FROM project_quote WHERE workspace_id=? AND request_id=? ORDER BY revision DESC LIMIT 20
             """, this::row, workspace, request).stream().map(Row::quote).toList();
+    }
+
+    public Optional<Shared> latestShared(UUID workspace, UUID request, UUID client) {
+        return db.query("""
+            SELECT revision, state, expires_on FROM project_quote
+            WHERE workspace_id=? AND request_id=? AND client_id=? AND published_at IS NOT NULL
+            ORDER BY revision DESC LIMIT 1
+            """, (row, index) -> new Shared(row.getInt("revision"), row.getString("state"),
+                row.getObject("expires_on", LocalDate.class)), workspace, request, client).stream().findFirst();
     }
 
     public List<Quote> published(UUID workspace, UUID request, UUID client) {

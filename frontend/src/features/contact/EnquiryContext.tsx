@@ -24,6 +24,8 @@ type Brief = {
   sending: boolean;
   setSending: Dispatch<SetStateAction<boolean>>;
   bookingLine: MutableRefObject<string | null>;
+  workflowLine: MutableRefObject<string | null>;
+  previewLine: MutableRefObject<string | null>;
   submission: MutableRefObject<{signature:string;key:string;endpoint:string} | null>;
   fileIdentity: (file:File) => string;
   reset: (keepIntent?: boolean) => void;
@@ -37,18 +39,22 @@ export function EnquiryProvider({ children, startingIntent = initialContactForm.
   const [files, setFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const bookingLine = useRef<string | null>(null);
+  const workflowLine = useRef<string | null>(null);
+  const previewLine = useRef<string | null>(null);
   const submission=useRef<{signature:string;key:string;endpoint:string} | null>(null);
   const fileIds=useRef(new WeakMap<File,string>());
   function fileIdentity(file:File){let id=fileIds.current.get(file);if(!id){id=crypto.randomUUID();fileIds.current.set(file,id);}return id;}
   function reset(keepIntent = false) {
     submission.current = null;
     bookingLine.current = null;
+    workflowLine.current = null;
+    previewLine.current = null;
     fileIds.current = new WeakMap();
     setForm(current => ({ ...initialContactForm, intent: keepIntent ? current.intent : startingIntent }));
     setSupportTopic(undefined);
     setFiles([]);
   }
-  return <EnquiryContext.Provider value={{ form, setForm, supportTopic, setSupportTopic, files, setFiles, sending, setSending, bookingLine, submission, fileIdentity, reset }}>{children}</EnquiryContext.Provider>;
+  return <EnquiryContext.Provider value={{ form, setForm, supportTopic, setSupportTopic, files, setFiles, sending, setSending, bookingLine, workflowLine, previewLine, submission, fileIdentity, reset }}>{children}</EnquiryContext.Provider>;
 }
 
 export function useEnquiry() {
@@ -62,4 +68,11 @@ export function hasEnquiryInput(form: ContactFormState, files: File[]) {
   return files.length > 0 || (Object.keys(form) as (keyof ContactFormState)[]).some(key =>
     key !== "intent" && key !== "projectInterest" && key !== "packageSelection" &&
     key !== "selectedAdditions" && key !== "maintenanceSelection" && form[key] !== initialContactForm[key]);
+}
+
+/** Browsing examples and services must leave even a plan-only or topic-only visit intact. */
+export function hasVisitDraft({ form, files, supportTopic }: Pick<Brief,"form"|"files"|"supportTopic">) {
+  return hasEnquiryInput(form, files) || !!form.projectInterest ||
+    (form.intent === "support" && !!supportTopic) ||
+    (form.intent === "website" && !!(form.packageSelection || form.selectedAdditions || form.maintenanceSelection));
 }

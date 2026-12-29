@@ -77,7 +77,7 @@ body.theme-changing .studio-shell *, body.theme-changing .studio-shell *::before
   }
   .studio-shell :is(.admin-secondary, .stage-controls button, .case-lightbox button, .team-history-nav button):hover:not(:disabled) { background: var(--studio-control-hover); border-color: var(--studio-accent); }
   .studio-shell .team-sidebar nav button:not([aria-current]):hover { border-color: var(--studio-line); background: var(--studio-bg); }
-  .studio-shell[data-motion="full"] :is(.studio-button, .admin-primary, .admin-secondary, .liquid-primary):active:not(:disabled) { transform: translateY(1px); }
+  .studio-shell[data-motion="full"] :is(.studio-button, .admin-primary, .admin-secondary, .liquid-primary):active:not(:disabled) { box-shadow: inset 0 2px 5px #07102933; }
 }
 @media (max-width: 760px) {
   .studio-shell { --studio-panel-radius: 16px; }

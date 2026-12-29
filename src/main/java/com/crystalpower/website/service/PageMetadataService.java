@@ -24,6 +24,7 @@ public class PageMetadataService {
         Map.entry("/services/apps", new Meta("Customer apps and portals | Crystal Powers", "Explore how an app can help customers request appointments, check progress and make changes. Try a working example and discuss a quote.")),
         Map.entry("/services/systems", new Meta("Bespoke business systems | Crystal Powers", "See how a team can review incoming work, agree changes and keep customers informed. Explore a working example and plan a bespoke system.")),
         Map.entry("/examples/booking", new Meta("Interactive booking example | Crystal Powers", "Try a sample photography booking from both sides. Request a time, review it as the studio and see the customer’s confirmation.")),
+        Map.entry("/examples/workflow", new Meta("Interactive workflow example | Crystal Powers", "Try running a fictional print studio. Review a proof, request a change and send an approved job to press.")),
         Map.entry("/portfolio", new Meta("Selected projects | Crystal Powers", "Explore published Crystal Powers projects and the decisions behind their design and development.")),
         Map.entry("/support", new Meta("Support & maintenance | Crystal Powers", "Help with website updates, fixes, maintenance and the next chapter after launch.")),
         Map.entry("/contact", new Meta("Start a project | Crystal Powers", "Tell James about your next website, app or digital project. Work directly with the founder of Crystal Powers.")),

@@ -25,14 +25,19 @@
 .copy-control textarea { flex:1 0 100%; width:100%; white-space:pre-wrap; }
 .studio-shell .enquiry-heading { padding-bottom:46px; }
 .studio-shell .enquiry-builder { padding:clamp(20px,3vw,42px); border:1px solid var(--studio-line); background:linear-gradient(145deg,var(--studio-panel-fill),var(--studio-bg)); box-shadow:var(--studio-optical-shadow); }
-.studio-shell .enquiry-aside { padding:clamp(20px,2.5vw,34px); border:1px solid var(--studio-control-line); background:var(--studio-panel-fill); align-self:start; }
+.studio-shell .enquiry-aside { padding:clamp(20px,2.5vw,34px); border:1px solid var(--studio-line); background:linear-gradient(135deg,var(--studio-panel-fill),color-mix(in srgb,var(--studio-raised) 66%,transparent)); align-self:start; }
 .studio-shell .enquiry-summary { border:0; padding:0; background:transparent; }
 .studio-shell .enquiry-steps { padding:8px; border-radius:16px; background:var(--studio-bg); gap:6px; }
 .studio-shell .enquiry-steps li { min-width:0; }
 .studio-shell .enquiry-steps li[aria-current="step"] { border-color:var(--studio-signal); }
 .studio-shell .enquiry-steps li[aria-current="step"] button { color:var(--studio-text); background:var(--studio-highlight); border-radius:10px; }
-.studio-shell .enquiry-purpose { padding:7px; border-radius:18px; width:fit-content; max-width:100%; background:var(--studio-panel-fill); }
-.studio-shell .enquiry-purpose button { border-radius:12px; }
+.studio-shell .enquiry-purpose { padding:7px; border-radius:23px; width:fit-content; max-width:100%; background:color-mix(in srgb,var(--studio-panel-fill) 75%,transparent); }
+.studio-shell .enquiry-purpose button { border-radius:16px; }
+.studio-shell .contact-workspace .enquiry-purpose { padding:0; background:none; }
+.studio-shell .contact-workspace .enquiry-purpose button { border-radius:var(--studio-action-radius); }
+.studio-shell .liquid-interior .enquiry-heading h1 { font-weight:590; letter-spacing:-.03em; }
+.studio-shell .liquid-interior :is(.enquiry-aside h2, .builder-heading h2, .enquiry-stage-heading) { font-weight:540; letter-spacing:-.016em; }
+.studio-shell .liquid-interior :is(.enquiry-builder,.enquiry-aside,.enquiry-purpose.service-choices) { box-shadow:inset 0 1px 1px #ffffff29,0 14px 42px -18px color-mix(in srgb,var(--studio-accent) 18%,transparent); }
 .studio-shell :is(.enquiry-form,.admin-form,.team-composer) :is(input,textarea,select):focus-visible { box-shadow:0 0 0 5px var(--studio-control-glow); }
 .studio-shell .founder-note { padding:30px; border:1px solid var(--studio-line); background:linear-gradient(145deg,var(--studio-panel-fill),transparent); box-shadow:var(--studio-optical-shadow); }
 .studio-shell .founder-art { overflow:hidden; border-radius:var(--studio-panel-radius); box-shadow:var(--studio-optical-shadow); }

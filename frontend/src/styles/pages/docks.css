@@ -30,8 +30,9 @@
 }
 .docks-lede, .docks-section-intro { max-width:46ch;color:var(--studio-muted);font-size:clamp(1.03rem,1.45vw,1.25rem);line-height:1.65; }
 .docks-lede { margin:0; }
-.docks-hero-note { margin:0;color:var(--studio-muted);line-height:1.55;font-size:.9rem; }
-.docks-hero-note .docks-report-link { margin-inline-start:.2rem; }
+.docks-hero-note { display:flex;align-items:center;flex-wrap:wrap;gap:.15rem 1.25rem;color:var(--studio-muted);line-height:1.55;font-size:.9rem; }
+.docks-hero-note p { flex:1 1 11rem;margin:0;max-width:48ch;text-wrap:balance; }
+.docks-account-link { display:inline-flex;align-items:center;gap:.45rem;min-height:44px;color:var(--studio-text); }
 .docks-actions { display:flex;align-items:stretch;flex-wrap:wrap;gap:.65rem;margin-top:1.55rem; }
 .docks-primary, .docks-secondary {
   display:inline-flex;align-items:center;justify-content:center;gap:.58rem;min-height:48px;
@@ -49,12 +50,12 @@
 .docks-action-icon svg { width:22px;height:22px; }
 .docks-icon-door {
   transform-origin: 7.5px 12px;
-  transform: skewY(calc(-6deg - 19deg * var(--docks-icon-engaged, 0))) scaleX(calc(.94 - .46 * var(--docks-icon-engaged, 0)));
+  transform: skewY(calc(-24deg * var(--docks-icon-engaged, 0))) scaleX(calc(1 - .56 * var(--docks-icon-engaged, 0)));
 }
-.docks-icon-door-light { opacity: calc(.1 + .7 * var(--docks-icon-engaged, 0)); }
+.docks-icon-door-light { opacity: var(--docks-icon-engaged, 0); }
 .docks-icon-crystal { transform: translateY(calc(3px * var(--docks-icon-engaged, 0))); }
 @media (prefers-reduced-motion: no-preference) {
-  .studio-shell[data-reduced-effects="false"] .docks-actions > :focus-visible { --docks-icon-engaged: 1; }
+  .studio-shell[data-reduced-effects="false"] .docks-page :is(.docks-primary,.docks-secondary,.docks-account-link):focus-visible { --docks-icon-engaged: 1; }
   .studio-shell[data-reduced-effects="false"] :is(.docks-icon-door,.docks-icon-crystal) {
     transition: transform 320ms var(--studio-ease);
   }
@@ -66,12 +67,12 @@
     box-shadow:0 0 16px color-mix(in srgb,var(--studio-accent) 22%,transparent);
   }
   .docks-secondary:hover { background:var(--studio-raised);border-color:var(--studio-accent); }
-  .docks-actions :hover > .docks-action-icon { background:color-mix(in srgb,currentColor 15%,transparent); }
+  .docks-page :hover > .docks-action-icon { background:color-mix(in srgb,currentColor 15%,transparent); }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .studio-shell[data-reduced-effects="false"] .docks-actions > :hover { --docks-icon-engaged: 1; }
+  .studio-shell[data-reduced-effects="false"] .docks-page :is(.docks-primary,.docks-secondary,.docks-account-link):hover { --docks-icon-engaged: 1; }
 }
-.docks-actions :active > .docks-action-icon { border-color:currentColor; }
+.docks-page :active > .docks-action-icon { border-color:currentColor; }
 .docks-report-link { text-underline-offset: .25em; text-decoration: underline; font-weight: 650; }
 .docks-report-link:hover { color:var(--studio-accent); }
 
@@ -85,10 +86,6 @@
 }
 .docks-monitor-title { display:flex;align-items:center;gap:.7rem;padding:clamp(.75rem,2vw,1.3rem);font-weight:760;border-bottom:1px solid var(--studio-line); }
 .docks-example-label { margin-inline-start:auto; color:var(--studio-muted);font-weight:650;font-size:.85rem; }
-.docks-monitor .section-slider {
-  --slider-duration: 640ms;
-  --slider-ease: cubic-bezier(.35,0,.25,1);
-}
 .docks-monitor .section-slider-nav {
   grid-auto-flow: column;
   grid-template-columns: none;
@@ -227,10 +224,12 @@
   .docks-measurements,.docks-plan-grid,.docks-benefit-grid { grid-template-columns:minmax(0,1fr); }
   .docks-copy h1 { font-size:clamp(2.2rem,9vw,2.8rem);line-height:1.2; }
   .docks-copy .docks-actions > a { width:100%; }
+  .docks-download .docks-actions > *, .docks-close .docks-primary { width:100%; }
   .docks-guide .section-slider-nav button { gap:.35rem; padding-inline:.35rem; }
   .docks-monitor .section-slider-nav { grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 365px) {
+  .docks-download .docks-actions > *, .docks-close .docks-primary { padding-inline:.55rem;font-size:.9rem;gap:.35rem; }
   .docks-guide .section-slider-icon { display:none; }
   .docks-guide .section-slider-nav button { text-align:center;justify-content:center; }
 }

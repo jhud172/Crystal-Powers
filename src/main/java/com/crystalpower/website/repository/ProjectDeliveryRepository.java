@@ -17,9 +17,19 @@ public class ProjectDeliveryRepository {
     public record Change(Action action, Integer target, String title, String body, String previewUrl,
                          Integer pricePence, Integer calendarDays) {}
     public record Entry(int revision, UUID key, String actor, Change change, OffsetDateTime createdAt) {}
+    public record IndexEntry(int revision, Action action, Integer target, String title) {}
 
     private final JdbcTemplate db;
     public ProjectDeliveryRepository(JdbcTemplate db) { this.db = db; }
+
+    // The overview needs only state transitions. Leave feedback, terms and preview URLs in the full record.
+    public List<IndexEntry> decisionIndex(UUID request, UUID client) {
+        return db.query("""
+                SELECT revision, action, target, title FROM project_delivery_entry
+                WHERE request_id=? AND client_id=? AND action <> 'FEEDBACK' ORDER BY revision
+                """, (row, index) -> new IndexEntry(row.getInt("revision"), Action.valueOf(row.getString("action")),
+                row.getObject("target", Integer.class), row.getString("title")), request, client);
+    }
 
     public List<Entry> history(UUID request, UUID client) {
         return db.query("""

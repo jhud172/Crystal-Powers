@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
-import { imageUrl, usePublishedProjects } from "../features/portfolio/projectApi";
+import { usePublishedProjects } from "../features/portfolio/projectApi";
 import { projectAddress } from "../features/portfolio/portfolioNavigation";
-import { DaylightPrint } from "../features/services/DaylightPrint";
+import { OptionalArtwork } from "../features/services/ServiceExample";
+import { samples } from "../features/services/samples";
+import { ProjectPair } from "../features/portfolio/ProjectPair";
 import { packages } from "../features/services/services";
 import "./serviceJourneys.css";
 
@@ -46,15 +48,16 @@ const services = {
 
 function PublishedExample() {
   const { projects, loading, error, refresh } = usePublishedProjects();
-  const site = projects.find(item => item.content.category === "WEBSITE");
+  const sites = projects.filter(item => item.content.category === "WEBSITE");
+  const site = sites.find(item => item.featured) ?? sites[0];
   if (loading || error || !site) return <div className="journey-plate">
-    <p role="status">{loading ? "Loading published work…" : error ? "Published work is unavailable just now." : "Try a sample enquiry with a choice of times."}</p>
+    <p role="status">{loading ? "Loading published work…" : error ? "Published work is unavailable just now." : "Explore a sample ceramics website."}</p>
     {error && <button type="button" className="studio-text-link" onClick={refresh}>Try again</button>}
-    {!loading && <Link className="studio-text-link" to="/examples/booking?intent=website">Try the booking example ↗</Link>}
+    {!loading && <Link className="studio-text-link" to={samples.website.url}>Try a design ↗</Link>}
   </div>;
   const { content } = site;
   return <Link to={projectAddress(site.slug)} className="journey-plate">
-    {content.coverMediaId && <img src={imageUrl(content.coverMediaId)} alt={content.coverAlt || ""} />}
+    <ProjectPair content={content} eager />
     <span className="studio-eyebrow">PUBLISHED WORK</span>
     <strong>{content.title} <span aria-hidden="true">↗</span></strong>
     <span>{content.summary}</span>
@@ -63,25 +66,29 @@ function PublishedExample() {
 
 export default function ServiceDetail({ kind }: { kind: keyof typeof services }) {
   const service = services[kind];
-  const studio = kind === "system";
+  const example = samples[kind];
   const contact = "/contact?intent=" + kind;
   return <div className="journey-page service-detail">
     <Link className="studio-text-link journey-back" to={"/services?intent=" + kind}>← Services &amp; pricing</Link>
     <div className="journey-opening">
       <header>
+        <div className="journey-rate">{kind === "website" ? `Web design · From ${packages[0].price}` : kind === "app" ? "Customer software · By quote" : "Internal tools · By quote"}</div>
         <h1>{service.title}</h1>
         <p>{service.intro}</p>
         <div className="studio-actions">
-          {kind === "website" && <Link className="studio-button" to="/services?intent=website&planner=compare">Compare plans <span aria-hidden="true">↗</span></Link>}
+          {kind === "website" && <>
+            <Link className="studio-button" to={example.url}>Try a design <span aria-hidden="true">↗</span></Link>
+            <Link className="studio-text-link" to="/services?intent=website&planner=compare">Compare plans <span aria-hidden="true">↗</span></Link>
+          </>}
           <Link className={kind === "website" ? "studio-text-link" : "studio-button"} to={contact}>Ask James for a quote <span aria-hidden="true">↗</span></Link>
         </div>
       </header>
       {kind === "website" ? <PublishedExample /> :
-        <Link to={studio ? "/examples/booking?view=studio&intent=system" : "/examples/booking?intent=app"} className="journey-plate">
-          <DaylightPrint />
+        <Link to={example.url} className="journey-plate">
+          <OptionalArtwork kind={kind} />
           <span className="studio-eyebrow">INTERACTIVE EXAMPLE · FICTIONAL STUDIO</span>
-          <strong>{studio ? "Review a booking" : "Request a portrait session"} <span aria-hidden="true">↗</span></strong>
-          <span>{studio ? "See a request arrive, offer another time and check what the customer sees." : "Pick a time, send a sample request and see how the studio replies."}</span>
+          <strong>{example.title} <span aria-hidden="true">↗</span></strong>
+          <span>{example.description}</span>
         </Link>}
     </div>
     <section className="journey-brief" aria-labelledby="scope-title">

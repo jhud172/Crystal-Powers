@@ -40,6 +40,12 @@ async function runSalesJourney(teamPage) {
   await button('By due date').click();
   const overdue = button(/Overdue.*13 Dec 2020.*Open enquiry/);
   await overdue.waitFor();
+  await button('Due now').click();
+  await overdue.waitFor();
+  await button('No date set').click();
+  await teamPage.getByText('No open or qualified enquiries are missing a date.').waitFor();
+  await button('By due date').click();
+  await overdue.waitFor();
   await outcome.selectOption('WON');
   assert.deepEqual(await save(), { version: 2, outcome: 'WON', followUpOn: null, lossReason: null });
   await overdue.waitFor({ state: 'hidden' });
@@ -63,6 +69,17 @@ async function runSalesReport(ownerPage) {
   assert.ok(sum('quotedPence') + sum('monthlyPence') > 0);
   for (const key of ['invoicedPence','paid','paidPence','refundedPence','needsReconciliation']) assert.equal(sum(key), 0, key);
   await ownerPage.getByText(/reviewed enquir(y|ies) led to a retained payment/).waitFor();
+  const range = ownerPage.getByRole('combobox', { name: 'Enquiries received', exact: true });
+  const comparison = ownerPage.waitForResponse(response => new URL(response.url()).pathname === '/api/admin/sales/comparison');
+  await range.selectOption('30');
+  const compared = await comparison;
+  assert.equal(compared.status(), 200);
+  const { recent, earlier } = await compared.json();
+  assert.deepEqual(recent.rows, [], 'Fresh requests arriving today are outside completed-day comparisons');
+  assert.deepEqual(earlier.rows, []);
+  await ownerPage.getByText(/no reviewed sales enquiries for that group/).waitFor();
+  await range.selectOption('');
+  await ownerPage.getByText(/reviewed enquir(y|ies) led to a retained payment/).waitFor();
   return rows;
 }
 module.exports = { runSalesJourney, runSalesReport };
@@ -85,6 +102,8 @@ if (require.main === module) (async () => {
     { service: 'app', source: 'contact', enquiries: 1, unreviewed: 0, qualified: 1, won: 0, lost: 0, quoted: 0, quotedPence: 0, monthlyPence: 0, invoicedPence: 0, paid: 0, paidPence: 0, refundedPence: 0, needsReconciliation: 1 },
   ];
   let reads = 0, reports = 0, conflict = true, deny = false, writes = 0, failReport = false;
+  let denyComparison = false;
+  const comparisons = [];
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== base) return route.abort();
@@ -115,6 +134,18 @@ if (require.main === module) (async () => {
         reports++;
         return failReport ? reply({ message: 'Report temporarily unavailable.' }, 503) : reply(segments);
       }
+      if (p === '/api/admin/sales/comparison') {
+        const days = Number(url.searchParams.get('days'));
+        comparisons.push(days);
+        assert.ok([7, 30, 90].includes(days));
+        if (denyComparison) return reply({ message: 'Sign in to see these figures.' }, 403);
+        const back = days => new Date(Date.UTC(2026, 9, 19 - days)).toISOString().slice(0, 10);
+        const prior = { ...segments[0], enquiries: 2, qualified: 0, paidPence: 25000, refundedPence: 0 };
+        return reply({
+          recent: { from: back(days), through: back(1), rows: segments },
+          earlier: { from: back(2 * days), through: back(days + 1), rows: [prior] },
+        });
+      }
       if (p === '/api/team/auth/session') return reply({ authenticated: true, member: { displayName: 'Synthetic support', role: 'SUPPORT' }, permissions });
       if (p === '/api/team/workspace') return reply({ displayName: 'Synthetic support', memberId: staff, ownerId: null, permissions, channels: [], settings: { branding: { name: 'Fixture', tagline: '', version: 0 }, preferences: { compact: false, unreadBadges: false, mentionAlerts: false, version: 0 }, displayName: 'Synthetic support', editableName: true, channelPreferences: [] } });
       if (p === '/api/team/unread') return reply([]);
@@ -126,8 +157,13 @@ if (require.main === module) (async () => {
       if (p === request + '/billing/settings') return reply({ paymentsEnabled: false, managementEnabled: false, liveMode: false });
       if (p === '/api/team/sales/due') {
         reads++;
-        return reply({ today: '2026-10-19', more: false, tasks: url.searchParams.get('unreviewed') === 'true' || !review.followUpOn ? [] :
-          [{ requestId: id, service: 'website', outcome: review.outcome, followUpOn: review.followUpOn, receivedOn: '2026-10-16' }] });
+        const today = '2026-10-19';
+        const list = url.searchParams.get('list');
+        const show = list === 'UNDATED' ? !review.followUpOn && ['OPEN','QUALIFIED'].includes(review.outcome)
+          : list === 'DUE' ? review.followUpOn && review.followUpOn <= today
+          : url.searchParams.get('unreviewed') !== 'true' && review.followUpOn;
+        return reply({ today, more: false, tasks: show ?
+          [{ requestId: id, service: 'website', outcome: review.outcome, followUpOn: review.followUpOn, receivedOn: '2026-10-16' }] : [] });
       }
       if (p === api) return reply(review);
     }
@@ -163,6 +199,13 @@ if (require.main === module) (async () => {
     check('Agenda stays idle until opened', reads === 0);
     await agenda.focus(); await page.keyboard.press('Enter');
     await button(/Overdue.*Open enquiry/).waitFor();
+    await button('Due now').press('Space');
+    await button(/Overdue.*Open enquiry/).waitFor();
+    check('Due now is keyboard accessible', await button('Due now').getAttribute('aria-pressed') === 'true');
+    await assess(page.locator('.sales-panel').filter({ has: agenda }), 'Follow-up list');
+    await button('No date set').tap();
+    await page.getByText('No open or qualified enquiries are missing a date.').waitFor();
+    check('Switching lists does not write a review', writes === 0);
     await button('Awaiting review').click();
     await page.getByText('No enquiries are waiting for review.').waitFor();
     await button('By due date').click();
@@ -188,9 +231,23 @@ if (require.main === module) (async () => {
     check('Corrected version refreshes due list without sending', writes === 2 && review.version === 3);
     await assess(reviewPanel, 'Sales review');
     await page.setViewportSize({ width: 390, height: 850 });
+    await button('Clear date').tap();
+    await button('Save sales review').tap();
+    await page.getByText('No follow-ups scheduled.').waitFor();
+    await button('No date set').tap();
+    await button(/Qualified.*Received.*Open enquiry/).waitFor();
+    check('Clearing a date moves an active enquiry to undated', review.outcome === 'QUALIFIED' && !review.followUpOn && writes === 3);
+    await followUp.fill('2026-10-21');
+    await button('Save sales review').tap();
+    await page.getByText('No open or qualified enquiries are missing a date.').waitFor();
+    await button('Due now').tap();
+    await page.getByText('No follow-ups are overdue or due today.').waitFor();
+    await button('By due date').tap();
+    await button(/Due.*21 Oct 2026.*Open enquiry/).waitFor();
+    check('Scheduled includes future reminders that are not due today', review.followUpOn === '2026-10-21' && writes === 4);
     await outcome.selectOption('LOST');
     await button('Save sales review').tap();
-    check('Missing loss reason blocks save', writes === 2);
+    check('Missing loss reason blocks save', writes === 4);
     await page.getByLabel('Reason for losing the enquiry').selectOption('BUDGET');
     await button('Save sales review').tap();
     await page.getByText('No follow-ups scheduled.').waitFor();
@@ -224,6 +281,40 @@ if (require.main === module) (async () => {
     await button('Refresh report').click();
     await reportPanel.getByText(/1 of 3 reviewed enquiries/).waitFor();
     check('Failed refresh is recoverable without resetting filters', reports === 3);
+    const period = reportPanel.getByRole('combobox', { name: 'Enquiries received', exact: true });
+    const table = reportPanel.getByRole('table', { name: 'Results by enquiry date' });
+    check('No background comparison on all-time view', comparisons.length === 0);
+    await period.selectOption('7');
+    await table.locator('time[datetime="2026-10-12"]').waitFor();
+    const rowText = name => table.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) }).locator('td').allTextContents();
+    check('Recent and earlier conversions have distinct denominators', (await rowText('Paid conversion')).join('|') === '33.3%|50%');
+    check('Each group uses its own refunds', (await rowText('After refunds')).join('|') === '£150.00|£250.00');
+    check('Retained average includes unpaid reviewed enquiries', (await rowText('Per reviewed enquiry')).join('|') === '£50.00|£125.00');
+    await assess(reportPanel, 'Period comparison');
+    await reportPanel.getByText('Outcomes, quotes and payments', { exact: true }).press('Enter');
+    const breakdown = reportPanel.getByRole('table', { name: 'Outcomes, quotes and payments by enquiry date' });
+    await breakdown.getByRole('rowheader', { name: 'Refunded', exact: true }).waitFor();
+    check('Expanded figures separate quotes from paid invoices and refunds', (await breakdown.innerText()).includes('£900.00') && (await breakdown.innerText()).includes('£50.00'));
+    await page.setViewportSize({ width: 320, height: 844 });
+    check('Expanded comparison fits narrow screens', await breakdown.evaluate(node => node.scrollWidth <= node.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1));
+    await reportPanel.getByText('Outcomes, quotes and payments', { exact: true }).tap();
+    await period.selectOption('30');
+    await table.locator('time[datetime="2026-09-19"]').waitFor();
+    await period.selectOption('90');
+    await table.locator('time[datetime="2026-07-21"]').waitFor();
+    check('Window selectors use the intended server period', comparisons.join(',') === '7,30,90');
+    await reportPanel.getByRole('combobox', { name: 'Service', exact: true }).selectOption('app');
+    await reportPanel.getByRole('combobox', { name: 'Source', exact: true }).selectOption('contact');
+    await reportPanel.getByText(/Recent group.*needs a billing check/).waitFor();
+    check('No reviews is distinct from zero conversion', (await rowText('Paid conversion')).join('|') === '0%|—');
+    check('Both filters apply locally across both groups', comparisons.length === 3);
+    denyComparison = true;
+    await button('Refresh report').click();
+    await reportPanel.getByRole('alert').waitFor();
+    check('Revoked access clears comparison figures', !(await table.count()) && !(await reportPanel.locator('dd').count()));
+    await period.selectOption('');
+    await reportPanel.getByText(/0 of 1 reviewed enquiry/).waitFor();
+    check('Returning to all time refreshes figures and keeps filters', reports === 4);
     assert.deepEqual(report.errors, []);
     console.log(engine + ' sales browser checks passed: ' + report.checks.length);
   } catch (error) {

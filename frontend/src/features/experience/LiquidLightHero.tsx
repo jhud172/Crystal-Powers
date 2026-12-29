@@ -81,8 +81,8 @@ export function LiquidLightHero({ project, settings = defaultLiquidSettings, pre
         <h1 id="hero-title">Websites, apps <span>and bespoke systems.</span></h1>
         <p>Work directly with James at Crystal Powers, from the first sketch to the day your project goes live.</p>
         <div className="liquid-actions">
-          <NavLink to="/contact" className="liquid-primary">Start a project <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></NavLink>
-          <NavLink to="/portfolio" className="liquid-explore">View the work</NavLink>
+          <NavLink to="/contact" className="liquid-primary">Start a project <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></NavLink>
+          <NavLink to="/portfolio" className="liquid-explore">View the work <svg aria-hidden="true" viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></NavLink>
         </div>
       </div>
       <div className="liquid-reveal" data-open={open}>
@@ -93,8 +93,11 @@ export function LiquidLightHero({ project, settings = defaultLiquidSettings, pre
             {picture && <button ref={opener} type="button" aria-expanded={open} aria-controls={revealId}
               onClick={event => { event.currentTarget.focus({ preventScroll: true }); setOpen(value => !value); }}>
               <span>{open ? "Close project preview" : canSwitch ? "View mobile" : "Preview selected work"}</span>
-              <svg width="15" height="15" viewBox="0 0 18 18" stroke="currentColor" fill="none" strokeWidth="1.5" aria-hidden="true">
-                <path d={open ? "M3 3l12 12M3 15 15 3" : "M3 8V3h5M10 15h5v-5M3 3l12 12"}/>
+              <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" aria-hidden="true">
+                {canSwitch ? <>
+                  <rect className="preview-device" x="6" y="2" width="12" height="20" rx="2.5"/>
+                  <path className="preview-stand" d="M10.5 18h3"/>
+                </> : <path d={open ? "M5 5l14 14M5 19 19 5" : "M4 10V4h6m4 16h6v-6M4 4l16 16"}/>}
               </svg>
             </button>}
           </div>
@@ -107,7 +110,7 @@ export function LiquidLightHero({ project, settings = defaultLiquidSettings, pre
         </div>
         <div className="liquid-reveal-copy">
           <h2>{shown?.title ?? "Services & pricing"}</h2>
-          <NavLink to={shown?.href ?? "/services"} className="studio-text-link">{shown ? "Case study" : "Explore services"} <span aria-hidden="true">↗</span></NavLink>
+          <NavLink to={shown?.href ?? "/services"} className="studio-text-link">{shown ? "Case study" : "Explore services"} <span aria-hidden="true">→</span></NavLink>
         </div>
         <div id={revealId} className="liquid-reveal-detail" hidden={!open}>
           {picture && open && <><p>{(phone ? project?.content.approach || mobile.alt : project?.content.overview) || "See the brief, the design and the finished work in the portfolio."}</p>

@@ -1,0 +1,163 @@
+.journey-page.print-example :is(h1, h2, h3) { letter-spacing: normal; }
+.print-example { --print-pad: clamp(20px, 2.5vw, 36px); }
+.print-example .journey-back { margin-bottom: 18px; }
+.print-example .studio-text-link { white-space: normal; min-height: 44px; min-width: 44px; }
+.print-example > header { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 24px; }
+.print-example > header h1 { font-size: clamp(2rem, 4.6vw, 4rem); }
+.print-example > header p { max-width: 48ch; margin: 0; font-size: 1rem; }
+.print-example :is(.print-instructions h2, #print-brief) { scroll-margin-top: 150px; }
+.print-desk {
+  border: 1px solid var(--studio-line);
+  border-radius: 24px;
+  margin-top: clamp(22px, 3vw, 42px);
+  background: color-mix(in srgb, var(--studio-raised) 74%, var(--studio-bg));
+  box-shadow: 0 28px 44px -32px color-mix(in srgb, var(--studio-text) 20%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.print-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px 24px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--studio-line);
+  padding: 9px var(--print-pad);
+  font-size: .875rem;
+}
+.print-tools strong { margin-right: auto; display: inline-flex; align-items: center; gap: 10px; font-size: 1.25rem; }
+.print-tools strong span {
+  background: linear-gradient(135deg, var(--studio-accent) 50%, var(--studio-text) 50%);
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 100%,50% 50%,0 50%);
+  width: 22px;
+  height: 22px;
+}
+.print-tools [role="status"] { color: var(--studio-muted); }
+.print-workspace { display: grid; grid-template-columns: minmax(222px, .88fr) 2.4fr; }
+.print-queue {
+  display: grid;
+  align-content: start;
+  border-right: 1px solid var(--studio-line);
+  padding: var(--print-pad);
+  gap: 8px;
+}
+.print-example .print-queue h2 { font-size: 1.04rem; margin: 0 0 10px; }
+.print-queue button {
+  padding: 12px 14px;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 1px 6px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--studio-line);
+  border-radius: 15px;
+  line-height: 1.5;
+  transition: background var(--studio-motion-short), border-color var(--studio-motion-short);
+}
+.print-queue button span, .print-queue button small { font-size: .82rem; color: var(--studio-muted); }
+.print-queue button small { grid-column: 1 / -1; }
+.print-queue button:hover { border-color: var(--studio-accent); }
+.print-queue button[aria-pressed="true"] {
+  background: var(--studio-bg);
+  border-color: var(--studio-accent);
+  box-shadow: inset 4px 0 var(--studio-accent);
+}
+.print-queue button[aria-pressed="true"] small { color: var(--studio-accent); font-weight: 650; }
+.print-job {
+  display: grid;
+  grid-template-columns: .76fr 1.25fr;
+  grid-template-rows: auto auto 1fr;
+  gap: 16px var(--print-pad);
+  padding: var(--print-pad);
+  min-width: 0;
+}
+.print-proof {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  align-self: start;
+  grid-row: 1 / 4;
+  gap: 17px;
+  padding: clamp(18px, 2vw, 31px) 12% 14px;
+  color: var(--studio-muted);
+  background: radial-gradient(circle at 15% 25%, color-mix(in srgb, var(--studio-accent) 12%, transparent), transparent 65%), var(--studio-bg);
+  border-radius: 14px;
+  font-size: .82rem;
+  font-weight: 650;
+}
+.print-proof svg {
+  display: block;
+  width: min(100%, 192px);
+  transform: rotate(-3deg);
+  box-shadow: 0 14px 20px -9px rgb(0 0 0 / 26%), 0 2px 4px rgb(0 0 0 / 7%);
+}
+.print-proof svg :is(rect, path, circle, text, g) {
+  transition: fill var(--studio-motion-short) var(--studio-ease), stroke var(--studio-motion-short) var(--studio-ease);
+}
+.print-label, .print-actions, .print-log { display: flex; align-items: center; flex-wrap: wrap; }
+.print-label { justify-content: space-between; gap: 0 12px; margin: -6px 0 3px; }
+.print-label > span { font-size: .88rem; font-weight: 680; color: var(--studio-accent); }
+.print-example .print-instructions h2 { font-size: clamp(1.5rem, 2.4vw, 2.13rem); text-wrap: pretty; }
+.print-instructions .print-spec { margin: 6px 0 18px; font-size: .92rem; font-weight: 650; }
+.print-actions { gap: 4px 20px; }
+.print-log {
+  font-size: .82rem;
+  align-self: end;
+  list-style: none;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  border-top: 1px solid var(--studio-line);
+  margin: 0;
+  padding: 14px 0 0;
+  color: var(--studio-muted);
+}
+.print-log li { display: flex; align-items: center; }
+.print-log li + li::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+  margin: 0 10px 0 8px;
+}
+.print-log li[aria-current] { font-weight: 720; color: var(--studio-text); text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 960px) {
+  .print-example > header { grid-template-columns: 1fr; gap: 10px; }
+  .print-example > header p { max-width: 65ch; }
+  .print-workspace { grid-template-columns: 1fr; }
+  .print-queue { border: 0; padding-bottom: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .print-example .print-queue h2 { grid-column: 1 / -1; margin-bottom: 0; }
+  .print-queue button[aria-pressed="true"] { box-shadow: inset 0 -3px var(--studio-accent); }
+}
+@media (max-width: 680px) {
+  .print-example { --print-pad: clamp(12px, 3.5vw, 20px); }
+  .print-example .journey-back { margin-bottom: 8px; }
+  .print-tools { gap: 8px 14px; padding-block: 4px; }
+  .print-tools strong { font-size: 1.05rem; gap: 6px; }
+  .print-tools [role="status"] { font-size: .8rem; }
+  .print-queue button { padding: 8px; grid-template-columns: 1fr; align-content: start; text-align: center; }
+  .print-queue button small { align-self: start; }
+  .print-job { grid-template-columns: minmax(65px, 29%) 1fr; gap: 12px var(--print-pad); }
+  .print-proof { grid-row: 1 / 4; padding: 12px 9% 8px; gap: 8px; }
+  .print-instructions { display: contents; }
+  .print-label { margin-block: -6px; }
+  .print-example .print-instructions h2 { font-size: clamp(1.14rem, 4.6vw, 1.45rem); }
+  .print-instructions .print-spec { margin: 0; font-size: .85rem; }
+  .print-actions, .print-log, .print-instructions #print-task { grid-column: 1 / -1; }
+  .print-actions { gap: 4px 12px; }
+  .print-log { padding-top: 10px; }
+}
+@media (max-width: 460px) {
+  .print-queue { gap: 8px 4px; }
+  .print-queue button { padding: 8px 2px; font-size: .84rem; border-radius: 11px; }
+  .print-queue button :is(span, small) { font-size: .78rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .print-queue button, .print-proof svg :is(rect, path, circle, text, g) { transition: none; }
+}
+@media (forced-colors: active) {
+  .print-queue button[aria-pressed="true"] { border: 3px double Highlight; }
+  .print-queue button:focus-visible { outline-offset: 1px; }
+  .print-proof svg { forced-color-adjust: none; }
+}

@@ -82,7 +82,7 @@ public class ProjectDeliveryService {
     @Transactional
     public View client(Authentication auth, UUID request, Command command) {
         // Resolves live client credentials, locks the linked request, then rechecks the account.
-        UUID client = portal.overview(auth, request).clientId();
+        UUID client = portal.requireProject(auth, request).clientId();
         if (command != null) {
             switch (command.action()) {
                 case FEEDBACK, APPROVE, REQUEST_CHANGE, ACCEPT_CHANGE, DECLINE_CHANGE, RECEIVE_STEP, ASK_AFTERCARE -> {}

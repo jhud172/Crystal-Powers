@@ -3,6 +3,7 @@ import { PrivacyLink } from "../privacy/PrivacyPublication";
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { ContactFields, ErrorText } from "./FormFields";
 import { enquiryIntents, useEnquiry } from "./EnquiryContext";
+import { EnquiryStep } from "./EnquiryStep";
 import { ScopeFields } from "./ScopeFields";
 import { focusEnquiryTarget, useFormFeedback } from "./useFormFeedback";
 import { maintenanceOptions, packages } from "../services/services";
@@ -21,8 +22,12 @@ const labels: Record<string, string> = {
 
 const replyFields = new Set(["firstName", "lastName", "email", "preferredContactPoint", "phoneNumber"]);
 const scopeFields = new Set(["packageSelection", "maintenanceSelection", "selectedAdditions", "otherAdditions"]);
-const stages = ["Brief", "Contact", "Review"] as const;
-type Stage = "project" | "contact" | "review";
+const stages = [
+  { id: "project", label: "Brief" },
+  { id: "contact", label: "Contact" },
+  { id: "review", label: "Review" }
+] as const;
+type Stage = typeof stages[number]["id"];
 
 const docksProductAddress = "https://crystal-powers.com/docks";
 
@@ -161,53 +166,55 @@ export function EnquiryForm({ fromServices = false, docksSupport = false, suppor
     {status && <section ref={feedbackRef} className="form-status enquiry-feedback" role="alert" tabIndex={-1}><h2>{status.requestId ? "Your request is saved." : docksSupport ? "Check your support request" : "Please check your enquiry."}</h2><p>{status.message}</p>{status.requestId && <CopyableReference value={status.requestId} label="Saved request reference" />}{Object.keys(errors).length > 0 && <ul>{Object.entries(errors).map(([name, message]) => <li key={name}><a href={`#${name}`} onClick={event => { event.preventDefault(); showField(name); }}>{labels[name] ?? name}: {message}</a></li>)}</ul>}</section>}
     <fieldset disabled={sending}>
       {!docksSupport && <ol className="enquiry-stage-progress" aria-label="Enquiry progress">
-        {stages.map((label, index) => <li key={label} aria-current={index === (stage === "project" ? 0 : stage === "contact" ? 1 : 2) ? "step" : undefined}>{label}</li>)}
+        {stages.map(({ id, label }) => <li key={id} aria-current={stage === id ? "step" : undefined}>{label}</li>)}
       </ol>}
-      {stage !== "review" && !docksSupport && <h2 ref={stageHeading} tabIndex={-1} className="enquiry-stage-heading">{stage === "project" ? (form.intent === "support" ? "Your support request" : form.intent === "general" ? "Your question" : "Your project") : "How to reach you"}</h2>}
-      {showProjectFields && replyAndProject(form).projectInterest && <div className="enquiry-project-interest">
-        <p>Inspired by <strong>{form.projectInterest}</strong></p>
-        <button type="button" className="studio-text-link" onClick={() => setForm(current => ({ ...current, projectInterest: "" }))}>Remove project reference</button>
-      </div>}
-      {showContactFields && <div className="enquiry-field-grid"><ContactFields form={form} errors={errors} onChange={update} docksSupport={docksSupport} part="contact" /></div>}
-      {showProjectFields && <>
-        <div className="enquiry-field-grid"><ContactFields form={form} errors={errors} onChange={update} docksSupport={docksSupport} part="project" messagePrompt={supportTopic?.prompt} messageLimit={messageLimit} /></div>
-        {form.intent === "website" && <details className="enquiry-attachments" open={showScope} onToggle={event => setShowScope(event.currentTarget.open)}>
-          <summary>{importedPackage ? "Website brief: " + importedPackage.title : "Website package, additions and aftercare (optional)"}</summary>
-          <p className="enquiry-note">Leave any choice open to discuss it with James.</p>
-          <ScopeFields errors={errors} optional />
-        </details>}
-        {form.intent === "support" && <section className="enquiry-detail"><h2>{docksSupport ? "Troubleshooting details (optional)" : "Website details"}</h2>
-          {!docksSupport && <><label htmlFor="websiteAddress" className="field-label">Website address</label><input id="websiteAddress" name="websiteAddress" className="field-input" type="url" value={form.websiteAddress} onChange={update} placeholder="https://your-website.com" maxLength={2048} required aria-invalid={!!errors.websiteAddress} aria-describedby={errors.websiteAddress ? "websiteAddress-error" : undefined} /><ErrorText id="websiteAddress-error" message={errors.websiteAddress} /></>}
-          <label htmlFor="expectedResult" className="field-label">What did you expect? (optional)</label><textarea id="expectedResult" name="expectedResult" className="field-input" rows={3} maxLength={1500} value={form.expectedResult} onChange={update} aria-invalid={!!errors.expectedResult} aria-describedby={errors.expectedResult ? "expectedResult-error" : undefined} /><ErrorText id="expectedResult-error" message={errors.expectedResult} />
-          <label htmlFor="reproductionSteps" className="field-label">Steps to reproduce (optional)</label><textarea id="reproductionSteps" name="reproductionSteps" className="field-input" rows={3} maxLength={2500} value={form.reproductionSteps} onChange={update} aria-invalid={!!errors.reproductionSteps} aria-describedby={errors.reproductionSteps ? "reproductionSteps-error" : undefined} /><ErrorText id="reproductionSteps-error" message={errors.reproductionSteps} />
-        </section>}
-        <details className="enquiry-attachments" open={showAttachments} onToggle={event => setShowAttachments(event.currentTarget.open)}>
-          <summary>{docksSupport ? "Attachments" : "Reference files"} (optional) · {files.length} selected</summary>
-          <label className="field-label" htmlFor="referenceFiles">Images or short videos</label>
-          <input id="referenceFiles" type="file" accept={referenceTypes.join(",")} multiple onChange={addFiles}
-            aria-invalid={!!(fileError || errors.referenceFiles)}
-            aria-describedby={fileError || errors.referenceFiles ? "upload-guidance referenceFiles-error" : "upload-guidance"} />
-          <p id="upload-guidance" className="enquiry-note">Up to five files and 15 MB total. Choose JPEG, PNG, GIF, WebP, MP4, WebM or MOV. Images can be up to 12,000 pixels per side and 80 megapixels. Check previews for passwords or private details before sending.</p>
-          {files.length > 0 && <ReferenceFiles files={files} identity={fileIdentity} onRemove={file => {
-            setFiles(current => current.filter(item => item !== file));
-            setFileError("");
-            clearFieldError("referenceFiles");
-          }} />}
-          <ErrorText id="referenceFiles-error" message={fileError || errors.referenceFiles} />
-          {fileError && <button className="studio-text-link" type="button" onClick={() => { setFileError(""); formRef.current?.querySelector<HTMLInputElement>("#referenceFiles")?.focus(); }}>Continue without the rejected files</button>}
-        </details>
-      </>}
-      {review && <section className="enquiry-review"><h2 ref={stageHeading} tabIndex={-1}>{docksSupport ? "Review your support request" : "Review and send"}</h2><dl>{supportTopic && <div><dt>Support topic</dt><dd>{supportTopic.title}</dd></div>}{Object.entries(payloadForReview(form, docksSupport)).filter(([, value]) => !!value).map(([name, value]) => <div key={name}><dt>{labels[name] ?? name}</dt><dd>{value}</dd></div>)}</dl>{files.length > 0 && <ReferenceFiles files={files} identity={fileIdentity} />}<div className="enquiry-actions">
-        <button type="button" className="studio-text-link" onClick={() => moveTo("project")}>{docksSupport ? "Edit request" : "Edit your project"}</button>
-        {!docksSupport && <button type="button" className="studio-text-link" onClick={() => moveTo("contact")}>Edit contact details</button>}
-      </div></section>}
-      <p className="enquiry-note">{docksSupport ? "We use the details you send to respond to your request." : "Your details are used to respond to your enquiry. Sending does not commit you to a project, payment or aftercare plan."} <PrivacyLink className="studio-text-link"/></p>
-      <div className="enquiry-actions">
-        {stage === "contact" && !docksSupport && <button type="button" className="studio-text-link" onClick={() => moveTo("project")}>Back to your project</button>}
-        <button className="studio-button" type="submit">{sending ? "Sending…" : docksSupport ? (review ? "Send request" : "Review request →") : review ? "Send enquiry ↗" : stage === "project" ? "Continue to contact details" : "Review enquiry →"}</button><button className="studio-text-link" type="button" onClick={() => setConfirmReset(true)}>{docksSupport ? "Clear this request" : "Clear this enquiry"}</button></div>
-      {confirmReset && <div className="enquiry-reset" role="group" aria-label={docksSupport ? "Confirm clearing request" : "Confirm clearing enquiry"}><p>This clears your details, choices and reference files from this tab.</p><button type="button" onClick={() => { reset(true); onReset?.(); moveTo("project"); setFileError(""); setConfirmReset(false); setShowAttachments(false); setShowScope(false);
-        if (docksSupport) requestAnimationFrame(() => formRef.current?.querySelector<HTMLInputElement>("#firstName")?.focus()); }}>Clear everything</button><button type="button" onClick={() => setConfirmReset(false)}>{docksSupport ? "Keep my request" : "Keep my enquiry"}</button></div>}
-      <p className="enquiry-note">{docksSupport ? "Your draft stays on this page until you send it or leave." : "You can move between Services and Contact without losing this brief. Refreshing or closing the tab clears it."}</p>
+      <EnquiryStep index={docksSupport ? null : stages.findIndex(item => item.id === stage)}>
+        {stage !== "review" && !docksSupport && <h2 ref={stageHeading} tabIndex={-1} className="enquiry-stage-heading">{stage === "project" ? (form.intent === "support" ? "Your support request" : form.intent === "general" ? "Your question" : "Your project") : "How to reach you"}</h2>}
+        {showProjectFields && replyAndProject(form).projectInterest && <div className="enquiry-project-interest">
+          <p>Inspired by <strong>{form.projectInterest}</strong></p>
+          <button type="button" className="studio-text-link" onClick={() => setForm(current => ({ ...current, projectInterest: "" }))}>Remove project reference</button>
+        </div>}
+        {showContactFields && <div className="enquiry-field-grid"><ContactFields form={form} errors={errors} onChange={update} docksSupport={docksSupport} part="contact" /></div>}
+        {showProjectFields && <>
+          <div className="enquiry-field-grid"><ContactFields form={form} errors={errors} onChange={update} docksSupport={docksSupport} part="project" messagePrompt={supportTopic?.prompt} messageLimit={messageLimit} /></div>
+          {form.intent === "website" && <details className="enquiry-attachments" open={showScope} onToggle={event => setShowScope(event.currentTarget.open)}>
+            <summary>{importedPackage ? "Website brief: " + importedPackage.title : "Website package, additions and aftercare (optional)"}</summary>
+            <p className="enquiry-note">Leave any choice open to discuss it with James.</p>
+            <ScopeFields errors={errors} optional />
+          </details>}
+          {form.intent === "support" && <section className="enquiry-detail"><h2>{docksSupport ? "Troubleshooting details (optional)" : "Website details"}</h2>
+            {!docksSupport && <><label htmlFor="websiteAddress" className="field-label">Website address</label><input id="websiteAddress" name="websiteAddress" className="field-input" type="url" value={form.websiteAddress} onChange={update} placeholder="https://your-website.com" maxLength={2048} required aria-invalid={!!errors.websiteAddress} aria-describedby={errors.websiteAddress ? "websiteAddress-error" : undefined} /><ErrorText id="websiteAddress-error" message={errors.websiteAddress} /></>}
+            <label htmlFor="expectedResult" className="field-label">What did you expect? (optional)</label><textarea id="expectedResult" name="expectedResult" className="field-input" rows={3} maxLength={1500} value={form.expectedResult} onChange={update} aria-invalid={!!errors.expectedResult} aria-describedby={errors.expectedResult ? "expectedResult-error" : undefined} /><ErrorText id="expectedResult-error" message={errors.expectedResult} />
+            <label htmlFor="reproductionSteps" className="field-label">Steps to reproduce (optional)</label><textarea id="reproductionSteps" name="reproductionSteps" className="field-input" rows={3} maxLength={2500} value={form.reproductionSteps} onChange={update} aria-invalid={!!errors.reproductionSteps} aria-describedby={errors.reproductionSteps ? "reproductionSteps-error" : undefined} /><ErrorText id="reproductionSteps-error" message={errors.reproductionSteps} />
+          </section>}
+          <details className="enquiry-attachments" open={showAttachments} onToggle={event => setShowAttachments(event.currentTarget.open)}>
+            <summary>{docksSupport ? "Attachments" : "Reference files"} (optional) · {files.length} selected</summary>
+            <label className="field-label" htmlFor="referenceFiles">Images or short videos</label>
+            <input id="referenceFiles" type="file" accept={referenceTypes.join(",")} multiple onChange={addFiles}
+              aria-invalid={!!(fileError || errors.referenceFiles)}
+              aria-describedby={fileError || errors.referenceFiles ? "upload-guidance referenceFiles-error" : "upload-guidance"} />
+            <p id="upload-guidance" className="enquiry-note">Up to five files and 15 MB total. Choose JPEG, PNG, GIF, WebP, MP4, WebM or MOV. Images can be up to 12,000 pixels per side and 80 megapixels. Check previews for passwords or private details before sending.</p>
+            {files.length > 0 && <ReferenceFiles files={files} identity={fileIdentity} onRemove={file => {
+              setFiles(current => current.filter(item => item !== file));
+              setFileError("");
+              clearFieldError("referenceFiles");
+            }} />}
+            <ErrorText id="referenceFiles-error" message={fileError || errors.referenceFiles} />
+            {fileError && <button className="studio-text-link" type="button" onClick={() => { setFileError(""); formRef.current?.querySelector<HTMLInputElement>("#referenceFiles")?.focus(); }}>Continue without the rejected files</button>}
+          </details>
+        </>}
+        {review && <section className="enquiry-review"><h2 ref={stageHeading} tabIndex={-1}>{docksSupport ? "Review your support request" : "Review and send"}</h2><dl>{supportTopic && <div><dt>Support topic</dt><dd>{supportTopic.title}</dd></div>}{Object.entries(payloadForReview(form, docksSupport)).filter(([, value]) => !!value).map(([name, value]) => <div key={name}><dt>{labels[name] ?? name}</dt><dd>{value}</dd></div>)}</dl>{files.length > 0 && <ReferenceFiles files={files} identity={fileIdentity} />}<div className="enquiry-actions">
+          <button type="button" className="studio-text-link" onClick={() => moveTo("project")}>{docksSupport ? "Edit request" : "Edit your project"}</button>
+          {!docksSupport && <button type="button" className="studio-text-link" onClick={() => moveTo("contact")}>Edit contact details</button>}
+        </div></section>}
+        <p className="enquiry-note">{docksSupport ? "We use the details you send to respond to your request." : "Your details are used to respond to your enquiry. Sending does not commit you to a project, payment or aftercare plan."} <PrivacyLink className="studio-text-link"/></p>
+        <div className="enquiry-actions">
+          {stage === "contact" && !docksSupport && <button type="button" className="studio-text-link" onClick={() => moveTo("project")}>Back to your project</button>}
+          <button className="studio-button" type="submit">{sending ? "Sending…" : docksSupport ? (review ? "Send request" : "Review request →") : review ? "Send enquiry ↗" : stage === "project" ? "Continue to contact details" : "Review enquiry →"}</button><button className="studio-text-link" type="button" onClick={() => setConfirmReset(true)}>{docksSupport ? "Clear this request" : "Clear this enquiry"}</button></div>
+        {confirmReset && <div className="enquiry-reset" role="group" aria-label={docksSupport ? "Confirm clearing request" : "Confirm clearing enquiry"}><p>This clears your details, choices and reference files from this tab.</p><button type="button" onClick={() => { reset(true); onReset?.(); moveTo("project"); setFileError(""); setConfirmReset(false); setShowAttachments(false); setShowScope(false);
+          if (docksSupport) requestAnimationFrame(() => formRef.current?.querySelector<HTMLInputElement>("#firstName")?.focus()); }}>Clear everything</button><button type="button" onClick={() => setConfirmReset(false)}>{docksSupport ? "Keep my request" : "Keep my enquiry"}</button></div>}
+        <p className="enquiry-note">{docksSupport ? "Your draft stays on this page until you send it or leave." : "You can move between Services and Contact without losing this brief. Refreshing or closing the tab clears it."}</p>
+      </EnquiryStep>
     </fieldset>
   </form>;
 }

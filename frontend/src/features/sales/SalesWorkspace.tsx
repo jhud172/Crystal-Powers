@@ -18,6 +18,12 @@ const unavailable = "crystal-sales-review-unavailable";
 type Disabled = { disabled: boolean };
 type Review = { version: number; outcome: string; followUpOn: string | null; lossReason: string | null };
 type Agenda = { today: string; more: boolean; tasks: (Omit<Review, "version" | "lossReason"> & { requestId: string; service: string; receivedOn: string })[] };
+const queues = {
+  scheduled: { label: "By due date", query: "unreviewed=false", hint: "Earliest dates first. These reminders stay in the inbox.", empty: "No follow-ups scheduled." },
+  due: { label: "Due now", query: "list=DUE", hint: "Overdue and due today, oldest first.", empty: "No follow-ups are overdue or due today." },
+  undated: { label: "No date set", query: "list=UNDATED", hint: "Open or qualified enquiries without a follow-up date, oldest first.", empty: "No open or qualified enquiries are missing a date." },
+  unreviewed: { label: "Awaiting review", query: "unreviewed=true", hint: "Oldest enquiries first. Review each one before it counts towards sales.", empty: "No enquiries are waiting for review." },
+};
 type Segment = {
   service: string; source: string; unreviewed: number; enquiries: number; qualified: number; won: number;
   lost: number; quoted: number; quotedPence: number; monthlyPence: number; invoicedPence: number;
@@ -56,7 +62,8 @@ function useRead<T>(url: string, open: boolean, onError?: (failure: unknown) => 
       if (!abort.signal.aborted) setResult({ key, value });
     }).catch(error => {
       if (abort.signal.aborted) return;
-      setResult({ key, error: error.message });
+      setResult({ key, error: error instanceof ApiError && error.status === 403
+        ? "This view is unavailable. Check your access before refreshing." : error.message });
       if (error instanceof ApiError && [401, 403, 404].includes(error.status)) failure.current?.(error);
     });
     return () => abort.abort();
@@ -66,9 +73,9 @@ function useRead<T>(url: string, open: boolean, onError?: (failure: unknown) => 
 
 export function SalesDue({ disabled, onOpen, onError }: Disabled & { onOpen: (id: string) => void; onError?: (error: unknown) => void }) {
   const [open, setOpen] = useState(false);
-  const [unreviewed, setUnreviewed] = useState(false);
+  const [queue, setQueue] = useState(queues.scheduled);
   const [page, setPage] = useState(0);
-  const { result, refresh } = useRead<Agenda>(`/api/team/sales/due?unreviewed=${unreviewed}&page=${page}`, open, onError);
+  const { result, refresh } = useRead<Agenda>(`/api/team/sales/due?${queue.query}&page=${page}`, open, onError);
   const agenda = result?.value;
   useEffect(() => {
     const reload = () => { setPage(0); refresh(); };
@@ -82,15 +89,17 @@ export function SalesDue({ disabled, onOpen, onError }: Disabled & { onOpen: (id
   }, []);
   return <Panel title="Sales follow-ups" hint="Due dates and enquiries to review" open={open} disabled={disabled} toggle={() => setOpen(!open)}>
     <div className="sales-actions">
-      <button type="button" className="admin-secondary" disabled={disabled} aria-pressed={!unreviewed} onClick={() => { setPage(0); setUnreviewed(false); }}>By due date</button>
-      <button type="button" className="admin-secondary" disabled={disabled} aria-pressed={unreviewed} onClick={() => { setPage(0); setUnreviewed(true); }}>Awaiting review</button>
+      <div className="sales-queues" role="group" aria-label="Follow-up list">
+        {Object.values(queues).map(item => <button type="button" key={item.query} disabled={disabled}
+          aria-pressed={item === queue} onClick={() => { setPage(0); setQueue(item); }}>{item.label}</button>)}
+      </div>
       <button type="button" className="admin-text-button" disabled={disabled || !result} onClick={() => { setPage(0); refresh(); }}>Refresh list</button>
     </div>
     {!result && <p role="status">Loading enquiries…</p>}
     {result?.error && <p role="alert">{result.error}</p>}
     {agenda && <>
-      <p role="status">{unreviewed ? "Oldest enquiries first. Review each one before it counts towards sales." : "Earliest dates first, in UK time. These reminders stay in the inbox."}</p>
-      {agenda.tasks.length === 0 && <p>{page ? "There are no more enquiries here." : unreviewed ? "No enquiries are waiting for review." : "No follow-ups scheduled."}</p>}
+      <p role="status">{queue.hint} Today is <time dateTime={agenda.today}>{date(agenda.today)}</time> in the UK.</p>
+      {agenda.tasks.length === 0 && <p>{page ? "There are no more enquiries here." : queue.empty}</p>}
       <ul className="sales-tasks">{agenda.tasks.map(task => {
         const due = task.followUpOn;
         const overdue = due && due < agenda.today;
@@ -217,18 +226,131 @@ export function SalesFollowUp({ requestId, disabled, onBusy, onDirty, onError }:
   </Panel>;
 }
 
-export function SalesReport({ disabled }: Disabled) {
-  const [open, setOpen] = useState(false);
-  const [service, setService] = useState("");
-  const [source, setSource] = useState("");
-  const { result, refresh } = useRead<Segment[]>("/api/admin/sales/report", open);
-  const rows = (result?.value ?? []).filter(row => (!service || row.service === service) && (!source || row.source === source));
-  const total = (key: Exclude<keyof Segment, "service" | "source">) => rows.reduce((sum, row) => sum + row[key], 0);
+type Period = { from: string; through: string; rows: Segment[] };
+type Comparison = { recent: Period; earlier: Period };
+type Amount = Exclude<keyof Segment, "service" | "source">;
+
+function summarise(rows: Segment[], service: string, source: string) {
+  const matches = rows.filter(row => (!service || row.service === service) && (!source || row.source === source));
+  const total = (key: Amount) => matches.reduce((sum, row) => sum + row[key], 0);
   const enquiries = total("enquiries");
   const paid = total("paid");
-  const unclear = total("needsReconciliation");
-  return <Panel title="Enquiries and payments" hint="Owner report · all time" open={open} disabled={disabled} toggle={() => setOpen(!open)}>
-    <div className="sales-fields">
+  const retained = total("paidPence") - total("refundedPence");
+  const rate = enquiries ? (100 * paid / enquiries).toLocaleString("en-GB", { maximumFractionDigits: 1 }) + "%" : "—";
+  return {
+    total, enquiries, paid, retained, rate,
+    open: enquiries - total("qualified") - total("won") - total("lost"),
+    perEnquiry: enquiries ? cash(retained / enquiries) : "—",
+  };
+}
+type Summary = ReturnType<typeof summarise>;
+
+function ReviewWarning({ summary, period = "" }: { summary: Summary; period?: string }) {
+  const count = summary.total("needsReconciliation");
+  return count ? <p className="sales-overdue">{period}{count} {count === 1 ? "enquiry needs" : "enquiries need"} a billing check. Totals exclude disputed, incomplete or shared payments.</p> : null;
+}
+
+function ReportTotals({ data }: { data: Summary }) {
+  const { total, enquiries, paid, retained, rate, perEnquiry } = data;
+  return <>
+    <p role="status">{enquiries ? `${paid} of ${enquiries} reviewed ${enquiries === 1 ? "enquiry" : "enquiries"} led to a retained payment (${rate}).` : "No reviewed sales enquiries in this selection."} {total("unreviewed")} awaiting review in the support inbox.</p>
+    <ReviewWarning summary={data} />
+    {enquiries > 0 && <>
+      <dl className="sales-ledger sales-headline">
+        <div><dt>After refunds</dt><dd>{cash(retained)}</dd></div>
+        <div><dt>Per reviewed enquiry</dt><dd>{perEnquiry}</dd></div>
+      </dl>
+      <dl className="sales-ledger">
+        <div><dt>Open</dt><dd>{data.open}</dd></div>
+        <div><dt>Qualified</dt><dd>{total("qualified")}</dd></div>
+        <div><dt>Won</dt><dd>{total("won")}</dd></div>
+        <div><dt>Lost</dt><dd>{total("lost")}</dd></div>
+      </dl>
+      <dl className="sales-ledger sales-amounts">
+        <div><dt>Published quotes</dt><dd>{total("quoted")} of {enquiries}</dd></div>
+        <div><dt>One-off quotes</dt><dd>{cash(total("quotedPence"))}</dd></div>
+        <div><dt>Quoted monthly</dt><dd>{cash(total("monthlyPence"))}</dd></div>
+        <div><dt>Invoiced</dt><dd>{cash(total("invoicedPence"))}</dd></div>
+        <div><dt>Paid</dt><dd>{cash(total("paidPence"))}</dd></div>
+        <div><dt>Refunded</dt><dd>{cash(total("refundedPence"))}</dd></div>
+      </dl>
+    </>}
+  </>;
+}
+
+function PeriodTable({ comparison, service, source }: { comparison: Comparison; service: string; source: string }) {
+  const { recent, earlier } = comparison;
+  const current = summarise(recent.rows, service, source);
+  const previous = summarise(earlier.rows, service, source);
+  const row = (label: string, read: (item: Summary) => ReactNode, always = false) => <tr>
+    <th scope="row">{label}</th>
+    <td>{always || current.enquiries ? read(current) : "—"}</td>
+    <td>{always || previous.enquiries ? read(previous) : "—"}</td>
+  </tr>;
+  const dates = (period: Period) => <span><time dateTime={period.from}>{date(period.from)}</time> – <time dateTime={period.through}>{date(period.through)}</time></span>;
+  const headings = <thead><tr>
+    <th scope="col">Enquiries received</th>
+    <th scope="col">Recent{dates(recent)}</th>
+    <th scope="col">Earlier{dates(earlier)}</th>
+  </tr></thead>;
+  return <>
+    <p role="status">Grouped by enquiry date, up to yesterday in UK time. Payments and refunds count up to now.
+      {" "}Earlier enquiries have had longer to convert.</p>
+    <ReviewWarning summary={current} period="Recent group · " />
+    <ReviewWarning summary={previous} period="Earlier group · " />
+    <table className="sales-compare" aria-label="Results by enquiry date">
+      {headings}
+      <tbody>
+        {row("Reviewed", item => item.enquiries, true)}
+        {row("Awaiting review", item => item.total("unreviewed"), true)}
+        {row("Enquiries paid", item => `${item.paid} of ${item.enquiries}`)}
+        {row("Paid conversion", item => <>{item.rate}
+          <span className="sales-rate" aria-hidden="true"><span style={{ width: 100 * item.paid / item.enquiries + "%" }} /></span>
+        </>)}
+      </tbody>
+      <tbody className="sales-retained">
+        {row("After refunds", item => cash(item.retained))}
+        {row("Per reviewed enquiry", item => item.perEnquiry)}
+      </tbody>
+    </table>
+    {(!current.enquiries || !previous.enquiries) && <p>A dash means there are no reviewed sales enquiries for that group.</p>}
+    {(current.enquiries > 0 || previous.enquiries > 0) && <details className="sales-method">
+      <summary>Outcomes, quotes and payments</summary>
+      <table className="sales-compare" aria-label="Outcomes, quotes and payments by enquiry date">
+        {headings}
+        <tbody>
+          {row("Open", item => item.open)}
+          {row("Qualified", item => item.total("qualified"))}
+          {row("Won", item => item.total("won"))}
+          {row("Lost", item => item.total("lost"))}
+        </tbody>
+        <tbody>
+          {row("Published quotes", item => item.total("quoted"))}
+          {row("One-off quotes", item => cash(item.total("quotedPence")))}
+          {row("Quoted monthly", item => cash(item.total("monthlyPence")))}
+          {row("Invoiced", item => cash(item.total("invoicedPence")))}
+          {row("Paid", item => cash(item.total("paidPence")))}
+          {row("Refunded", item => cash(item.total("refundedPence")))}
+        </tbody>
+      </table>
+    </details>}
+  </>;
+}
+
+export function SalesReport({ disabled }: Disabled) {
+  const [open, setOpen] = useState(false);
+  const [days, setDays] = useState("");
+  const [service, setService] = useState("");
+  const [source, setSource] = useState("");
+  const url = days ? "/api/admin/sales/comparison?days=" + days : "/api/admin/sales/report";
+  const { result, refresh } = useRead<Segment[] | Comparison>(url, open);
+  const data = result?.value;
+  return <Panel title="Enquiries and payments" hint={days ? `Owner report · ${days}-day comparison` : "Owner report · all time"} open={open} disabled={disabled} toggle={() => setOpen(!open)}>
+    <div className="sales-fields sales-filters">
+      <label>Enquiries received<select disabled={disabled} value={days} onChange={event => setDays(event.target.value)}>
+        <option value="">All time</option>
+        {[7, 30, 90].map(count => <option key={count} value={count}>Compare {count}-day periods</option>)}
+      </select></label>
       <label>Service<select disabled={disabled} value={service} onChange={event => setService(event.target.value)}>
         <option value="">All services</option>
         {Object.entries(services).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -241,28 +363,15 @@ export function SalesReport({ disabled }: Disabled) {
     </div>
     {!result && <p role="status">Loading sales figures…</p>}
     {result?.error && <p role="alert">{result.error}</p>}
-    {result?.value && <>
-      <p role="status">{enquiries ? `${paid} of ${enquiries} reviewed ${enquiries === 1 ? "enquiry" : "enquiries"} led to a retained payment (${(100 * paid / enquiries).toLocaleString("en-GB", { maximumFractionDigits: 1 })}%).` : "No reviewed sales enquiries in this selection."} {total("unreviewed")} awaiting review in the support inbox.</p>
-      {unclear > 0 && <p className="sales-overdue">{unclear} {unclear === 1 ? "enquiry needs" : "enquiries need"} a billing check. Totals exclude payments with disputed, incomplete or shared records.</p>}
-      {enquiries > 0 && <>
-        <dl className="sales-ledger">
-          <div><dt>Open</dt><dd>{enquiries - total("qualified") - total("won") - total("lost")}</dd></div>
-          <div><dt>Qualified</dt><dd>{total("qualified")}</dd></div>
-          <div><dt>Won</dt><dd>{total("won")}</dd></div>
-          <div><dt>Lost</dt><dd>{total("lost")}</dd></div>
-        </dl>
-        <dl className="sales-ledger">
-          <div><dt>One-off quotes</dt><dd>{cash(total("quotedPence"))}</dd></div>
-          <div><dt>Quoted monthly</dt><dd>{cash(total("monthlyPence"))}</dd></div>
-          <div><dt>Invoiced</dt><dd>{cash(total("invoicedPence"))}</dd></div>
-          <div><dt>Paid</dt><dd>{cash(total("paidPence"))}</dd></div>
-          <div><dt>Refunded</dt><dd>{cash(total("refundedPence"))}</dd></div>
-          <div><dt>After refunds</dt><dd>{cash(total("paidPence") - total("refundedPence"))}</dd></div>
-        </dl>
-        <p>Published quotes cover {total("quoted")} of {enquiries} {enquiries === 1 ? "enquiry" : "enquiries"}. Figures use the latest published version unless withdrawn.</p>
-      </>}
-      <p>Only sales enquiries reviewed in Client requests count towards these totals, including quotes and payments. Support, tests, duplicates and other non-sales requests are excluded. Source is the form used to enquire.</p>
-      <p>Invoiced covers issued one-off bills and recorded monthly invoices. Paid covers confirmed live receipts before refunds. A fully refunded enquiry no longer counts as a conversion.</p>
+    {data && <>
+      {Array.isArray(data) ? <ReportTotals data={summarise(data, service, source)} /> :
+        <PeriodTable comparison={data} service={service} source={source} />}
+      <details className="sales-method">
+        <summary>How these figures work</summary>
+        <p>Only reviewed sales enquiries count. Support, tests, duplicates and other non-sales requests are excluded. Source is the form used to enquire.</p>
+        <p>Quotes use the latest published version unless withdrawn. Invoiced includes issued one-off bills and recorded monthly invoices. Paid covers confirmed live receipts before refunds.</p>
+        <p>Paid conversion counts reviewed enquiries with money left after refunds. The average divides that amount by all reviewed sales enquiries, including unpaid ones.</p>
+      </details>
     </>}
   </Panel>;
 }

@@ -97,6 +97,9 @@
 .studio-shell .project-delivery a { display: inline-flex; align-items: center; color: var(--studio-accent); text-decoration: underline; }
 .studio-shell .project-delivery :focus-visible { outline: 2px solid var(--studio-focus); outline-offset: 3px; }
 .studio-shell .project-delivery :is(summary, h5, button, input, textarea, a) { scroll-margin-block: 110px; }
+.studio-shell .project-delivery [data-review] { scroll-margin-block: 110px 24px; }
+.studio-shell .project-delivery [data-review]:focus { outline: 2px solid var(--studio-focus); outline-offset: 4px; }
 @media (forced-colors: active) {
   .studio-shell .project-delivery :focus-visible { outline-color: Highlight; }
+  .studio-shell .project-delivery [data-review]:focus { outline-color: Highlight; }
 }

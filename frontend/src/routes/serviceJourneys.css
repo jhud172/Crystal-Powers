@@ -33,7 +33,14 @@
 }
 .journey-plate { color: inherit; text-decoration: none; padding: clamp(16px, 2vw, 28px); }
 .journey-plate:is(:focus-visible, :hover) { border-color: var(--studio-accent); }
-.journey-plate > :is(img, svg) { display: block; width: 100%; border-radius: 12px; margin-bottom: 20px; }
+.journey-plate .sample-art { margin-bottom: 20px; }
+.service-detail .journey-rate { font-size: .96rem; color: var(--studio-accent); font-weight: 650; margin-bottom: 16px; }
+.service-detail .journey-opening .studio-actions { gap: 6px 20px; }
+.service-detail .journey-opening .studio-text-link { min-height: 44px; }
+.service-detail .journey-opening h1 { line-height: 1.09; font-weight: 640; }
+.service-detail .journey-opening .journey-plate { min-width: 0; }
+.service-detail .journey-opening .journey-plate > span:last-child { display: block; font-size: .96rem; }
+@media (min-width:801px) { .service-detail .journey-opening { grid-template-columns: minmax(0,1fr) minmax(0,1.04fr); gap: clamp(28px,5vw,76px); } }
 .journey-plate strong, .booking-art strong { display: block; font-size: clamp(1.3rem, 2vw, 1.8rem); margin: 6px 0 10px; }
 .journey-brief {
   align-items: start;

@@ -10,6 +10,7 @@ const pages: Record<string, [string, string]> = {
   "/services/apps": ["Customer apps and portals | Crystal Powers", "Explore how an app can help customers request appointments, check progress and make changes. Try a working example and discuss a quote."],
   "/services/systems": ["Bespoke business systems | Crystal Powers", "See how a team can review incoming work, agree changes and keep customers informed. Explore a working example and plan a bespoke system."],
   "/examples/booking": ["Interactive booking example | Crystal Powers", "Try a sample photography booking from both sides. Request a time, review it as the studio and see the customer’s confirmation."],
+  "/examples/workflow": ["Interactive workflow example | Crystal Powers", "Try running a fictional print studio. Review a proof, request a change and send an approved job to press."],
   "/portfolio": ["Selected projects | Crystal Powers", "Explore published Crystal Powers projects and the decisions behind their design and development."],
   "/support": ["Support & maintenance | Crystal Powers", "Help with website updates, fixes, maintenance and the next chapter after launch."],
   "/contact": ["Start a project | Crystal Powers", "Tell James about your next website, app or digital project. Work directly with the founder of Crystal Powers."],

@@ -9,11 +9,11 @@ import { advanceCrystalMotion } from "./crystalMotion";
 const smooth = (value: number) => value * value * value * (value * (value * 6 - 15) + 10);
 const colourDistance = (a: Color, b: Color) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b);
 const finishTargets = (finish: BrandFinish, lighting: BrandLighting, role: string) => ({
-  colour: new Color(role === "brand-core" ? brandFinishes[finish].core : role === "brand-backing" ? "#b6a4f4" : finish === "glacier" ? "#ffffff" : brandFinishes[finish].shell),
+  colour: new Color(role === "brand-core" ? brandFinishes[finish].core : role === "brand-backing" ? "#b6a4f4" : brandFinishes[finish].shell),
   neon: new Color(brandFinishes[finish].glow).lerp(new Color(brandLighting[lighting].key), .3),
   roughness: finish === "pearl" ? .19 : finish === "rose" ? .065 : .035,
   gradient: role === "brand-shell" && finish === "glacier" ? 1 : 0,
-  alpha: finish === "pearl" ? .58 : role === "brand-core" ? .38 : role === "brand-backing" ? .18 : .23,
+  alpha: finish === "pearl" ? .58 : role === "brand-core" ? .94 : role === "brand-backing" ? .18 : .68,
 });
 
 /** Stable optical shaders and uniforms let finishes morph without a poster flash. */
@@ -44,6 +44,8 @@ export function LiquidBrandModel({ unfolded, rotation, finish, lighting, scale, 
         const target = finishTargets(initial.current.finish, initial.current.lighting, role);
         const gradient = { value: target.gradient }, neon = { value: target.neon }, alpha = { value: target.alpha };
         material.vertexColors = role === "brand-shell";
+        material.flatShading = role === "brand-core";
+        material.defines = { ...material.defines, SIGNATURE_CORE: role === "brand-core" ? 1 : 0 };
         material.color.copy(target.colour); material.roughness = target.roughness; material.metalness = .025;
         material.transparent = true; material.opacity = 1; material.depthWrite = false;
         material.emissive.copy(target.neon); material.emissiveIntensity = role === "brand-core" ? .13 : .025;
@@ -68,12 +70,26 @@ export function LiquidBrandModel({ unfolded, rotation, finish, lighting, scale, 
             float signatureFacing = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
             float signatureFresnel = pow(1.0 - signatureFacing, 2.5);
             vec3 signatureReflection = reflect(-normalize(vViewPosition), normal);
-            float signatureSoftbox = pow(max(dot(signatureReflection, normalize(vec3(-0.3, 0.5, 1.0))), 0.0), 56.0);
+            float signatureSoftbox = 0.0;
+            #if NUM_DIR_LIGHTS > 0
+              vec3 keyDirection = directionalLights[0].direction;
+              signatureSoftbox = pow(max(dot(signatureReflection, keyDirection), 0.0), 22.0);
+              // Facets reflect different parts of the same narrow strip of light.
+              float strip = dot(signatureReflection.xy - keyDirection.xy - vViewPosition.xy * 0.16, vec2(0.84, -0.54)) - 0.76;
+              float glint = 1.0 - smoothstep(0.0, 0.23, abs(strip));
+              #if SIGNATURE_CORE
+                gl_FragColor.rgb *= 0.14 + 0.85 * smoothstep(-0.42, 0.6, strip);
+                gl_FragColor.rgb += signatureNeon * glint * 0.8;
+              #else
+                gl_FragColor.rgb *= 0.48 + 0.52 * glint;
+                gl_FragColor.rgb += signatureNeon * glint * 0.48;
+              #endif
+            #endif
             gl_FragColor.rgb += signatureNeon * signatureFresnel * 1.05 + vec3(0.85, 0.96, 1.0) * signatureSoftbox * 0.6;
             gl_FragColor.a = mix(signatureAlpha, 0.92, signatureFresnel);
           `);
         };
-        material.customProgramCacheKey = () => "signature-liquid-optics-03";
+        material.customProgramCacheKey = () => "signature-liquid-optics-04";
         surfaces.push({ material, role, gradient, neon, alpha });
       }
     });

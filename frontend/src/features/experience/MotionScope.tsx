@@ -1,5 +1,6 @@
 import { useEffect, useRef, type HTMLAttributes } from "react";
 import { useLocation } from "react-router-dom";
+import { followPointer } from "./followPointer";
 import { useExperience } from "./ExperienceContext";
 
 /** Small, cancellable orientation cues; content is readable before every effect. */
@@ -50,31 +51,7 @@ export function MotionScope({ children, animateRoutes = true, ...props }: HTMLAt
   useEffect(() => {
     const root = host.current;
     if (!root || !ambientMotion || !pageVisible) return;
-    const pointer = window.matchMedia("(hover: hover) and (pointer: fine)");
-    let card: HTMLElement | null = null, frame = 0, x = 0, y = 0;
-    const clear = () => {
-      cancelAnimationFrame(frame); frame = 0;
-      card?.style.removeProperty("--spotlight-x"); card?.style.removeProperty("--spotlight-y");
-      card = null;
-    };
-    const move = (event: PointerEvent) => {
-      if (!pointer.matches || event.pointerType !== "mouse") return;
-      const next = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-spotlight]") : null;
-      if (next !== card) { clear(); card = next; }
-      if (!card) return;
-      x = event.clientX; y = event.clientY;
-      if (!frame) frame = requestAnimationFrame(() => {
-        frame = 0;
-        if (!card) return;
-        const bounds = card.getBoundingClientRect();
-        card.style.setProperty("--spotlight-x", `${x - bounds.left}px`);
-        card.style.setProperty("--spotlight-y", `${y - bounds.top}px`);
-      });
-    };
-    root.addEventListener("pointermove", move, { passive: true });
-    root.addEventListener("pointerleave", clear);
-    pointer.addEventListener("change", clear);
-    return () => { clear(); root.removeEventListener("pointermove", move); root.removeEventListener("pointerleave", clear); pointer.removeEventListener("change", clear); };
+    return followPointer(root);
   }, [pathname, ambientMotion, pageVisible]);
   return <div {...props} ref={host} data-motion={pageVisible ? reducedMotion ? "reduced" : lightMotion ? "light" : "full" : "paused"}>{children}</div>;
 }

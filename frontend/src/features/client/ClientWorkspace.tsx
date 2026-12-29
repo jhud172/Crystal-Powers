@@ -1,5 +1,6 @@
 import { ClientQuotes } from "../quotes/ClientQuotes";
 import { ProjectDelivery } from "../delivery/ProjectDelivery";
+import { clientReviews, type ReviewIndex } from "../delivery/clientReviews";
 import { ProjectProgress } from "../../components/ProjectProgress";
 import { CopyButton } from "../../components/CopyButton";
 import { PageFilter } from "../../components/PageFilter";
@@ -17,7 +18,7 @@ import { ClientUpdateFeed } from "./ClientUpdateFeed";
 
 type Project = { id: string; subject: string; state: string; progress: number; nextStep: string; projectScope?: string; updatedAt: string };
 type ProjectPage={projects:Project[];nextCursor:string | null;total:number;clientId:string;workspaceId:string};
-type Detail = { clientId:string;workspaceId:string;project: Project; files: { id: string; filename: string; sizeBytes: number }[] };
+type Detail = ReviewIndex & { clientId:string;workspaceId:string;project: Project; files: { id: string; filename: string; sizeBytes: number }[] };
 type Props = { client: { id: string; workspaceId: string; displayName: string }; draftMemory:ClientDraftMemory;onDraftPresence:(present:boolean)=>void; onExpired: () => void; onLogout: () => void };
 export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDraftPresence }: Props) {
   const [projects, setProjects] = useState<Project[]>([]), [selected, setSelected] = useState(""), [detail, setDetail] = useState<Detail | null>(null);
@@ -26,6 +27,8 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
   const overviewRequest=useRef<AbortController | null>(null);
   const projectGeneration=useRef(0),projectRequest=useRef<AbortController | null>(null),projectsHeading=useRef<HTMLHeadingElement>(null);
   const projectPanel = useRef<HTMLDivElement>(null);
+  const openQuote = useRef<() => void>(null);
+  const openDelivery = useRef<(target: string) => void>(null);
   const projectFocus = useRef<"list" | "detail" | null>(null);
   const [billingBusy,setBillingBusy]=useState(false); const [preferencesBusy,setPreferencesBusy]=useState(false),[preferencesDirty,setPreferencesDirty]=useState(false);
   const [quoteDirty, setQuoteDirty] = useState(false), [quoteBusy, setQuoteBusy] = useState(false);
@@ -82,7 +85,7 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
     try {
       const result=await api<Detail>(`/api/client/projects/${id}/overview`,{signal:abort.signal});
       if(!live.current || abort.signal.aborted || current!==generation.current || selection.current!==id || !verified.current)return;
-      if(result.clientId!==client.id || result.workspaceId!==client.workspaceId)throw new ApiError(401,"Your account changed. Confirm it again before recovering or sending messages.");
+      if(result.clientId!==client.id || result.workspaceId!==client.workspaceId || result.project.id!==id)throw new ApiError(401,"Your account changed. Confirm it again before recovering or sending messages.");
       setDetail(result); if(refreshFeeds)setUpdateRevision(value=>value+1);
       if(recover && draftMemory.scope===scope){const draft=draftMemory.drafts[id];setBody(draft?.body || "");key.current=draft?.submission || null;if(draft?.body.trim())setNotice("Your unsent message was recovered after this account and project's access were confirmed.");}
     } catch(failure) {
@@ -147,6 +150,22 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
   });}
   async function password(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const form = event.currentTarget; if (!validateOwnerPasswords(form)) return; if ((draftDirty || preferencesDirty || decisionDirty) && !window.confirm("Changing your password signs you out. Discard retained messages and other unsaved changes?")) return; const values = new FormData(form); await perform(async () => { await api("/api/client/auth/password", { method: "POST", body: JSON.stringify({ currentPassword: values.get("currentPassword"), password: values.get("password") }) }); if (live.current) { form.reset(); setPasswordDirty(false); setBody(""); onLogout(); } }); }
   const shownProjects = projects.filter(project => matchesFilter(query, project.subject, project.id, project.state, project.nextStep));
+  function updateIndex(update: ReviewIndex) {
+    setDetail(previous => previous?.project.id === selected && previous.clientId === client.id &&
+      previous.workspaceId === client.workspaceId ? { ...previous, ...update } : previous);
+  }
+  const { decisions, updates } = clientReviews(detail ?? {});
+  const reviews = decisions.length || updates.length ? <div className="client-reviews">
+    {[decisions, updates].map((group, index) => group.length > 0 && <section key={index}>
+      <h3>{index ? "Project updates" : "For your review"}</h3>
+      {group.map(item => <button type="button" key={item.panel === "quote" ? item.panel : item.target}
+        disabled={busy || !ready || loading}
+        onClick={() => item.panel === "quote" ? openQuote.current?.() : openDelivery.current?.(item.target)}>
+        <span><strong>{item.label}</strong><small>{item.detail}</small></span>
+        <span aria-hidden="true">→</span>
+      </button>)}
+    </section>)}
+  </div> : null;
   return <section className="studio-section client-workspace"><header><div className="client-welcome-identity"><PersonAvatar name={client.displayName} /><div><p className="studio-eyebrow">PRIVATE CLIENT WORKSPACE</p><h1>Hello, {client.displayName}.</h1><p>Review progress and share updates with the team.</p></div></div><button className="admin-secondary" disabled={busy} onClick={() => { if (dirty && !window.confirm("Discard unsaved changes and sign out?")) return; void perform(async () => { await api("/api/client/auth/logout", { method: "POST" }); onLogout(); }); }}>Sign out</button></header>
     {ready && <nav className="client-shortcuts" aria-label="Client workspace">
       {[
@@ -190,11 +209,24 @@ export function ClientWorkspace({ client, onExpired, onLogout, draftMemory, onDr
       </aside>
       {selected && <div className="client-project-panel" ref={projectPanel} tabIndex={-1} role="region" aria-label="Selected project">
         <button className="admin-text-button" disabled={busy} onClick={() => choose("")}>← All projects</button>
-        {detail ? <article className="support-request-detail"><h2>{detail.project.subject}</h2><p>Reference: <code>{detail.project.id}</code></p><CopyButton label="Copy project reference" value={detail.project.id} /><ProjectProgress state={detail.project.state} progress={detail.project.progress} nextStep={detail.project.nextStep} projectScope={detail.project.projectScope} showScope /><button className="admin-secondary" disabled={busy || loading} onClick={() => void load(selected)}>Refresh updates</button>
+        {detail ? <article className="support-request-detail">
+          <h2>{detail.project.subject}</h2>
+          <ProjectProgress state={detail.project.state} progress={detail.project.progress}
+            nextStep={detail.project.nextStep} projectScope={detail.project.projectScope}
+            showScope={!!detail.project.projectScope} reviews={reviews} />
+          <button className="admin-secondary" disabled={busy || loading} onClick={() => void load(selected)}>Refresh updates</button>
+          <p>Reference: <code>{detail.project.id}</code></p>
+          <CopyButton label="Copy project reference" value={detail.project.id} />
       <ClientQuotes key={"quotes:" + selected} requestId={selected} clientId={client.id} workspaceId={client.workspaceId}
+        reviewRef={openQuote} snapshot={detail.sharedQuote} today={detail.today} onChecked={page => {
+          const quote = page?.quotes[0];
+          updateIndex({ today: page?.today, sharedQuote: quote ? { revision: quote.revision, state: quote.state, expiresOn: quote.terms.expiresOn } : null });
+        }}
         disabled={!ready || loading || (busy && !quoteBusy)} onDirty={setQuoteDirty} onBusy={setQuoteBusy}
         onExpired={() => fail(new ApiError(401, "Please sign in again to review the quote."))} />
       <ProjectDelivery key={"delivery:" + selected} requestId={selected} actorScope={"CLIENT:" + client.id}
+        reviewRef={openDelivery} latestRevision={detail.deliveryIndex?.[detail.deliveryIndex.length - 1]?.revision}
+        onChecked={deliveryIndex => updateIndex({ deliveryIndex })}
         disabled={!ready || loading || (busy && !deliveryBusy)} onBusy={setDeliveryBusy} onDirty={setDeliveryDirty}
         onExpired={() => fail(new ApiError(401, "Please sign in again to review delivery."))} />
       <ClientUpdateFeed key={`${selected}:conversation`} project={selected} kind="conversation" revision={updateRevision} latestRevision={latestRevision} disabled={busy || !ready} onUnavailable={()=>void load(selected,false,false)} onExpired={()=>fail(new ApiError(401,"Your session has ended. Your unsaved project message remains here."))}/>
