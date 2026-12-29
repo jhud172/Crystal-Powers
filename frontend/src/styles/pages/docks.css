@@ -85,7 +85,11 @@
   box-shadow: 0 20px 56px -24px color-mix(in srgb,var(--studio-text) 23%,transparent);
 }
 .docks-monitor-title { display:flex;align-items:center;gap:.7rem;padding:clamp(.75rem,2vw,1.3rem);font-weight:760;border-bottom:1px solid var(--studio-line); }
-.docks-example-label { margin-inline-start:auto; color:var(--studio-muted);font-weight:650;font-size:.85rem; }
+.docks-preview-label { margin-inline-start:auto; color:var(--studio-muted);font-weight:650;font-size:.85rem; }
+.docks-monitor .section-slider {
+  --slider-duration: 640ms;
+  --slider-ease: cubic-bezier(.35,0,.25,1);
+}
 .docks-monitor .section-slider-nav {
   grid-auto-flow: column;
   grid-template-columns: none;

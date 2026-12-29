@@ -135,7 +135,7 @@ export default function Docks() {
           <h1 id="docks-product-title">What’s slowing down your PC?</h1>
           <p className="docks-lede">Run a free check for memory use, storage space and Windows warnings. Compare saved checks to see what’s changed.</p>
           <div className="docks-actions">
-            <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="store" /></a>
+            <a className="docks-primary" href={storeUrl} aria-description="Opens Microsoft Store">Get it from Microsoft Store <DocksActionIcon action="store" /></a>
             <Link className="docks-secondary" to={plans} onClick={scrollToGuide} preventScrollReset>Compare Free and Premium</Link>
           </div>
           <div className="docks-hero-note">
@@ -216,7 +216,7 @@ export default function Docks() {
               <h3>Download for Windows</h3>
               <p className="docks-requirements">Available free from Microsoft Store for Windows 11 (x64). A free Crystal Powers account is required to use the app.</p>
               <div className="docks-actions">
-                <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="store" /></a>
+                <a className="docks-primary" href={storeUrl} aria-description="Opens Microsoft Store">Get it from Microsoft Store <DocksActionIcon action="store" /></a>
                 {release.state === "available" && <a className="docks-secondary" href={releasePath + "/" + release.version + "/download"}>Download MSIX {release.version} <DocksActionIcon action="download" /></a>}
                 {release.state === "error" && <button className="docks-secondary" type="button" onClick={() => {
                   setRelease({ state: "loading" });
@@ -251,7 +251,7 @@ export default function Docks() {
 
     <section className="docks-close docks-width" aria-labelledby="docks-close-title">
       <div><h2 id="docks-close-title">Get to know this PC.</h2><p>Start with a free device check and save a result you can come back to.</p></div>
-      <a className="docks-primary" href={storeUrl}>Get it from Microsoft Store <DocksActionIcon action="store" /></a>
+      <a className="docks-primary" href={storeUrl} aria-description="Opens Microsoft Store">Get it from Microsoft Store <DocksActionIcon action="store" /></a>
     </section>
   </article>;
 }
@@ -265,7 +265,7 @@ const previewViews = {
 type PreviewView = keyof typeof previewViews;
 
 // These readings are from the approved app capture at /renders/docks/overview.png.
-function ExampleReadings() {
+function PreviewReadings() {
   return <dl className="docks-readings">
     <div><dt>Processor use</dt><dd>12%<meter aria-hidden="true" value={12} max={100} /></dd></div>
     <div><dt>Memory use</dt><dd>48%<meter aria-hidden="true" value={48} max={100} /></dd></div>
@@ -280,7 +280,7 @@ function previewSlide(label: PreviewView) {
     label,
     content: <div className="docks-monitor-view">
       <h2>{title}</h2>
-      {label === "Overview" && <ExampleReadings />}
+      {label === "Overview" && <PreviewReadings />}
       <dl className="docks-preview-details">{rows.map(([name, description]) => <div key={name}><dt>{name}</dt><dd>{description}</dd></div>)}</dl>
     </div>
   };
@@ -295,7 +295,7 @@ function DocksPreview() {
 
   return <figure className="docks-preview" data-preview-theme={theme}>
     <div className="docks-monitor">
-      <div className="docks-monitor-title"><img src="/branding/crystal-powers-liquid-mark.svg" width="22" height="26" alt="" /><span>Crystal Docks</span><span className="docks-example-label">Example</span></div>
+      <div className="docks-monitor-title"><img src="/branding/crystal-docks-mark.png" width="22" height="22" alt="" /><span>Crystal Docks</span><span className="docks-preview-label">App preview</span></div>
       <SectionSlider label="Explore Crystal Docks views" activeId={selected} onChange={setSelected} slides={previewSlides} />
     </div>
     <figcaption>Sample results from a saved check. This page can’t scan your PC. <a href={preview} className="docks-report-link">View the app screenshot</a></figcaption>
