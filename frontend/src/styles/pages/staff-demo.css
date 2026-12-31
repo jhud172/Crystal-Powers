@@ -12,7 +12,17 @@
 .taproom { max-width: 62rem; margin: auto; }
 .pub-bar, .pub-team button, .pub-ledger li, .pub-links { display: flex; align-items: center; }
 .pub-bar { justify-content: space-between; padding: 1rem 0; border-bottom: 3px double #ba985b; font-size: .9rem; }
-.pub-bar span, .staff-demo header p, .pub-team h2, .pub-ledger p:first-child {
+.pub-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .3rem .75rem;
+  border: 3px double currentColor;
+  color: var(--gold);
+  font: 750 .85rem/1.4 Manrope, sans-serif;
+  letter-spacing: .04em;
+}
+.staff-demo header p, .pub-team h2, .pub-ledger p:first-child {
   color: var(--gold);
   text-transform: uppercase;
   font: 750 .76rem/1.55 Manrope, sans-serif;
