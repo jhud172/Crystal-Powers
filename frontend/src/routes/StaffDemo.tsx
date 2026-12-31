@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import rotas from "./staffPlans.json";
 import "../styles/pages/staff-demo.css";
 
-const names = ["James Hudson", "Tom H.", "Megan B."];
+const names = ["James Hudson", "Tom H.", "Megan B.", "Eliot R.", "Owen H."];
 const pounds = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 
 function Wren() {

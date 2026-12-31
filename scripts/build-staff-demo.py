@@ -8,6 +8,12 @@ import pymupdf as pdf
 
 # Each entry gives the start, finish, unpaid minutes and station for a sample shift.
 shifts = {
+    "H": ("10:30", "16:00", 0, "Lunch bookings"),
+    "U": ("15:00", "22:00", 30, "Dining room"),
+    "V": ("11:00", "19:30", 30, "Sunday service"),
+    "N": ("08:00", "12:00", 0, "Beer delivery"),
+    "I": ("09:00", "14:30", 0, "Stock & lines"),
+    "J": ("14:30", "22:30", 30, "Cellar & bar"),
     "B": ("16:30", "23:00", 30, "Bar close"),
     "F": ("11:30", "17:00", 0, "Lunch floor"),
     "G": ("12:00", "19:30", 30, "Beer garden"),
@@ -49,6 +55,20 @@ rotas = [
         10: "1Q 3A 8Q 10W 17M 22Q 24E 29Q 31M",
         11: "5Q 7M 12Q 14A 19Q 21W 26Q",
         12: "3Q 4X 5A 10E 11X 12M 17X 18X 19A 31M",
+    }),
+    ("dining", "Front of house", 1520, {
+        6: "5U 7V 12H 13U 19U 21V 26H 27U",
+        7: "3H 4U 10U 12V 17H 18U 24U 26V 31H",
+        8: "1U 2V 7U 14H 15U 21U 23V 29U 31H",
+        9: "4H 5U 11U 13V 19U 25H 27V",
+        10: "2U 4V 9H 10U 16U 18V 23H 24U 31U",
+    }),
+    ("cellar", "Cellar", 1610, {
+        8: "4N 7I 8J 11N 15J 21I 25N 29J",
+        9: "1N 4I 8N 12J 18I 22N 26J 29N",
+        10: "2I 3J 6N 13N 16I 17J 23I 27N 31J",
+        11: "3N 6I 7J 10N 14J 20I 24N 28J",
+        12: "1N 4I 5J 8N 12J 15N 18I 19J 22N 31J",
     }),
 ]
 

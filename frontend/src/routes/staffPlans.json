@@ -121,5 +121,87 @@
         "file": "sample-events-2026-09.pdf"
       }
     ]
+  },
+  {
+    "role": "Front of house",
+    "ratePence": 1520,
+    "plans": [
+      {
+        "month": "October 2026",
+        "shifts": 9,
+        "hours": 59.5,
+        "breakHours": 3.5,
+        "file": "sample-dining-2026-10.pdf"
+      },
+      {
+        "month": "September 2026",
+        "shifts": 7,
+        "hours": 46.5,
+        "breakHours": 2.5,
+        "file": "sample-dining-2026-09.pdf"
+      },
+      {
+        "month": "August 2026",
+        "shifts": 9,
+        "hours": 59.5,
+        "breakHours": 3.5,
+        "file": "sample-dining-2026-08.pdf"
+      },
+      {
+        "month": "July 2026",
+        "shifts": 9,
+        "hours": 58.5,
+        "breakHours": 3.0,
+        "file": "sample-dining-2026-07.pdf"
+      },
+      {
+        "month": "June 2026",
+        "shifts": 8,
+        "hours": 53.0,
+        "breakHours": 3.0,
+        "file": "sample-dining-2026-06.pdf"
+      }
+    ]
+  },
+  {
+    "role": "Cellar",
+    "ratePence": 1610,
+    "plans": [
+      {
+        "month": "December 2026",
+        "shifts": 10,
+        "hours": 57.0,
+        "breakHours": 2.0,
+        "file": "sample-cellar-2026-12.pdf"
+      },
+      {
+        "month": "November 2026",
+        "shifts": 8,
+        "hours": 45.5,
+        "breakHours": 1.5,
+        "file": "sample-cellar-2026-11.pdf"
+      },
+      {
+        "month": "October 2026",
+        "shifts": 9,
+        "hours": 51.0,
+        "breakHours": 1.5,
+        "file": "sample-cellar-2026-10.pdf"
+      },
+      {
+        "month": "September 2026",
+        "shifts": 8,
+        "hours": 42.0,
+        "breakHours": 1.0,
+        "file": "sample-cellar-2026-09.pdf"
+      },
+      {
+        "month": "August 2026",
+        "shifts": 8,
+        "hours": 45.5,
+        "breakHours": 1.5,
+        "file": "sample-cellar-2026-08.pdf"
+      }
+    ]
   }
 ]

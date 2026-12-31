@@ -190,7 +190,7 @@ class CrystalPowerApplicationTests {
     }
 
     @Test
-    void staffPortalDemoHasThreeRotasAndDiscouragesIndexing() throws Exception {
+    void staffPortalDemoServesAllRotasAndDiscouragesIndexing() throws Exception {
         for (String path : new String[]{"/demo/staff-portal", "/demo/staff-portal/"}) {
             mockMvc.perform(get(path)).andExpect(status().isOk())
                     .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
@@ -199,6 +199,8 @@ class CrystalPowerApplicationTests {
         checkMonthlyPlans("plan", 7, 12);
         checkMonthlyPlans("kitchen", 5, 9);
         checkMonthlyPlans("events", 9, 12);
+        checkMonthlyPlans("dining", 6, 10);
+        checkMonthlyPlans("cellar", 8, 12);
     }
 
     private void checkMonthlyPlans(String role, int start, int end) throws Exception {
