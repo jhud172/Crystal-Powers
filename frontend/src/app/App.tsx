@@ -25,6 +25,8 @@ const DocksTerms = lazy(() => import("../routes/DocksTerms"));
 const Docks = lazy(() => import("../routes/Docks"));
 const DocksSupport = lazy(() => import("../routes/DocksSupport"));
 
+const StaffDemo = lazy(() => import("../routes/StaffDemo"));
+
 export default function App() {
   const location = useLocation();
 
@@ -34,6 +36,10 @@ export default function App() {
         <BirthdayMission />
       </Suspense>
     );
+  }
+
+  if (location.pathname.replace(/\/+$/, "") === "/demo/staff-portal") {
+    return <Suspense fallback={<div role="status">Opening staff portal…</div>}><StaffDemo /></Suspense>;
   }
 
   const privateLayout = /^\/(admin|team|client|account)(\/|$)|^\/docks\/reports(\/|$)/.test(location.pathname);

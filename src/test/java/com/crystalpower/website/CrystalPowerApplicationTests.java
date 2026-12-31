@@ -190,6 +190,19 @@ class CrystalPowerApplicationTests {
     }
 
     @Test
+    void staffPortalDemoHasSixPlansAndDiscouragesIndexing() throws Exception {
+        for (String path : new String[]{"/demo/staff-portal", "/demo/staff-portal/"}) {
+            mockMvc.perform(get(path)).andExpect(status().isOk())
+                    .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
+                    .andExpect(content().string(containsString("Staff portal demo | Crystal Powers")));
+        }
+        for (int month = 7; month <= 12; month++) {
+            mockMvc.perform(get("/demo/staff-portal/sample-plan-2026-%02d.pdf".formatted(month)))
+                    .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith("application/pdf"));
+        }
+    }
+
+    @Test
     void serviceGuidesAndIllustrationHavePublicCanonicalAddresses() throws Exception {
         for (String path : new String[]{"/services/websites", "/services/apps", "/services/systems", "/examples/booking", "/examples/workflow"}) {
             mockMvc.perform(get("/sitemap.xml")).andExpect(status().isOk())

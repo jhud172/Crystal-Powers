@@ -78,6 +78,11 @@ public class PageMetadataService {
                 missing = true;
             }
         }
+        if (path.equals("/demo/staff-portal")) {
+            meta = new Meta("Staff portal demo | Crystal Powers", "Explore six fictional monthly staffing plans for The Copper Wren.");
+            missing = false;
+            privatePage = true;
+        }
         privatePage = privatePage || missing;
         if (ownerPage) meta = new Meta("Owner studio | Crystal Powers", "Private project management.");
         if (teamPage) meta = new Meta("Team workspace | Crystal Powers", "Private team communication.");

@@ -26,6 +26,7 @@ public class SpaController {
             "/services/websites", "/services/websites/",
             "/services/apps", "/services/apps/",
             "/services/systems", "/services/systems/",
+            "/demo/staff-portal", "/demo/staff-portal/",
             "/examples/booking", "/examples/booking/",
             "/examples/workflow", "/examples/workflow/",
             "/portfolio",
