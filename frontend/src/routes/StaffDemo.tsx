@@ -23,7 +23,7 @@ export default function StaffDemo() {
     <main className="staff-demo">
       <div className="taproom">
         <div className="pub-bar"><a href="/">Crystal Powers</a><span>Public demo</span></div>
-        <header><Wren /><h1>The Copper Wren</h1><p>Staff rotas · 2026</p></header>
+        <header><Wren /><h1>The Copper Wren</h1><p>Rotas & wage estimates · 2026</p></header>
         <div className="rota-book">
           <section aria-label="Choose a profile" className="pub-team">
             <h2>Staff profiles</h2>
@@ -37,13 +37,13 @@ export default function StaffDemo() {
           <section className="pub-ledger" aria-live="polite" aria-label="Selected rota">
             <p>{role} · {pounds.format(ratePence / 100)} per hour</p>
             <h2>{names[selected]}</h2>
-            <p>Fictional shifts and estimated gross pay. Each PDF contains a sample rota.</p>
+            <p>Fictional shifts and estimated gross pay. Open a monthly rota for the weekly breakdown.</p>
             <ul>
-              {plans.map(({ month, shifts, hours, file }) => {
+              {plans.map(({ month, shifts, hours, breakHours, file }) => {
                 const url = "/demo/staff-portal/" + file;
                 return <li key={file}>
-                  <div><strong>{month}</strong><small>{shifts} shifts · {hours} hours</small></div>
-                  <b>{pounds.format(hours * ratePence / 100)}</b>
+                  <div><strong>{month}</strong><small>{shifts} shifts · {hours} paid hrs</small><small>{breakHours * 60} min unpaid breaks</small></div>
+                  <b><small>Est. gross</small>{pounds.format(hours * ratePence / 100)}</b>
                   <div className="pub-links">
                     <a href={url} target="_blank" rel="noopener" aria-label={`View ${month} PDF in a new tab`}>View</a>
                     <a href={url} download aria-label={`Download ${month} PDF`}>Download</a>

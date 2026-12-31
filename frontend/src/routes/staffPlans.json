@@ -5,38 +5,44 @@
     "plans": [
       {
         "month": "December 2026",
-        "shifts": 7,
-        "hours": 49,
+        "shifts": 10,
+        "hours": 64.0,
+        "breakHours": 2.5,
         "file": "sample-plan-2026-12.pdf"
       },
       {
         "month": "November 2026",
-        "shifts": 9,
-        "hours": 58,
+        "shifts": 8,
+        "hours": 52.5,
+        "breakHours": 3.0,
         "file": "sample-plan-2026-11.pdf"
       },
       {
         "month": "October 2026",
-        "shifts": 8,
-        "hours": 53,
+        "shifts": 9,
+        "hours": 58.5,
+        "breakHours": 3.5,
         "file": "sample-plan-2026-10.pdf"
       },
       {
         "month": "September 2026",
-        "shifts": 9,
-        "hours": 53,
+        "shifts": 8,
+        "hours": 52.5,
+        "breakHours": 3.5,
         "file": "sample-plan-2026-09.pdf"
       },
       {
         "month": "August 2026",
         "shifts": 9,
-        "hours": 60,
+        "hours": 61.0,
+        "breakHours": 4.0,
         "file": "sample-plan-2026-08.pdf"
       },
       {
         "month": "July 2026",
-        "shifts": 8,
-        "hours": 57,
+        "shifts": 9,
+        "hours": 60.0,
+        "breakHours": 4.0,
         "file": "sample-plan-2026-07.pdf"
       }
     ]
@@ -47,32 +53,37 @@
     "plans": [
       {
         "month": "September 2026",
-        "shifts": 9,
-        "hours": 51,
+        "shifts": 8,
+        "hours": 49.0,
+        "breakHours": 2.5,
         "file": "sample-kitchen-2026-09.pdf"
       },
       {
         "month": "August 2026",
-        "shifts": 8,
-        "hours": 46,
+        "shifts": 9,
+        "hours": 53.0,
+        "breakHours": 2.5,
         "file": "sample-kitchen-2026-08.pdf"
       },
       {
         "month": "July 2026",
         "shifts": 9,
-        "hours": 52,
+        "hours": 55.0,
+        "breakHours": 3.0,
         "file": "sample-kitchen-2026-07.pdf"
       },
       {
         "month": "June 2026",
         "shifts": 9,
-        "hours": 51,
+        "hours": 53.0,
+        "breakHours": 2.5,
         "file": "sample-kitchen-2026-06.pdf"
       },
       {
         "month": "May 2026",
         "shifts": 9,
-        "hours": 52,
+        "hours": 53.0,
+        "breakHours": 2.5,
         "file": "sample-kitchen-2026-05.pdf"
       }
     ]
@@ -83,26 +94,30 @@
     "plans": [
       {
         "month": "December 2026",
-        "shifts": 7,
-        "hours": 45,
+        "shifts": 10,
+        "hours": 65.5,
+        "breakHours": 4.0,
         "file": "sample-events-2026-12.pdf"
       },
       {
         "month": "November 2026",
-        "shifts": 8,
-        "hours": 46,
+        "shifts": 7,
+        "hours": 41.0,
+        "breakHours": 1.5,
         "file": "sample-events-2026-11.pdf"
       },
       {
         "month": "October 2026",
-        "shifts": 10,
-        "hours": 57,
+        "shifts": 9,
+        "hours": 52.5,
+        "breakHours": 2.0,
         "file": "sample-events-2026-10.pdf"
       },
       {
         "month": "September 2026",
         "shifts": 8,
-        "hours": 46,
+        "hours": 45.5,
+        "breakHours": 1.5,
         "file": "sample-events-2026-09.pdf"
       }
     ]

@@ -42,7 +42,7 @@
 .pub-ledger li { border-top:1px solid #c9bea7; padding:.78rem 0; gap:1rem; }
 .pub-ledger strong { font: bold 1.08rem Georgia,serif; }
 .pub-ledger small { color:#536255; }
-.pub-ledger li b { margin-left:auto; font-variant-numeric:tabular-nums; }
+.pub-ledger li b { margin-left:auto; text-align:right; font-size:1.1rem; font-variant-numeric:tabular-nums; }
 .pub-links { gap:.6rem; }
 .pub-links a { min-height:44px; display:grid; place-items:center; padding:0 .7rem; font-size:.9rem; font-weight:750; }
 .pub-links a:last-child { background:var(--pine); color:var(--paper); }
@@ -60,7 +60,7 @@
   .pub-team small { font-size:.73rem; }
   .pub-ledger { padding:1.2rem; }
 }
-@media(max-width: 550px) {
+@media(max-width: 600px) {
   .staff-demo header { padding:.8rem 0 1rem; }
   .wren { width:3.6rem; }
   .pub-team { padding:.5rem; }
