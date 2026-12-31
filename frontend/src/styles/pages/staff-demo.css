@@ -1,41 +1,71 @@
 .staff-demo {
-  background: radial-gradient(ellipse at 75% 0%, #222442, transparent 52%), var(--studio-bg);
-  color: var(--studio-text);
+  --pine: #143d33;
+  --gold: #f1cb8a;
+  --paper: #fff9eb;
+  color: var(--paper);
+  background: repeating-linear-gradient(90deg, #0001 0 2px, transparent 2px 85px),
+    radial-gradient(ellipse at top, #245748, #102f28 85%);
   min-height: 100svh;
-  font: 500 1rem/1.6 var(--studio-font-body);
-  padding: 0 5vw 4rem;
+  padding: 0 4vw 4rem;
+  font: 550 1rem/1.45 Manrope, sans-serif;
 }
-.staff-wrap { max-width: 46rem; margin: auto; }
+.taproom { max-width: 62rem; margin: auto; }
+.pub-bar, .pub-team button, .pub-ledger li, .pub-links { display: flex; align-items: center; }
+.pub-bar { justify-content: space-between; padding: 1rem 0; border-bottom: 3px double #ba985b; font-size: .9rem; }
+.pub-bar span, .staff-demo header p, .pub-team h2, .pub-ledger p:first-child {
+  color: var(--gold);
+  text-transform: uppercase;
+  font: 750 .76rem/1.55 Manrope, sans-serif;
+  letter-spacing: .13em;
+}
 .staff-demo a { color: inherit; text-decoration: none; }
 .staff-demo a:hover { text-decoration: underline; }
-.staff-demo :focus-visible { outline: 3px solid var(--studio-focus); outline-offset: 3px; }
-.staff-brand, .staff-brand a, .staff-demo summary, .staff-demo li {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
+.staff-demo :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.staff-demo header { text-align: center; padding: 1.4rem 0 2rem; }
+.wren { width: 5rem; margin: auto; color: var(--gold); }
+.staff-demo h1, .pub-ledger h2 { font: 400 clamp(2.15rem,6vw,4.3rem)/1.1 Georgia,serif; letter-spacing: -.04em; margin: 0; }
+.staff-demo header p { margin: .7rem 0 0; letter-spacing: .25em; }
+.rota-book { display:grid; grid-template-columns: 17rem 1fr; border: 1px solid #cca36a; background: var(--pine); box-shadow: 0 16px 38px #081b1966; }
+.pub-team { padding: 2rem 1rem; }
+.pub-team h2 { padding: 0 .75rem 1rem; }
+.pub-team button { width:100%; border: 1px solid transparent; background: transparent; gap:.7rem; color:inherit; padding:.95rem .75rem; text-align:left; }
+.pub-team button:hover { border-color: var(--gold); }
+.pub-team button[aria-pressed=true] { background:#285848; border-color: var(--gold); }
+.pub-team b { border: 1px solid currentColor; color: var(--gold); width: 2.6rem; height:2.6rem; display:grid; place-items:center; border-radius:50%; font: 1rem Georgia,serif; }
+.staff-demo small { display:block; font-size:.82rem; }
+.pub-team small { color:#f1d9ad; margin-top:.18rem; }
+.pub-ledger { background:var(--paper); color:var(--pine); padding:2rem; border-left: 5px double #bf9866; }
+.pub-ledger p:first-child { color:#844219; }
+.pub-ledger h2 { font-size:2.3rem; margin:.4rem 0; }
+.pub-ledger p { font-size:.9rem; margin:0; }
+.pub-ledger ul { margin: 1.25rem 0 0; padding:0; }
+.pub-ledger li { border-top:1px solid #c9bea7; padding:.78rem 0; gap:1rem; }
+.pub-ledger strong { font: bold 1.08rem Georgia,serif; }
+.pub-ledger small { color:#536255; }
+.pub-ledger li b { margin-left:auto; font-variant-numeric:tabular-nums; }
+.pub-links { gap:.6rem; }
+.pub-links a { min-height:44px; display:grid; place-items:center; padding:0 .7rem; font-size:.9rem; font-weight:750; }
+.pub-links a:last-child { background:var(--pine); color:var(--paper); }
+.pub-links a:focus-visible { outline-color:var(--pine); }
+@media(max-width: 960px) {
+  .rota-book { grid-template-columns:1fr; }
+  .pub-team { display:grid; grid-template-columns:repeat(3,1fr); padding:.8rem; }
+  .pub-team h2 { grid-column:1/-1; padding:0 0 .5rem; }
+  .pub-team button { justify-content:center; }
+  .pub-ledger { border:0; border-top: 4px double #bf9866; }
 }
-.staff-brand { justify-content: space-between; padding: 1.4rem 0; border-bottom: 1px solid var(--studio-line); font-weight: 800; }
-.staff-brand span, .staff-caption { color: var(--studio-signal); font-size: .8rem; font-weight: 750; }
-.staff-caption { margin: clamp(2rem, 7vh, 5rem) 0 .6rem; letter-spacing: .12em; text-transform: uppercase; }
-.staff-demo h1 { font: 750 clamp(2.5rem, 8vw, 4rem)/1.1 var(--studio-font-display); letter-spacing: -.05em; margin: 0; }
-.staff-demo h1 + p { color: var(--studio-muted); max-width: 54ch; margin: 1rem 0 2rem; }
-.staff-demo details { background: var(--studio-raised); border: 1px solid var(--studio-control-line); border-radius: 1.25rem; }
-.staff-demo summary { cursor: pointer; padding: 1.3rem; font-size: 1.15rem; font-weight: 750; border-radius: inherit; list-style: none; }
-.staff-demo summary::-webkit-details-marker { display: none; }
-.staff-demo summary:hover { color: var(--studio-signal); }
-.staff-demo summary b { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: var(--studio-accent); color: var(--studio-button-text); }
-.staff-demo small { display: block; color: var(--studio-muted); font-size: .85rem; font-weight: 550; }
-.staff-demo svg { margin-left: auto; }
-.staff-demo details[open] svg { transform: rotate(180deg); }
-.staff-demo h2 { border-top: 1px solid var(--studio-line); padding: 1.2rem 1.3rem .65rem; font-size: 1rem; margin: 0; }
-.staff-demo ul { list-style: none; padding: 0 1.3rem .8rem; margin: 0; }
-.staff-demo li { border-top: 1px solid var(--studio-line); padding: .55rem 0; flex-wrap: wrap; }
-.staff-demo li strong { margin-right: auto; }
-.staff-demo li a { display: grid; place-items: center; min-height: 44px; min-width: 44px; color: var(--studio-signal); font-size: .9rem; font-weight: 700; }
-.staff-demo li a:last-child { padding: 0 .8rem; border: 1px solid var(--studio-control-line); border-radius: .75rem; color: var(--studio-text); }
-@media (max-width: 430px) {
-  .staff-demo li { gap: .3rem; font-size: .86rem; }
-  .staff-demo li a:last-child { padding: 0 .4rem; }
-  .staff-demo ul { padding-inline: .75rem; }
-  .staff-demo summary { padding: 1rem .75rem; }
+@media(max-width: 730px) {
+  .pub-team b { display:none; }
+  .pub-team button { text-align:center; font-size:.9rem; padding:.55rem .15rem; }
+  .pub-team small { font-size:.73rem; }
+  .pub-ledger { padding:1.2rem; }
+}
+@media(max-width: 550px) {
+  .staff-demo header { padding:.8rem 0 1rem; }
+  .wren { width:3.6rem; }
+  .pub-team { padding:.5rem; }
+  .pub-ledger li { flex-wrap:wrap; gap:.55rem; }
+  .pub-links { width:100%; }
+  .pub-links a { flex:1; border:1px solid var(--pine); }
+  .pub-ledger h2 { font-size:1.9rem; }
 }

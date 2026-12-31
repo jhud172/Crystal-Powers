@@ -1,40 +1,58 @@
+import { useState } from "react";
+import rotas from "./staffPlans.json";
 import "../styles/pages/staff-demo.css";
 
-const months = ["July", "August", "September", "October", "November", "December"];
+const names = ["James Hudson", "Tom H.", "Megan B."];
+const pounds = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+
+function Wren() {
+  return <svg className="wren" viewBox="0 0 104 80" fill="currentColor" aria-hidden="true">
+    <path d="M5 7l25 23Q50 15 61 25Q74 4 88 23l14 5-14 3Q82 67 51 60L39 71h-5l11-13Q25 54 20 37L3 18l20 12Z"/>
+    <g fill="none" stroke="#143d33" strokeWidth="2.4" strokeLinecap="round">
+      <path d="M27 35q26-13 39 2-18 17-39-2M37 36l18 3M42 49q24 10 35-14"/>
+      <circle cx="79" cy="23" r="1.5"/>
+    </g>
+    <path d="M23 70h58v2H23zm30-12h4l7 13h-4z"/>
+  </svg>;
+}
 
 export default function StaffDemo() {
+  const [selected, select] = useState(0);
+  const { role, ratePence, plans } = rotas[selected];
   return (
-    <main className="staff-demo appearance-palette">
-      <div className="staff-wrap">
-        <div className="staff-brand">
-          <a href="/"><img src="/branding/crystal-powers-emblem.webp" width="38" height="38" alt="" />Crystal Powers</a>
-          <span>Public demo</span>
+    <main className="staff-demo">
+      <div className="taproom">
+        <div className="pub-bar"><a href="/">Crystal Powers</a><span>Public demo</span></div>
+        <header><Wren /><h1>The Copper Wren</h1><p>Staff rotas · 2026</p></header>
+        <div className="rota-book">
+          <section aria-label="Choose a profile" className="pub-team">
+            <h2>Staff profiles</h2>
+            {rotas.map((rota, i) => (
+              <button key={rota.role} type="button" aria-pressed={i === selected} onClick={() => select(i)}>
+                <b aria-hidden="true">{names[i].split(" ").map(part => part[0]).join("")}</b>
+                <span>{names[i]}<small>{i === 0 ? "Main account" : rota.role}</small></span>
+              </button>
+            ))}
+          </section>
+          <section className="pub-ledger" aria-live="polite" aria-label="Selected rota">
+            <p>{role} · {pounds.format(ratePence / 100)} per hour</p>
+            <h2>{names[selected]}</h2>
+            <p>Fictional shifts and estimated gross pay. Each PDF contains a sample rota.</p>
+            <ul>
+              {plans.map(({ month, shifts, hours, file }) => {
+                const url = "/demo/staff-portal/" + file;
+                return <li key={file}>
+                  <div><strong>{month}</strong><small>{shifts} shifts · {hours} hours</small></div>
+                  <b>{pounds.format(hours * ratePence / 100)}</b>
+                  <div className="pub-links">
+                    <a href={url} target="_blank" rel="noopener" aria-label={`View ${month} PDF in a new tab`}>View</a>
+                    <a href={url} download aria-label={`Download ${month} PDF`}>Download</a>
+                  </div>
+                </li>;
+              })}
+            </ul>
+          </section>
         </div>
-        <p className="staff-caption">The Copper Wren · 2026</p>
-        <h1>Staff portal</h1>
-        <p>Open the demo profile to view six fictional staffing plans. These show planned shifts only.</p>
-        <details>
-          <summary>
-            <b aria-hidden="true">JH</b>
-            <span>James Hudson<small>Demo profile · 6 PDFs</small></span>
-            <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-              <path d="M4 8l7 7 7-7" stroke="currentColor" strokeWidth="2" fill="none" />
-            </svg>
-          </summary>
-          <h2>Monthly plans</h2>
-          <ul>
-            {months.map((month, index) => {
-              const url = `/demo/staff-portal/sample-plan-2026-${String(index + 7).padStart(2, "0")}.pdf`;
-              return (
-                <li key={month}>
-                  <strong>{month} 2026</strong>
-                  <a href={url} target="_blank" rel="noopener" aria-label={`View ${month} 2026 PDF in a new tab`}>View</a>
-                  <a href={url} download aria-label={`Download ${month} 2026 PDF`}>Download</a>
-                </li>
-              );
-            }).reverse()}
-          </ul>
-        </details>
       </div>
     </main>
   );

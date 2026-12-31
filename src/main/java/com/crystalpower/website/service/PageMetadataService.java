@@ -79,7 +79,7 @@ public class PageMetadataService {
             }
         }
         if (path.equals("/demo/staff-portal")) {
-            meta = new Meta("Staff portal demo | Crystal Powers", "Explore six fictional monthly staffing plans for The Copper Wren.");
+            meta = new Meta("Staff portal demo | Crystal Powers", "Explore fictional pub rotas and illustrative pay estimates for three profiles at The Copper Wren.");
             missing = false;
             privatePage = true;
         }
