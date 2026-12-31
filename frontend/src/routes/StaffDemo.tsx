@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import rotas from "./staffPlans.json";
 import "../styles/pages/staff-demo.css";
 
@@ -17,6 +17,7 @@ function Wren() {
 }
 
 export default function StaffDemo() {
+  const sidebar = useRef<HTMLDialogElement>(null);
   const [selected, select] = useState(0);
   const { role, ratePence, plans } = rotas[selected];
   return (
@@ -25,15 +26,33 @@ export default function StaffDemo() {
         <div className="pub-bar"><a href="/">Crystal Powers</a><span>Public demo</span></div>
         <header><Wren /><h1>The Copper Wren</h1><p>Rotas & wage estimates · 2026</p></header>
         <div className="rota-book">
-          <section aria-label="Choose a profile" className="pub-team">
-            <h2>Staff profiles</h2>
+          <button type="button" className="pub-switch" aria-haspopup="dialog" aria-controls="staff-list"
+            onClick={() => sidebar.current?.showModal()}>
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M2 4h16M2 10h16M2 16h16" stroke="currentColor" strokeWidth="2" />
+            </svg>
+            Staff
+          </button>
+          <dialog id="staff-list" ref={sidebar} aria-labelledby="staff-heading" className="pub-team"
+            onClick={event => {
+              if (event.target === event.currentTarget && event.clientX >= event.currentTarget.getBoundingClientRect().right) {
+                sidebar.current?.close();
+              }
+            }}>
+            <div className="pub-drawer-heading">
+              <h2 id="staff-heading">Staff profiles</h2>
+              <button type="button" aria-label="Close staff profiles" onClick={() => sidebar.current?.close()}>×</button>
+            </div>
             {rotas.map((rota, i) => (
-              <button key={rota.role} type="button" aria-pressed={i === selected} onClick={() => select(i)}>
+              <button key={rota.role} type="button" aria-pressed={i === selected} onClick={() => {
+                select(i);
+                sidebar.current?.close();
+              }}>
                 <b aria-hidden="true">{names[i].split(" ").map(part => part[0]).join("")}</b>
                 <span>{names[i]}<small>{i === 0 ? "Main account" : rota.role}</small></span>
               </button>
             ))}
-          </section>
+          </dialog>
           <section className="pub-ledger" aria-live="polite" aria-label="Selected rota">
             <p>{role} · {pounds.format(ratePence / 100)} per hour</p>
             <h2>{names[selected]}</h2>
